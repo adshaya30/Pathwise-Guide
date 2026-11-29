@@ -59,7 +59,7 @@ public class GeminiExtractionServiceTest {
 
         // Verify UNI_CODE record
         Map<String, Object> uniItem = items.stream()
-                .filter(i -> "UNI_CODE".equals(i.get("moduleType")))
+                .filter(i -> "UNIVERSITY_COURSE".equals(i.get("moduleType")) || "UNI_CODE".equals(i.get("moduleType")))
                 .findFirst()
                 .orElse(null);
         assertNotNull(uniItem);
@@ -106,7 +106,7 @@ public class GeminiExtractionServiceTest {
 
         // Check Architecture has aptitudeTest = true
         Map<String, Object> archUni = items.stream()
-                .filter(i -> "UNI_CODE".equals(i.get("moduleType")) && "Architecture".equals(i.get("courseName")))
+                .filter(i -> ("UNIVERSITY_COURSE".equals(i.get("moduleType")) || "UNI_CODE".equals(i.get("moduleType"))) && "Architecture".equals(i.get("courseName")))
                 .findFirst()
                 .orElse(null);
         assertNotNull(archUni);
@@ -116,8 +116,83 @@ public class GeminiExtractionServiceTest {
 
         // Check Arts multi-university
         long artsUniCount = items.stream()
-                .filter(i -> "UNI_CODE".equals(i.get("moduleType")) && "Arts".equals(i.get("courseName")))
+                .filter(i -> ("UNIVERSITY_COURSE".equals(i.get("moduleType")) || "UNI_CODE".equals(i.get("moduleType"))) && "Arts".equals(i.get("courseName")))
                 .count();
         assertEquals(3, artsUniCount);
+    }
+
+    @Test
+    void testExtractAnnexBUniversityIntakes() {
+        String sampleAnnexB = """
+                Annex (b)
+                Distribution of the total number of places proposed for university admission
+                 for the Academic Year 2025/2026
+                University of Colombo University of Sri Jayewardenapura
+                Course of Study No. Course of Study No.
+                Medicine 224 Medicine 194
+                Biological Science 155 Dental Surgery 30
+                Physical Science 300 Engineering 170
+                Management 725 Biological Science 330
+                Law 324 Nursing 60
+                Total 3554
+                
+                University of Peradeniya
+                Course of Study No.
+                Medicine 238
+                Dental Surgery 100
+                Veterinary Science 110
+                Total 3343
+                """;
+
+        assertTrue(GeminiExtractionService.isAnnexBContent(sampleAnnexB));
+        assertEquals("2. DISTRIBUTION OF PLACES (ANNEX B / UNIVERSITY-WISE INTAKE)", GeminiExtractionService.identifyTableType(sampleAnnexB));
+
+        List<Map<String, Object>> items = extractionService.extractAnnexBUniversityIntakes(sampleAnnexB);
+        System.out.println("ANNEX B ITEMS: " + items);
+        assertNotNull(items);
+        assertFalse(items.isEmpty());
+
+        // Verify University of Colombo items
+        Map<String, Object> colomboMed = items.stream()
+                .filter(i -> "University of Colombo".equals(i.get("universityName")) && "Medicine".equals(i.get("courseName")))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(colomboMed, "Should extract Colombo Medicine");
+        assertEquals(224, colomboMed.get("intake"));
+        assertEquals("001C", colomboMed.get("code"));
+
+        Map<String, Object> colomboBio = items.stream()
+                .filter(i -> "University of Colombo".equals(i.get("universityName")) && "Biological Science".equals(i.get("courseName")))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(colomboBio, "Should extract Colombo Biological Science");
+        assertEquals(155, colomboBio.get("intake"));
+        assertEquals("006C", colomboBio.get("code"));
+
+        Map<String, Object> colomboPhys = items.stream()
+                .filter(i -> "University of Colombo".equals(i.get("universityName")) && "Physical Science".equals(i.get("courseName")))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(colomboPhys, "Should extract Colombo Physical Science");
+        assertEquals(300, colomboPhys.get("intake"));
+        assertEquals("009C", colomboPhys.get("code"));
+
+        // Verify University of Sri Jayewardenepura items
+        Map<String, Object> sjpMed = items.stream()
+                .filter(i -> "University of Sri Jayewardenepura".equals(i.get("universityName")) && "Medicine".equals(i.get("courseName")))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(sjpMed, "Should extract USJ Medicine");
+        assertEquals(194, sjpMed.get("intake"));
+        assertEquals("001J", sjpMed.get("code"));
+
+        // Verify University of Peradeniya items
+        Map<String, Object> peraMed = items.stream()
+                .filter(i -> "University of Peradeniya".equals(i.get("universityName")) && "Medicine".equals(i.get("courseName")))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(peraMed, "Should extract Peradeniya Medicine");
+        assertEquals(238, peraMed.get("intake"));
+        assertEquals("001P", peraMed.get("code"));
     }
 }

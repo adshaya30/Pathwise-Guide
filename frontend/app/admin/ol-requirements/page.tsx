@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useOlRequirementsQuery, queryKeys } from '@/hooks/useAdminQueries';
 import {
-  getOlRequirements,
   createOlRequirement,
   updateOlRequirement,
   deleteOlRequirement,
@@ -11,11 +12,25 @@ import {
 import { OlRequirement } from '@/types/admin';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Modal } from '@/components/admin/Modal';
+import { Pagination } from '@/components/admin/Pagination';
+import { TableSkeletonRows } from '@/components/admin/Skeleton';
+import { RefreshCw, Trash2 } from 'lucide-react';
+import { notify } from '@/lib/notifications';
 
 export default function OlRequirementsPage() {
+  const queryClient = useQueryClient();
+  const { data: rawReqs, isLoading: isQueryLoading, isFetching, refetch } = useOlRequirementsQuery();
+
   const [requirements, setRequirements] = useState<OlRequirement[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+
+  useEffect(() => {
+    if (rawReqs) setRequirements(rawReqs);
+  }, [rawReqs]);
+
+  const isLoading = isQueryLoading && (!requirements || requirements.length === 0);
 
   // Single record Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -54,6 +69,9 @@ export default function OlRequirementsPage() {
       };
       const saved = await updateOlRequirement(req.id, payload);
       setRequirements((prev) => prev.map((item) => (item.id === req.id ? { ...item, ...saved } : item)));
+      queryClient.setQueryData<OlRequirement[]>(queryKeys.olRequirements, (old) =>
+        old ? old.map((item) => (item.id === req.id ? { ...item, ...saved } : item)) : []
+      );
       setCellStatus((prev) => ({ ...prev, [cellKey]: 'saved' }));
       setTimeout(() => {
         setCellStatus((prev) => {
@@ -73,22 +91,6 @@ export default function OlRequirementsPage() {
   const [importRawText, setImportRawText] = useState('');
   const [isImporting, setIsImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
-
-  const loadData = async () => {
-    try {
-      setIsLoading(true);
-      const data = await getOlRequirements();
-      setRequirements(data);
-    } catch (err: any) {
-      alert('Failed to load O/L requirements: ' + err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
 
   const handleOpenCreate = () => {
     setEditingId(null);
@@ -124,14 +126,22 @@ export default function OlRequirementsPage() {
     if (!confirm('Are you sure you want to delete this O/L requirement?')) return;
     try {
       await deleteOlRequirement(id);
-      loadData();
+      setRequirements((prev) => prev.filter((r) => r.id !== id));
+      queryClient.setQueryData<OlRequirement[]>(queryKeys.olRequirements, (old) =>
+        old ? old.filter((r) => r.id !== id) : []
+      );
+      notify.success('O/L Requirement deleted');
     } catch (err: any) {
-      alert('Delete failed: ' + err.message);
+      notify.error('Failed to delete O/L requirement', { description: err.message });
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.courseOfStudy?.trim()) {
+      notify.warning('Validation Required', { description: 'Course of Study is required.' });
+      return;
+    }
     try {
       const payload: Partial<OlRequirement> = {
         uniCodes: formData.uniCodes?.trim() || '',
@@ -146,13 +156,15 @@ export default function OlRequirementsPage() {
 
       if (editingId) {
         await updateOlRequirement(editingId, payload);
+        notify.success('O/L Requirement updated');
       } else {
         await createOlRequirement(payload);
+        notify.success('O/L Requirement created');
       }
       setIsModalOpen(false);
-      loadData();
+      queryClient.invalidateQueries({ queryKey: queryKeys.olRequirements });
     } catch (err: any) {
-      alert('Save failed: ' + err.message);
+      notify.error('Failed to save O/L requirement', { description: err.message });
     }
   };
 
@@ -258,7 +270,7 @@ export default function OlRequirementsPage() {
       await batchCreateOlRequirements(parsedImportRows);
       setIsImportModalOpen(false);
       setImportRawText('');
-      loadData();
+      queryClient.invalidateQueries({ queryKey: queryKeys.olRequirements });
     } catch (err: any) {
       setImportError('Import failed: ' + err.message);
     } finally {
@@ -268,7 +280,7 @@ export default function OlRequirementsPage() {
 
   const handleExportCSV = () => {
     if (requirements.length === 0) {
-      alert('No data to export.');
+      notify.info('No data to export');
       return;
     }
 
@@ -308,6 +320,12 @@ export default function OlRequirementsPage() {
     );
   }, [requirements, searchQuery]);
 
+  const totalPages = Math.ceil(filtered.length / pageSize) || 1;
+  const paginatedReqs = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage, pageSize]);
+
   const stats = useMemo(() => {
     const totalCourses = requirements.length;
     const requiresEng = requirements.filter((r) => r.english && r.english.trim() !== '').length;
@@ -324,34 +342,34 @@ export default function OlRequirementsPage() {
       />
 
       {/* UGC Handbook Official Instruction Header (Matching Screenshot) */}
-      <div className="p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50">
+      <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200">
         <div className="flex items-center gap-2 mb-1.5">
           <span className="text-xs font-bold tracking-wider uppercase px-2 py-0.5 rounded bg-rose-600 text-white">
             G.C.E. (Ordinary Level) Examination Requirements
           </span>
         </div>
-        <p className="text-xs text-amber-950/90 dark:text-amber-200/90 leading-relaxed">
+        <p className="text-xs text-amber-950/90 leading-relaxed">
           Every candidate who has listed under mentioned courses of study among his/ her preferences, must send the duly <strong>certified copy of the original G.C.E. (Ordinary Level) Examination certificate</strong> indicating that he/ she has obtained the necessary passes at the G.C.E. (Ordinary Level) Examination, along with the printed online application. If the required certificates have not been sent along with the printed application, the candidates will not be considered for those courses of study. <strong>The candidates should have fulfilled the G.C.E. (Ordinary Level) Examination requirements relevant for the courses of study requested, by the deadline given for submission of applications for university admission.</strong>
         </p>
       </div>
 
       {/* Quick Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-medium text-gray-500 dark:text-zinc-400">Total Courses with O/L Req.</div>
-          <div className="text-2xl font-bold text-gray-900 dark:text-zinc-100 mt-1">{stats.totalCourses}</div>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+          <div className="text-xs font-medium text-gray-500">Total Courses with O/L Req.</div>
+          <div className="text-2xl font-bold text-gray-900 mt-1">{stats.totalCourses}</div>
         </div>
-        <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-medium text-gray-500 dark:text-zinc-400">English Language Required</div>
-          <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">{stats.requiresEng}</div>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+          <div className="text-xs font-medium text-gray-500">English Language Required</div>
+          <div className="text-2xl font-bold text-indigo-600 mt-1">{stats.requiresEng}</div>
         </div>
-        <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-medium text-gray-500 dark:text-zinc-400">Mathematics Required</div>
-          <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{stats.requiresMath}</div>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+          <div className="text-xs font-medium text-gray-500">Mathematics Required</div>
+          <div className="text-2xl font-bold text-emerald-600 mt-1">{stats.requiresMath}</div>
         </div>
-        <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-medium text-gray-500 dark:text-zinc-400">Science Required</div>
-          <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{stats.requiresSci}</div>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+          <div className="text-xs font-medium text-gray-500">Science Required</div>
+          <div className="text-2xl font-bold text-amber-600 mt-1">{stats.requiresSci}</div>
         </div>
       </div>
 
@@ -360,15 +378,27 @@ export default function OlRequirementsPage() {
         <input
           type="text"
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setCurrentPage(1);
+          }}
           placeholder="Search by Uni-Code, course of study, or grade (e.g. 011G, Law, C*)..."
-          className="px-3.5 py-2 text-xs bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-lg w-full max-w-sm text-gray-900 dark:text-zinc-100 shadow-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+          className="px-3.5 py-2 text-xs bg-white border border-gray-200 rounded-lg w-full max-w-sm text-gray-900 shadow-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
         />
 
         <div className="flex items-center gap-2">
           <button
+            onClick={() => refetch()}
+            title="Refresh O/L requirements from server"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/90 rounded-lg text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-indigo-600' : ''}`} />
+            <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
+
+          <button
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-gray-50 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-200 border border-gray-200 dark:border-zinc-800 rounded-lg text-xs font-semibold shadow-xs transition"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 rounded-lg text-xs font-semibold shadow-xs transition"
           >
             <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -382,7 +412,7 @@ export default function OlRequirementsPage() {
               setImportError(null);
               setIsImportModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-semibold shadow-xs transition"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold shadow-xs transition"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -400,70 +430,64 @@ export default function OlRequirementsPage() {
       </div>
 
       {/* UGC Handbook Format Table */}
-      <div className="bg-white dark:bg-zinc-950 border border-slate-300 dark:border-zinc-700 rounded-xl shadow-xs overflow-hidden">
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <table className="w-full text-left border-collapse text-sm min-w-[760px]">
             <thead>
               {/* Top Level Header */}
-              <tr className="bg-[#b4cce4] dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold border-b border-slate-400 dark:border-zinc-700">
+              <tr className="bg-slate-50/75 text-slate-500 font-bold border-b border-slate-200/80 text-[11px] uppercase tracking-wider">
                 <th
                   rowSpan={2}
-                  className="px-4 py-3 align-middle border-r border-slate-400 dark:border-zinc-700 text-xs tracking-wide w-48"
+                  className="px-5 py-3 align-middle border-r border-slate-200/80 w-48"
                 >
                   Uni-Codes
                 </th>
                 <th
                   rowSpan={2}
-                  className="px-5 py-3 align-middle border-r border-slate-400 dark:border-zinc-700 text-xs tracking-wide"
+                  className="px-5 py-3 align-middle border-r border-slate-200/80"
                 >
                   Course of Study
                 </th>
                 <th
                   colSpan={5}
-                  className="px-4 py-2 text-center border-b border-r border-slate-400 dark:border-zinc-700 text-xs tracking-wide"
+                  className="px-4 py-2 text-center border-b border-r border-slate-200/80"
                 >
                   G.C.E (O/L)
                 </th>
-                <th rowSpan={2} className="px-4 py-3 text-right align-middle text-xs font-semibold w-24">
+                <th rowSpan={2} className="px-5 py-3 text-right align-middle font-bold w-24">
                   Actions
                 </th>
               </tr>
               {/* Sub-Header for G.C.E (O/L) Subjects */}
-              <tr className="bg-[#b4cce4] dark:bg-slate-800/90 text-slate-900 dark:text-slate-100 font-bold border-b border-slate-400 dark:border-zinc-700 text-2xs">
-                <th className="px-3 py-1.5 text-center border-r border-slate-400 dark:border-zinc-700 w-16">
+              <tr className="bg-slate-50/75 text-slate-500 font-bold border-b border-slate-200/80 text-[10px] uppercase tracking-wider">
+                <th className="px-3 py-1.5 text-center border-r border-slate-200/80 w-16">
                   Sin. Lang.
                 </th>
-                <th className="px-3 py-1.5 text-center border-r border-slate-400 dark:border-zinc-700 w-16">
+                <th className="px-3 py-1.5 text-center border-r border-slate-200/80 w-16">
                   Eng.
                 </th>
-                <th className="px-3 py-1.5 text-center border-r border-slate-400 dark:border-zinc-700 w-16">
+                <th className="px-3 py-1.5 text-center border-r border-slate-200/80 w-16">
                   Mat.
                 </th>
-                <th className="px-3 py-1.5 text-center border-r border-slate-400 dark:border-zinc-700 w-16">
+                <th className="px-3 py-1.5 text-center border-r border-slate-200/80 w-16">
                   Sci.
                 </th>
-                <th className="px-3 py-1.5 text-center border-r border-slate-400 dark:border-zinc-700 w-16">
+                <th className="px-3 py-1.5 text-center border-r border-slate-200/80 w-16">
                   Tam. Lang.
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-gray-500">
-                    Loading O/L requirements...
-                  </td>
-                </tr>
+                <TableSkeletonRows rows={8} cols={8} />
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-gray-500 dark:text-zinc-400">
+                  <td colSpan={8} className="px-6 py-12 text-center text-slate-500">
                     No O/L requirements found. Click <strong>&quot;Paste Table / Import&quot;</strong> or <strong>&quot;+ Add Requirement&quot;</strong> to insert data dynamically.
                   </td>
                 </tr>
               ) : (
-                filtered.map((req, idx) => {
-                  // Alternating background matching UGC handbook screenshot (White vs soft cream/tan)
-                  const isStripe = idx % 2 === 1;
+                paginatedReqs.map((req) => {
                   const codeKey = `${req.id}-uniCodes`;
                   const courseKey = `${req.id}-courseOfStudy`;
                   const sinKey = `${req.id}-sinhalaLanguage`;
@@ -475,13 +499,9 @@ export default function OlRequirementsPage() {
                   return (
                     <tr
                       key={req.id}
-                      className={`border-b border-slate-300 dark:border-zinc-800 transition-colors ${
-                        isStripe
-                          ? 'bg-[#ede6d4]/70 dark:bg-amber-950/20 hover:bg-[#e4dbca] dark:hover:bg-amber-950/40'
-                          : 'bg-white dark:bg-zinc-950 hover:bg-slate-50 dark:hover:bg-zinc-900/60'
-                      }`}
+                      className="hover:bg-slate-50/70 transition-colors"
                     >
-                      <td className="px-2 py-1.5 border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-3 py-2 border-r border-slate-100">
                         <input
                           type="text"
                           value={req.uniCodes || ''}
@@ -491,7 +511,7 @@ export default function OlRequirementsPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="CODE"
-                          className={`w-28 font-mono font-bold text-xs uppercase text-slate-900 dark:text-indigo-400 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-1.5 py-1 outline-none transition-all ${
+                          className={`w-28 font-mono font-bold text-xs uppercase text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded px-1.5 py-1 outline-none transition-all ${
                             cellStatus[codeKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[codeKey] === 'saved'
@@ -504,7 +524,7 @@ export default function OlRequirementsPage() {
                         />
                       </td>
 
-                      <td className="px-2 py-1.5 border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-2 py-1.5 border-r border-slate-300">
                         <input
                           type="text"
                           value={req.courseOfStudy || ''}
@@ -514,7 +534,7 @@ export default function OlRequirementsPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="Course of Study"
-                          className={`w-full font-medium text-slate-900 dark:text-zinc-100 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 text-sm outline-none transition-all ${
+                          className={`w-full font-medium text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded px-2 py-1 text-sm outline-none transition-all ${
                             cellStatus[courseKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[courseKey] === 'saved'
@@ -527,7 +547,7 @@ export default function OlRequirementsPage() {
                         />
                       </td>
 
-                      <td className="px-1 py-1.5 text-center border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-1 py-1.5 text-center border-r border-slate-300">
                         <input
                           type="text"
                           value={req.sinhalaLanguage || ''}
@@ -537,7 +557,7 @@ export default function OlRequirementsPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="—"
-                          className={`w-12 text-center font-bold text-sm text-slate-900 dark:text-zinc-100 uppercase bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded py-1 outline-none transition-all ${
+                          className={`w-12 text-center font-bold text-sm text-slate-900 uppercase bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded py-1 outline-none transition-all ${
                             cellStatus[sinKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[sinKey] === 'saved'
@@ -550,7 +570,7 @@ export default function OlRequirementsPage() {
                         />
                       </td>
 
-                      <td className="px-1 py-1.5 text-center border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-1 py-1.5 text-center border-r border-slate-300">
                         <input
                           type="text"
                           value={req.english || ''}
@@ -560,7 +580,7 @@ export default function OlRequirementsPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="—"
-                          className={`w-12 text-center font-bold text-sm text-slate-900 dark:text-zinc-100 uppercase bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded py-1 outline-none transition-all ${
+                          className={`w-12 text-center font-bold text-sm text-slate-900 uppercase bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded py-1 outline-none transition-all ${
                             cellStatus[engKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[engKey] === 'saved'
@@ -573,7 +593,7 @@ export default function OlRequirementsPage() {
                         />
                       </td>
 
-                      <td className="px-1 py-1.5 text-center border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-1 py-1.5 text-center border-r border-slate-300">
                         <input
                           type="text"
                           value={req.mathematics || ''}
@@ -583,7 +603,7 @@ export default function OlRequirementsPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="—"
-                          className={`w-12 text-center font-bold text-sm text-slate-900 dark:text-zinc-100 uppercase bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded py-1 outline-none transition-all ${
+                          className={`w-12 text-center font-bold text-sm text-slate-900 uppercase bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded py-1 outline-none transition-all ${
                             cellStatus[mathKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[mathKey] === 'saved'
@@ -596,7 +616,7 @@ export default function OlRequirementsPage() {
                         />
                       </td>
 
-                      <td className="px-1 py-1.5 text-center border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-1 py-1.5 text-center border-r border-slate-300">
                         <input
                           type="text"
                           value={req.science || ''}
@@ -606,7 +626,7 @@ export default function OlRequirementsPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="—"
-                          className={`w-12 text-center font-bold text-sm text-slate-900 dark:text-zinc-100 uppercase bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded py-1 outline-none transition-all ${
+                          className={`w-12 text-center font-bold text-sm text-slate-900 uppercase bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded py-1 outline-none transition-all ${
                             cellStatus[sciKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[sciKey] === 'saved'
@@ -619,7 +639,7 @@ export default function OlRequirementsPage() {
                         />
                       </td>
 
-                      <td className="px-1 py-1.5 text-center border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-1 py-1.5 text-center border-r border-slate-300">
                         <input
                           type="text"
                           value={req.tamilLanguage || ''}
@@ -629,7 +649,7 @@ export default function OlRequirementsPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="—"
-                          className={`w-12 text-center font-bold text-sm text-slate-900 dark:text-zinc-100 uppercase bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded py-1 outline-none transition-all ${
+                          className={`w-12 text-center font-bold text-sm text-slate-900 uppercase bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded py-1 outline-none transition-all ${
                             cellStatus[tamKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[tamKey] === 'saved'
@@ -642,14 +662,16 @@ export default function OlRequirementsPage() {
                         />
                       </td>
 
-                      <td className="px-4 py-1.5 text-right">
-                        <button
-                          onClick={() => handleDelete(req.id)}
-                          className="px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded transition-colors"
-                          title="Delete requirement"
-                        >
-                          Delete
-                        </button>
+                      <td className="px-4 py-1.5 text-right w-16">
+                        <div className="flex items-center justify-end">
+                          <button
+                            onClick={() => handleDelete(req.id)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete requirement"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -658,6 +680,16 @@ export default function OlRequirementsPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination (10 records per page) */}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
 
       {/* Paste Table / Import Modal */}
@@ -668,13 +700,13 @@ export default function OlRequirementsPage() {
         maxWidth="4xl"
       >
         <div className="space-y-4">
-          <p className="text-xs text-gray-600 dark:text-zinc-400 leading-relaxed">
+          <p className="text-xs text-gray-600 leading-relaxed">
             Paste rows directly from the UGC Handbook, PDF text, Excel, or CSV. The parser dynamically reads Uni-Codes, Course of Study, and the 5 O/L subject grades (Sin. Lang., Eng., Mat., Sci., Tam. Lang.).
           </p>
 
           <div>
             <div className="mb-1">
-              <label className="text-xs font-semibold text-gray-700 dark:text-zinc-300">
+              <label className="text-xs font-semibold text-gray-700">
                 Paste Table Data:
               </label>
             </div>
@@ -683,7 +715,7 @@ export default function OlRequirementsPage() {
               onChange={(e) => setImportRawText(e.target.value)}
               placeholder="Paste table lines directly (e.g. from PDF, Excel, TSV, CSV, or handbook table)...&#10;011G&#9;Quantity Surveying&#9;&#9;C&#9;C&#9;S&#9;&#10;020S&#9;Arts (SP) - Mass Media&#9;&#9;S&#9;&#9;&#9;"
               rows={8}
-              className="w-full p-3 font-mono text-xs bg-gray-50 dark:bg-zinc-950 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full p-3 font-mono text-xs bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               spellCheck={false}
             />
           </div>
@@ -697,11 +729,11 @@ export default function OlRequirementsPage() {
           {/* Live Parsing Preview */}
           {parsedImportRows.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-gray-700 dark:text-zinc-300">
+              <div className="flex items-center justify-between text-xs font-bold text-gray-700">
                 <span>Detected Rows ({parsedImportRows.length})</span>
-                <span className="text-emerald-600 dark:text-emerald-400">Ready to ingest into database</span>
+                <span className="text-emerald-600">Ready to ingest into database</span>
               </div>
-              <div className="max-h-48 overflow-y-auto border border-gray-200 dark:border-zinc-800 rounded-lg">
+              <div className="max-h-48 overflow-y-auto border border-gray-200 rounded-lg">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="bg-[#b4cce4] text-slate-900 sticky top-0 font-bold">
                     <tr>
@@ -714,9 +746,9 @@ export default function OlRequirementsPage() {
                       <th className="px-2 py-1.5 text-center">Tam.</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-gray-100">
                     {parsedImportRows.map((r, i) => (
-                      <tr key={i} className={i % 2 === 1 ? 'bg-[#ede6d4]/70 dark:bg-amber-950/20' : 'bg-white dark:bg-zinc-950'}>
+                      <tr key={i} className={i % 2 === 1 ? 'bg-[#ede6d4]/70' : 'bg-white'}>
                         <td className="px-3 py-1 font-mono font-bold">{r.uniCodes}</td>
                         <td className="px-3 py-1 font-medium">{r.courseOfStudy}</td>
                         <td className="px-2 py-1 text-center font-bold">{r.sinhalaLanguage || '-'}</td>
@@ -732,11 +764,11 @@ export default function OlRequirementsPage() {
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-zinc-800">
+          <div className="flex items-center justify-between pt-4 border-t border-gray-200">
             <button
               type="button"
               onClick={() => setIsImportModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-900 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg"
             >
               Cancel
             </button>
@@ -761,7 +793,7 @@ export default function OlRequirementsPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
               Uni-Codes *
             </label>
             <input
@@ -770,12 +802,12 @@ export default function OlRequirementsPage() {
               value={formData.uniCodes || ''}
               onChange={(e) => setFormData({ ...formData, uniCodes: e.target.value })}
               placeholder="e.g. 011G or 025A/025B/025E"
-              className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-lg text-gray-900 font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
               Course of Study *
             </label>
             <input
@@ -784,13 +816,13 @@ export default function OlRequirementsPage() {
               value={formData.courseOfStudy || ''}
               onChange={(e) => setFormData({ ...formData, courseOfStudy: e.target.value })}
               placeholder="e.g. Quantity Surveying, Law, Architecture"
-              className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-5 gap-2">
             <div>
-              <label className="block text-2xs font-semibold text-gray-700 dark:text-zinc-300 mb-1 text-center">
+              <label className="block text-2xs font-semibold text-gray-700 mb-1 text-center">
                 Sin. Lang.
               </label>
               <input
@@ -798,12 +830,12 @@ export default function OlRequirementsPage() {
                 value={formData.sinhalaLanguage || ''}
                 onChange={(e) => setFormData({ ...formData, sinhalaLanguage: e.target.value })}
                 placeholder="e.g. C*"
-                className="w-full px-2 py-2 text-xs text-center font-bold bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full px-2 py-2 text-xs text-center font-bold bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-2xs font-semibold text-gray-700 dark:text-zinc-300 mb-1 text-center">
+              <label className="block text-2xs font-semibold text-gray-700 mb-1 text-center">
                 Eng.
               </label>
               <input
@@ -811,12 +843,12 @@ export default function OlRequirementsPage() {
                 value={formData.english || ''}
                 onChange={(e) => setFormData({ ...formData, english: e.target.value })}
                 placeholder="e.g. C"
-                className="w-full px-2 py-2 text-xs text-center font-bold bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full px-2 py-2 text-xs text-center font-bold bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-2xs font-semibold text-gray-700 dark:text-zinc-300 mb-1 text-center">
+              <label className="block text-2xs font-semibold text-gray-700 mb-1 text-center">
                 Mat.
               </label>
               <input
@@ -824,12 +856,12 @@ export default function OlRequirementsPage() {
                 value={formData.mathematics || ''}
                 onChange={(e) => setFormData({ ...formData, mathematics: e.target.value })}
                 placeholder="e.g. C"
-                className="w-full px-2 py-2 text-xs text-center font-bold bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full px-2 py-2 text-xs text-center font-bold bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-2xs font-semibold text-gray-700 dark:text-zinc-300 mb-1 text-center">
+              <label className="block text-2xs font-semibold text-gray-700 mb-1 text-center">
                 Sci.
               </label>
               <input
@@ -837,12 +869,12 @@ export default function OlRequirementsPage() {
                 value={formData.science || ''}
                 onChange={(e) => setFormData({ ...formData, science: e.target.value })}
                 placeholder="e.g. S"
-                className="w-full px-2 py-2 text-xs text-center font-bold bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full px-2 py-2 text-xs text-center font-bold bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-2xs font-semibold text-gray-700 dark:text-zinc-300 mb-1 text-center">
+              <label className="block text-2xs font-semibold text-gray-700 mb-1 text-center">
                 Tam. Lang.
               </label>
               <input
@@ -850,13 +882,13 @@ export default function OlRequirementsPage() {
                 value={formData.tamilLanguage || ''}
                 onChange={(e) => setFormData({ ...formData, tamilLanguage: e.target.value })}
                 placeholder="e.g. C*"
-                className="w-full px-2 py-2 text-xs text-center font-bold bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full px-2 py-2 text-xs text-center font-bold bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
               Notes / Remarks (Optional)
             </label>
             <input
@@ -864,15 +896,15 @@ export default function OlRequirementsPage() {
               value={formData.notes || ''}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               placeholder="e.g. *Pass with a credit in Sinhala Language or Tamil Language"
-              className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t border-gray-200 dark:border-zinc-800">
+          <div className="flex justify-end gap-2 pt-4 border-t border-gray-200">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-900 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg"
             >
               Cancel
             </button>

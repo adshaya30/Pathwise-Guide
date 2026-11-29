@@ -1,26 +1,79 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useUniCodesQuery, useCoursesQuery, queryKeys } from '@/hooks/useAdminQueries';
 import {
-  getUniCodes,
   createUniCode,
   updateUniCode,
   deleteUniCode,
-  getCourses,
-  getUniversities,
 } from '@/services/adminApi';
-import { UniCode, Course, University } from '@/types/admin';
+import { UniCode, Course } from '@/types/admin';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Modal } from '@/components/admin/Modal';
+import { Pagination } from '@/components/admin/Pagination';
+import { TableSkeletonRows } from '@/components/admin/Skeleton';
+import { RefreshCw, Trash2 } from 'lucide-react';
+import { notify } from '@/lib/notifications';
 
 export default function UniCodesPage() {
+  const queryClient = useQueryClient();
+  const { data: rawUniCodes, isLoading: isUniCodesLoading, isFetching: isUniCodesFetching, refetch: refetchUniCodes } = useUniCodesQuery();
+  const { data: rawCourses, isLoading: isCoursesLoading } = useCoursesQuery();
+
   const [uniCodes, setUniCodes] = useState<UniCode[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [universities, setUniversities] = useState<University[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [aptitudeOnlyFilter, setAptitudeOnlyFilter] = useState(false);
   const [sortAsc, setSortAsc] = useState<boolean>(true);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+
+  // Sync with TanStack Query cache
+  useEffect(() => {
+    if (rawUniCodes) {
+      const sortedUniCodes = [...rawUniCodes].sort((a, b) => {
+        const comp = (a.code || '').localeCompare(b.code || '', undefined, { numeric: true, sensitivity: 'base' });
+        if (comp !== 0) return comp;
+        return (a.courseName || '').localeCompare(b.courseName || '');
+      });
+      setUniCodes(sortedUniCodes);
+    }
+  }, [rawUniCodes]);
+
+  useEffect(() => {
+    if (rawCourses) {
+      setCourses(rawCourses);
+    }
+  }, [rawCourses]);
+
+  const isLoading = (isUniCodesLoading && (!uniCodes || uniCodes.length === 0)) ||
+                    (isCoursesLoading && (!courses || courses.length === 0));
+
+  // Suggested Universities for autocompletion
+  const suggestedUniversities = useMemo(() => {
+    const defaultUnis = [
+      'University of Colombo',
+      'University of Peradeniya',
+      'University of Sri Jayewardenepura',
+      'University of Kelaniya',
+      'University of Moratuwa',
+      'University of Jaffna',
+      'University of Ruhuna',
+      'The Open University of Sri Lanka',
+      'Eastern University, Sri Lanka',
+      'South Eastern University of Sri Lanka',
+      'Rajarata University of Sri Lanka',
+      'Wayamba University of Sri Lanka',
+      'Sabaragamuwa University of Sri Lanka',
+      'Uva Wellassa University',
+      'University of the Visual & Performing Arts',
+      'Gampaha Wickramarachchi University',
+      'University of Vavuniya',
+    ];
+    const existing = uniCodes.map((u) => u.universityName).filter(Boolean) as string[];
+    return Array.from(new Set([...defaultUnis, ...existing])).sort();
+  }, [uniCodes]);
 
   // Live status for direct inline cell saving: [uniCodeId-field]: 'saving' | 'saved' | 'error'
   const [cellStatus, setCellStatus] = useState<Record<string, 'saving' | 'saved' | 'error'>>({});
@@ -31,7 +84,6 @@ export default function UniCodesPage() {
     code: '',
     courseId: '',
     courseName: '',
-    universityId: '',
     universityName: '',
     intake: undefined,
     degreeProgram: '',
@@ -39,40 +91,12 @@ export default function UniCodesPage() {
     aptitudeTest: false,
   });
 
-  const loadData = async () => {
-    try {
-      setIsLoading(true);
-      const [uList, cList, unList] = await Promise.all([
-        getUniCodes(),
-        getCourses(),
-        getUniversities(),
-      ]);
-      const sortedUniCodes = [...uList].sort((a, b) => {
-        const comp = (a.code || '').localeCompare(b.code || '', undefined, { numeric: true, sensitivity: 'base' });
-        if (comp !== 0) return comp;
-        return (a.courseName || '').localeCompare(b.courseName || '');
-      });
-      setUniCodes(sortedUniCodes);
-      setCourses(cList);
-      setUniversities(unList);
-    } catch (err: any) {
-      alert('Failed to load University Courses (Uni-Codes): ' + err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
   const handleOpenCreate = () => {
     setFormData({
       code: '',
       courseId: courses[0]?.id || '',
       courseName: courses[0]?.name || '',
-      universityId: universities[0]?.id || '',
-      universityName: universities[0]?.name || '',
+      universityName: '',
       intake: undefined,
       degreeProgram: '',
       duration: '04 years',
@@ -82,12 +106,16 @@ export default function UniCodesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this University Course (Uni-Code)? Connected cutoffs may be affected.')) return;
+    if (!confirm('Are you sure you want to delete this University Course? Connected cutoffs may be affected.')) return;
     try {
       await deleteUniCode(id);
       setUniCodes((prev) => prev.filter((u) => u.id !== id));
+      queryClient.setQueryData<UniCode[]>(queryKeys.uniCodes, (old) =>
+        old ? old.filter((u) => u.id !== id) : []
+      );
+      notify.success('Uni-Code deleted successfully');
     } catch (err: any) {
-      alert('Delete failed: ' + err.message);
+      notify.error('Failed to delete Uni-Code', { description: err.message });
     }
   };
 
@@ -117,6 +145,9 @@ export default function UniCodesPage() {
       };
       const saved = await updateUniCode(u.id, payload);
       setUniCodes((prev) => prev.map((item) => (item.id === u.id ? { ...item, ...saved } : item)));
+      queryClient.setQueryData<UniCode[]>(queryKeys.uniCodes, (old) =>
+        old ? old.map((item) => (item.id === u.id ? { ...item, ...saved } : item)) : []
+      );
       setCellStatus((prev) => ({ ...prev, [cellKey]: 'saved' }));
       setTimeout(() => {
         setCellStatus((prev) => {
@@ -127,7 +158,7 @@ export default function UniCodesPage() {
       }, 1500);
     } catch (err: any) {
       setCellStatus((prev) => ({ ...prev, [cellKey]: 'error' }));
-      console.error('Failed to update UniCode:', err);
+      notify.error('Failed to update Uni-Code', { description: err.message });
     }
   };
 
@@ -144,6 +175,9 @@ export default function UniCodesPage() {
       };
       const saved = await updateUniCode(u.id, payload);
       setUniCodes((prev) => prev.map((item) => (item.id === u.id ? { ...item, ...saved } : item)));
+      queryClient.setQueryData<UniCode[]>(queryKeys.uniCodes, (old) =>
+        old ? old.map((item) => (item.id === u.id ? { ...item, ...saved } : item)) : []
+      );
       setCellStatus((prev) => ({ ...prev, [cellKey]: 'saved' }));
       setTimeout(() => {
         setCellStatus((prev) => {
@@ -154,31 +188,29 @@ export default function UniCodesPage() {
       }, 1500);
     } catch (err: any) {
       setCellStatus((prev) => ({ ...prev, [cellKey]: 'error' }));
-      console.error('Failed to toggle aptitude test:', err);
+      notify.error('Failed to toggle aptitude test', { description: err.message });
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.code?.trim()) {
-      alert('Uni-Code is required.');
+      notify.warning('Validation Required', { description: 'Course Code is required.' });
       return;
     }
-    if (!formData.courseId || !formData.universityId) {
-      alert('Please select both a Course and a University.');
+    if (!formData.courseId || !formData.universityName?.trim()) {
+      notify.warning('Validation Required', { description: 'Please select a Course and specify a University.' });
       return;
     }
 
     try {
       const selectedCourse = courses.find((c) => c.id === formData.courseId);
-      const selectedUni = universities.find((u) => u.id === formData.universityId);
 
       const payload: Partial<UniCode> = {
         code: formData.code.trim().toUpperCase(),
         courseId: formData.courseId,
         courseName: selectedCourse ? selectedCourse.name : formData.courseName || '',
-        universityId: formData.universityId,
-        universityName: selectedUni ? selectedUni.name : formData.universityName || '',
+        universityName: formData.universityName.trim(),
         intake: formData.intake != null && !isNaN(Number(formData.intake)) ? Number(formData.intake) : undefined,
         degreeProgram: formData.degreeProgram?.trim() || '',
         duration: formData.duration?.trim() || '',
@@ -187,9 +219,12 @@ export default function UniCodesPage() {
 
       await createUniCode(payload);
       setIsModalOpen(false);
-      loadData();
+      queryClient.invalidateQueries({ queryKey: queryKeys.uniCodes });
+      notify.success('Uni-Code created successfully', {
+        description: `${payload.code} - ${payload.universityName}`,
+      });
     } catch (err: any) {
-      alert('Save failed: ' + err.message);
+      notify.error('Failed to save Uni-Code', { description: err.message });
     }
   };
 
@@ -216,30 +251,42 @@ export default function UniCodesPage() {
       });
   }, [uniCodes, aptitudeOnlyFilter, searchQuery, sortAsc]);
 
+  const totalPages = Math.ceil(filtered.length / pageSize) || 1;
+  const paginatedUniCodes = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage, pageSize]);
+
   return (
     <div className="space-y-6">
       <AdminHeader
-        title="University Courses & Uni-Codes"
-        description="Directly edit Uni-Codes, courses, universities, intake, degree programs, and aptitude test flags inline. Changes save automatically."
+        title="University Courses"
+        description="Directly edit university course offerings, courses, universities, intake, degree programs, and aptitude test flags inline. Changes save automatically."
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by Uni-Code, course, university, degree..."
-            className="px-3.5 py-2 text-xs bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-lg w-80 text-gray-900 dark:text-zinc-100 shadow-xs"
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="Search by code, course, university, degree..."
+            className="px-3.5 py-2 text-xs bg-white border border-gray-200 rounded-lg w-full sm:w-72 md:w-80 text-gray-900 shadow-xs"
           />
 
           <button
             type="button"
-            onClick={() => setAptitudeOnlyFilter(!aptitudeOnlyFilter)}
+            onClick={() => {
+              setAptitudeOnlyFilter(!aptitudeOnlyFilter);
+              setCurrentPage(1);
+            }}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition ${
               aptitudeOnlyFilter
                 ? 'bg-amber-500 text-white border-amber-600'
-                : 'bg-white dark:bg-zinc-950 text-gray-700 dark:text-zinc-300 border-gray-200 dark:border-zinc-800 hover:bg-gray-50'
+                : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
             }`}
           >
             <span>Aptitude Test Only</span>
@@ -247,64 +294,61 @@ export default function UniCodesPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono font-medium rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
-            ✓ Ordered by Uni-Code
-          </span>
-
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono font-medium rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
-            ⚡ Direct Edit Enabled
-          </span>
+          <button
+            onClick={() => refetchUniCodes()}
+            title="Refresh cached data from server"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/90 rounded-lg text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isUniCodesFetching ? 'animate-spin text-indigo-600' : ''}`} />
+            <span>{isUniCodesFetching ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
 
           <button
             onClick={handleOpenCreate}
             className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs transition"
           >
-            <span>+ Add University Course (Uni-Code)</span>
+            <span>+ Add University Course</span>
           </button>
         </div>
       </div>
 
-      <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl shadow-xs overflow-hidden">
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <table className="w-full text-left border-collapse text-sm min-w-[760px]">
             <thead>
-              <tr className="bg-gray-50/75 dark:bg-zinc-900/50 border-b border-gray-200 dark:border-zinc-800 text-xs font-semibold text-gray-600 dark:text-zinc-400 uppercase">
+              <tr className="bg-slate-50/75 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 <th
                   onClick={() => setSortAsc(!sortAsc)}
-                  className="px-4 py-3.5 w-32 cursor-pointer select-none hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                  title="Click to toggle Uni-Code sort order"
+                  className="px-5 py-3.5 w-32 cursor-pointer select-none hover:text-[#1b497d] transition-colors"
+                  title="Click to toggle code sort order"
                 >
                   <div className="flex items-center gap-1.5">
-                    <span>Uni-Code</span>
-                    <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                    <span>Code</span>
+                    <span className="text-xs font-mono font-bold text-[#1b497d]">
                       {sortAsc ? '▲ ASC' : '▼ DESC'}
                     </span>
                   </div>
                 </th>
-                <th className="px-4 py-3.5">Course Name</th>
-                <th className="px-4 py-3.5">University Name</th>
-                <th className="px-4 py-3.5 w-20 text-center">Intake</th>
-                <th className="px-4 py-3.5">Degree Program</th>
-                <th className="px-4 py-3.5 w-28">Duration</th>
-                <th className="px-4 py-3.5 w-28 text-center">Aptitude Test</th>
-                <th className="px-4 py-3.5 text-right w-20">Actions</th>
+                <th className="px-5 py-3.5">Course Name</th>
+                <th className="px-5 py-3.5">University Name</th>
+                <th className="px-5 py-3.5 w-20 text-center">Intake</th>
+                <th className="px-5 py-3.5 min-w-[280px]">Degree Programme(s) Available</th>
+                <th className="px-5 py-3.5 w-28">Duration</th>
+                <th className="px-5 py-3.5 w-28 text-center">Aptitude Test</th>
+                <th className="px-5 py-3.5 text-right w-20">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-zinc-900">
+            <tbody className="divide-y divide-slate-100">
               {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-gray-500">
-                    Loading university courses...
-                  </td>
-                </tr>
+                <TableSkeletonRows rows={8} cols={8} />
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-gray-500 dark:text-zinc-400">
+                  <td colSpan={8} className="px-6 py-12 text-center text-gray-500">
                     No university course records found. Click <strong>+ Add University Course</strong> to create one.
                   </td>
                 </tr>
               ) : (
-                filtered.map((u) => {
+                paginatedUniCodes.map((u) => {
                   const codeKey = `${u.id}-code`;
                   const courseKey = `${u.id}-courseName`;
                   const uniKey = `${u.id}-universityName`;
@@ -314,7 +358,7 @@ export default function UniCodesPage() {
                   const aptKey = `${u.id}-aptitudeTest`;
 
                   return (
-                    <tr key={u.id} className="hover:bg-gray-50/60 dark:hover:bg-zinc-900/60 transition-colors">
+                    <tr key={u.id} className="hover:bg-gray-50/60 transition-colors">
                       {/* Uni-Code */}
                       <td className="px-2.5 py-2">
                         <input
@@ -326,13 +370,13 @@ export default function UniCodesPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="CODE"
-                          className={`w-full font-bold font-mono text-indigo-700 dark:text-indigo-400 uppercase bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
+                          className={`w-full font-bold font-mono text-indigo-700 uppercase bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
                             cellStatus[codeKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[codeKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
                               : cellStatus[codeKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
+                              ? 'ring-2 ring-rose-500 bg-rose-50/50'
                               : ''
                           }`}
                           title="Click to edit Uni-Code directly"
@@ -350,13 +394,13 @@ export default function UniCodesPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="Course Name"
-                          className={`w-full font-semibold text-gray-900 dark:text-zinc-100 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
+                          className={`w-full font-semibold text-gray-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
                             cellStatus[courseKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[courseKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
                               : cellStatus[courseKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
+                              ? 'ring-2 ring-rose-500 bg-rose-50/50'
                               : ''
                           }`}
                           title="Click to edit Course Name directly"
@@ -374,13 +418,13 @@ export default function UniCodesPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="University Name"
-                          className={`w-full text-xs text-gray-700 dark:text-zinc-300 font-medium bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
+                          className={`w-full text-xs text-gray-700 font-medium bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
                             cellStatus[uniKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[uniKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
                               : cellStatus[uniKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
+                              ? 'ring-2 ring-rose-500 bg-rose-50/50'
                               : ''
                           }`}
                           title="Click to edit University Name directly"
@@ -398,13 +442,13 @@ export default function UniCodesPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="—"
-                          className={`w-16 text-center font-mono font-bold text-xs bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 text-emerald-700 dark:text-emerald-400 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-1.5 py-1 outline-none transition-all ${
+                          className={`w-16 text-center font-mono font-bold text-xs bg-transparent hover:bg-white focus:bg-white text-emerald-700 border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-1.5 py-1 outline-none transition-all ${
                             cellStatus[intakeKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[intakeKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
                               : cellStatus[intakeKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
+                              ? 'ring-2 ring-rose-500 bg-rose-50/50'
                               : ''
                           }`}
                           title="Click to edit Intake directly"
@@ -412,27 +456,33 @@ export default function UniCodesPage() {
                       </td>
 
                       {/* Degree Program */}
-                      <td className="px-2.5 py-2">
-                        <input
-                          type="text"
-                          value={u.degreeProgram || ''}
-                          onChange={(e) => handleCellChange(u.id, 'degreeProgram', e.target.value)}
-                          onBlur={(e) => handleCellBlur(u, 'degreeProgram', e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                          }}
-                          placeholder="Degree Program Title"
-                          className={`w-full text-xs text-gray-600 dark:text-zinc-400 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
-                            cellStatus[degKey] === 'saving'
-                              ? 'ring-2 ring-indigo-400 animate-pulse'
-                              : cellStatus[degKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
-                              : cellStatus[degKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
-                              : ''
-                          }`}
-                          title="Click to edit Degree Program directly"
-                        />
+                      <td className="px-2.5 py-2 min-w-[280px]">
+                        <div className="relative space-y-1">
+                          {u.degreeProgram && u.degreeProgram.includes(';') && (
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                {u.degreeProgram.split(';').filter((s: string) => s.trim().length > 0).length} Degrees Available
+                              </span>
+                            </div>
+                          )}
+                          <textarea
+                            value={u.degreeProgram || ''}
+                            onChange={(e) => handleCellChange(u.id, 'degreeProgram', e.target.value)}
+                            onBlur={(e) => handleCellBlur(u, 'degreeProgram', e.target.value)}
+                            placeholder="Degree Programme(s) — separate with ';'"
+                            rows={u.degreeProgram && u.degreeProgram.includes(';') ? 2 : 1}
+                            className={`w-full text-xs text-gray-700 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all resize-none ${
+                              cellStatus[degKey] === 'saving'
+                                ? 'ring-2 ring-indigo-400 animate-pulse'
+                                : cellStatus[degKey] === 'saved'
+                                ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
+                                : cellStatus[degKey] === 'error'
+                                ? 'ring-2 ring-rose-500 bg-rose-50/50'
+                                : ''
+                            }`}
+                            title={u.degreeProgram || 'Click to edit Degree Programmes'}
+                          />
+                        </div>
                       </td>
 
                       {/* Duration */}
@@ -446,13 +496,13 @@ export default function UniCodesPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="04 years"
-                          className={`w-full text-xs text-gray-600 dark:text-zinc-400 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
+                          className={`w-full text-xs text-gray-600 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
                             cellStatus[durKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[durKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
                               : cellStatus[durKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
+                              ? 'ring-2 ring-rose-500 bg-rose-50/50'
                               : ''
                           }`}
                           title="Click to edit Duration directly"
@@ -466,8 +516,8 @@ export default function UniCodesPage() {
                           onClick={() => handleToggleAptitude(u)}
                           className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition-all ${
                             u.aptitudeTest
-                              ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
-                              : 'bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 border border-gray-200 dark:border-zinc-700 hover:bg-gray-200'
+                              ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                              : 'bg-gray-100 text-gray-500 border border-gray-200 hover:bg-gray-200'
                           } ${
                             cellStatus[aptKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
@@ -484,14 +534,16 @@ export default function UniCodesPage() {
                       </td>
 
                       {/* Actions: Delete only */}
-                      <td className="px-2.5 py-2 text-right">
-                        <button
-                          onClick={() => handleDelete(u.id)}
-                          className="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded transition-colors"
-                          title="Delete university course"
-                        >
-                          Delete
-                        </button>
+                      <td className="px-2.5 py-2 text-right w-16">
+                        <div className="flex items-center justify-end">
+                          <button
+                            onClick={() => handleDelete(u.id)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete university course"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -500,20 +552,30 @@ export default function UniCodesPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination (10 records per page) */}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
 
       {/* Create Modal */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Add University Course (Uni-Code)"
+        title="Add University Course"
         maxWidth="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
-                Uni-Code *
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Course Code *
               </label>
               <input
                 type="text"
@@ -521,12 +583,12 @@ export default function UniCodesPage() {
                 value={formData.code || ''}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                 placeholder="e.g. 001A"
-                className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100 font-mono"
+                className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900 font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
                 Intake Capacity
               </label>
               <input
@@ -539,14 +601,14 @@ export default function UniCodesPage() {
                   })
                 }
                 placeholder="e.g. 250"
-                className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100 font-mono"
+                className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900 font-mono"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
                 Course *
               </label>
               <select
@@ -561,7 +623,7 @@ export default function UniCodesPage() {
                     courseName: found ? found.name : '',
                   });
                 }}
-                className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100"
+                className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900"
               >
                 <option value="">Select Course...</option>
                 {courses.map((c) => (
@@ -573,49 +635,42 @@ export default function UniCodesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
                 University *
               </label>
-              <select
+              <input
+                type="text"
                 required
-                value={formData.universityId || ''}
-                onChange={(e) => {
-                  const uId = e.target.value;
-                  const found = universities.find((u) => u.id === uId);
-                  setFormData({
-                    ...formData,
-                    universityId: uId,
-                    universityName: found ? found.name : '',
-                  });
-                }}
-                className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100"
-              >
-                <option value="">Select University...</option>
-                {universities.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.code} - {u.name}
-                  </option>
+                list="universities-datalist"
+                placeholder="e.g. University of Moratuwa"
+                value={formData.universityName || ''}
+                onChange={(e) => setFormData({ ...formData, universityName: e.target.value })}
+                className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900"
+              />
+              <datalist id="universities-datalist">
+                {suggestedUniversities.map((u) => (
+                  <option key={u} value={u} />
                 ))}
-              </select>
+              </datalist>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
-              Degree Program Title
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              Degree Programme(s) Available
             </label>
-            <input
-              type="text"
+            <textarea
+              rows={2}
               value={formData.degreeProgram || ''}
               onChange={(e) => setFormData({ ...formData, degreeProgram: e.target.value })}
-              placeholder="e.g. Bachelor of Science Honours in Computer Science"
-              className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100"
+              placeholder="e.g. Bachelor of Business Administration Honours; BBA Hons in Finance; BBA Hons in Marketing (separate with ';')"
+              className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900 resize-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
                 Duration
               </label>
               <input
@@ -623,7 +678,7 @@ export default function UniCodesPage() {
                 value={formData.duration || ''}
                 onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
                 placeholder="e.g. 04 years / 03 years"
-                className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100"
+                className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900"
               />
             </div>
 
@@ -635,18 +690,18 @@ export default function UniCodesPage() {
                   onChange={(e) => setFormData({ ...formData, aptitudeTest: e.target.checked })}
                   className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
                 />
-                <span className="text-xs font-semibold text-gray-700 dark:text-zinc-300">
+                <span className="text-xs font-semibold text-gray-700">
                   Requires Aptitude Test
                 </span>
               </label>
             </div>
           </div>
 
-          <div className="pt-4 flex justify-end gap-3 border-t border-gray-100 dark:border-zinc-800">
+          <div className="pt-4 flex justify-end gap-3 border-t border-gray-100">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition"
+              className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition"
             >
               Cancel
             </button>

@@ -32,6 +32,13 @@ public class StreamService {
 
     @Transactional
     public Stream createStream(Stream stream) {
+        if (stream.getCode() == null || stream.getCode().isBlank()) {
+            if (stream.getName() != null && !stream.getName().isBlank()) {
+                stream.setCode(stream.getName().toUpperCase().replaceAll("[^A-Z0-9]", "_"));
+            } else {
+                stream.setCode("STREAM_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
+            }
+        }
         return streamRepository.save(stream);
     }
 

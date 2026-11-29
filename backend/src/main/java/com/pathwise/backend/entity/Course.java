@@ -27,7 +27,7 @@ public class Course {
     @Column(nullable = false, unique = true)
     private String code;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String name;
 
     @Column(name = "stream_id")
@@ -45,7 +45,7 @@ public class Course {
     @Column(name = "duration_years", precision = 3, scale = 1)
     private BigDecimal durationYears;
 
-    @Column(name = "degree_title")
+    @Column(name = "degree_title", columnDefinition = "TEXT")
     private String degreeTitle;
 
     @JdbcTypeCode(SqlTypes.JSON)

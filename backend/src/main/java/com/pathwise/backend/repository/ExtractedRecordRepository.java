@@ -19,6 +19,7 @@ public interface ExtractedRecordRepository extends JpaRepository<ExtractedRecord
     List<ExtractedRecord> findByModuleTypeInOrderByCreatedAtDesc(List<String> moduleTypes);
     List<ExtractedRecord> findByModuleTypeInAndStatusOrderByCreatedAtDesc(List<String> moduleTypes, String status);
     List<ExtractedRecord> findByDocumentIdOrderByPageNumberAsc(UUID documentId);
+    boolean existsByDocumentIdAndPageNumber(UUID documentId, Integer pageNumber);
     long countByStatus(String status);
     long countByDocumentId(UUID documentId);
 

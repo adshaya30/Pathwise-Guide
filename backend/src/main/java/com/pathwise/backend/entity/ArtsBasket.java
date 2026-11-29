@@ -30,14 +30,6 @@ public class ArtsBasket {
     @Column(name = "available_subjects", columnDefinition = "TEXT")
     private String availableSubjects;
 
-    @Column(name = "min_subjects_required")
-    @Builder.Default
-    private Integer minSubjectsRequired = 1;
-
-    @Column(name = "max_subjects_allowed")
-    @Builder.Default
-    private Integer maxSubjectsAllowed = 3;
-
     @Column(name = "rules_description", columnDefinition = "TEXT")
     private String rulesDescription;
 

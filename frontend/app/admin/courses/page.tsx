@@ -1,10 +1,16 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { getCourses, createCourse, updateCourse, deleteCourse } from '@/services/adminApi';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCoursesQuery, queryKeys } from '@/hooks/useAdminQueries';
+import { createCourse, updateCourse, deleteCourse } from '@/services/adminApi';
 import { Course, CourseOffering } from '@/types/admin';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Modal } from '@/components/admin/Modal';
+import { Pagination } from '@/components/admin/Pagination';
+import { TableSkeletonRows } from '@/components/admin/Skeleton';
+import { RefreshCw, Trash2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { notify } from '@/lib/notifications';
 
 const compareCourseCodes = (a?: string, b?: string) => {
   const codeA = (a || '').trim();
@@ -26,11 +32,85 @@ const compareCourseCodes = (a?: string, b?: string) => {
   return codeA.localeCompare(codeB, undefined, { numeric: true, sensitivity: 'base' });
 };
 
+function FlexibleTextarea({
+  value,
+  onChange,
+  onBlur,
+  placeholder,
+  className,
+  title,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  onBlur: (val: string) => void;
+  placeholder?: string;
+  className?: string;
+  title?: string;
+}) {
+  const ref = React.useRef<HTMLTextAreaElement>(null);
+
+  const resize = () => {
+    if (ref.current) {
+      ref.current.style.height = 'auto';
+      ref.current.style.height = `${Math.max(ref.current.scrollHeight, 32)}px`;
+    }
+  };
+
+  React.useEffect(() => {
+    resize();
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={(e) => {
+        onChange(e.target.value);
+        resize();
+      }}
+      onBlur={(e) => onBlur(e.target.value)}
+      placeholder={placeholder}
+      className={`w-full text-xs text-gray-700 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all resize-none overflow-hidden [field-sizing:content] ${className || ''}`}
+      title={title}
+    />
+  );
+}
+
 export default function CoursesPage() {
+  const queryClient = useQueryClient();
+  const { data: rawCourses, isLoading: isQueryLoading, isFetching, refetch } = useCoursesQuery();
+
+  type SortField = 'code' | 'intake';
+  type SortOrder = 'asc' | 'desc';
+
   const [courses, setCourses] = useState<Course[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortAsc, setSortAsc] = useState<boolean>(true);
+  const [sortField, setSortField] = useState<SortField>('code');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortOrder(field === 'intake' ? 'desc' : 'asc');
+    }
+  };
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+
+  // Sync courses with query data when loaded or updated
+  useEffect(() => {
+    if (rawCourses) {
+      const sorted = [...rawCourses].sort((a, b) => {
+        const comp = compareCourseCodes(a.code, b.code);
+        if (comp !== 0) return comp;
+        return (a.name || '').localeCompare(b.name || '');
+      });
+      setCourses(sorted);
+    }
+  }, [rawCourses]);
 
   // Live status for direct inline cell saving: [courseId-field]: 'saving' | 'saved' | 'error'
   const [cellStatus, setCellStatus] = useState<Record<string, 'saving' | 'saved' | 'error'>>({});
@@ -49,26 +129,7 @@ export default function CoursesPage() {
     isActive: true,
   });
 
-  const loadCourses = async () => {
-    try {
-      setIsLoading(true);
-      const data = await getCourses();
-      const sorted = [...data].sort((a, b) => {
-        const comp = compareCourseCodes(a.code, b.code);
-        if (comp !== 0) return comp;
-        return (a.name || '').localeCompare(b.name || '');
-      });
-      setCourses(sorted);
-    } catch (err: any) {
-      alert('Failed to load courses: ' + err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadCourses();
-  }, []);
+  const isLoading = isQueryLoading && (!courses || courses.length === 0);
 
   const handleOpenCreate = () => {
     setFormData({
@@ -90,8 +151,12 @@ export default function CoursesPage() {
     try {
       await deleteCourse(id);
       setCourses((prev) => prev.filter((c) => c.id !== id));
+      queryClient.setQueryData<Course[]>(queryKeys.courses, (old) =>
+        old ? old.filter((c) => c.id !== id) : []
+      );
+      notify.success('Course deleted successfully');
     } catch (err: any) {
-      alert('Delete failed: ' + err.message);
+      notify.error('Failed to delete course', { description: err.message });
     }
   };
 
@@ -121,6 +186,9 @@ export default function CoursesPage() {
       };
       const saved = await updateCourse(course.id, payload);
       setCourses((prev) => prev.map((item) => (item.id === course.id ? { ...item, ...saved } : item)));
+      queryClient.setQueryData<Course[]>(queryKeys.courses, (old) =>
+        old ? old.map((item) => (item.id === course.id ? { ...item, ...saved } : item)) : []
+      );
       setCellStatus((prev) => ({ ...prev, [cellKey]: 'saved' }));
       setTimeout(() => {
         setCellStatus((prev) => {
@@ -131,12 +199,16 @@ export default function CoursesPage() {
       }, 1500);
     } catch (err: any) {
       setCellStatus((prev) => ({ ...prev, [cellKey]: 'error' }));
-      console.error('Failed to update course:', err);
+      notify.error('Failed to update course', { description: err.message });
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.name?.trim() || !formData.code?.trim()) {
+      notify.warning('Validation Required', { description: 'Course Name and Code are required.' });
+      return;
+    }
     try {
       let cleanDetails = formData.details || '[]';
       try {
@@ -154,9 +226,12 @@ export default function CoursesPage() {
 
       await createCourse(payload);
       setIsModalOpen(false);
-      loadCourses();
+      queryClient.invalidateQueries({ queryKey: queryKeys.courses });
+      notify.success('Course created successfully', {
+        description: `${payload.name} (${payload.code}) has been created.`,
+      });
     } catch (err: any) {
-      alert('Save failed: ' + err.message);
+      notify.error('Failed to create course', { description: err.message });
     }
   };
 
@@ -173,86 +248,144 @@ export default function CoursesPage() {
         );
       })
       .sort((a, b) => {
-        const comp = compareCourseCodes(a.code, b.code);
-        const direction = sortAsc ? 1 : -1;
-        if (comp !== 0) return comp * direction;
-        return (a.name || '').localeCompare(b.name || '') * direction;
+        if (sortField === 'code') {
+          const comp = compareCourseCodes(a.code, b.code);
+          const direction = sortOrder === 'asc' ? 1 : -1;
+          if (comp !== 0) return comp * direction;
+          return (a.name || '').localeCompare(b.name || '') * direction;
+        }
+        if (sortField === 'intake') {
+          const intakeA = Number(a.totalIntake) || 0;
+          const intakeB = Number(b.totalIntake) || 0;
+          const direction = sortOrder === 'asc' ? 1 : -1;
+          if (intakeA !== intakeB) return (intakeA - intakeB) * direction;
+          return compareCourseCodes(a.code, b.code);
+        }
+        return 0;
       });
-  }, [courses, searchQuery, sortAsc]);
+  }, [courses, searchQuery, sortField, sortOrder]);
+
+  const totalPages = Math.ceil(filtered.length / pageSize) || 1;
+  const paginatedCourses = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage, pageSize]);
 
   return (
     <div className="space-y-6">
-      <AdminHeader
-        title="Academic Courses Management"
-        description="Directly edit course codes, names, streams, intakes, and minimum requirements inline. Changes save automatically."
-      />
+      <AdminHeader title="Academic Courses Management" />
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <input
           type="text"
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setCurrentPage(1);
+          }}
           placeholder="Search by course code, name, or stream..."
-          className="px-3.5 py-2 text-xs bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-lg w-80 text-gray-900 dark:text-zinc-100 shadow-xs"
+          className="px-4 py-2.5 text-xs bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 rounded-xl w-full sm:w-72 md:w-80 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1b497d]/20 focus:border-[#1b497d] transition-all font-medium shadow-2xs"
         />
 
-        <div className="flex items-center gap-3">
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono font-medium rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
-            ✓ Ordered by Course Code
-          </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={() => refetch()}
+            title="Refresh cached data from server"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/90 rounded-xl text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-blue-600' : ''}`} />
+            <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
 
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono font-medium rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
-            ⚡ Direct Edit Enabled
-          </span>
+          {/* Interactive Sorting Dropdown */}
+          <div className="flex items-center gap-2 bg-white border border-slate-200/90 px-3 py-2 rounded-xl shadow-2xs">
+            <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+            <span className="text-xs font-semibold text-slate-500 hidden md:inline">Sort:</span>
+            <select
+              value={`${sortField}-${sortOrder}`}
+              onChange={(e) => {
+                const [f, o] = e.target.value.split('-') as [SortField, SortOrder];
+                setSortField(f);
+                setSortOrder(o);
+              }}
+              className="text-xs font-bold text-slate-800 bg-transparent outline-none cursor-pointer"
+            >
+              <option value="code-asc">Course Code (ASC: 001 → 999)</option>
+              <option value="code-desc">Course Code (DESC: 999 → 001)</option>
+              <option value="intake-desc">Intake Number (DESC: High → Low)</option>
+              <option value="intake-asc">Intake Number (ASC: Low → High)</option>
+            </select>
+          </div>
 
           <button
             onClick={handleOpenCreate}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs transition"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#2563eb] hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer"
           >
             <span>+ Add Course</span>
           </button>
         </div>
       </div>
 
-      <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl shadow-xs overflow-hidden">
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <table className="w-full text-left border-collapse text-sm min-w-[760px]">
             <thead>
-              <tr className="bg-gray-50/75 dark:bg-zinc-900/50 border-b border-gray-200 dark:border-zinc-800 text-xs font-semibold text-gray-600 dark:text-zinc-400 uppercase">
+              <tr className="bg-slate-50/75 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                {/* Clickable Course Code Header */}
                 <th
-                  onClick={() => setSortAsc(!sortAsc)}
-                  className="px-4 py-3.5 w-36 cursor-pointer select-none hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                  title="Click to toggle Course Code sort order"
+                  onClick={() => handleSort('code')}
+                  className="px-4 py-3.5 w-36 cursor-pointer select-none hover:text-[#1b497d] transition-colors group"
+                  title="Click to sort by Course Code (ASC / DESC)"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Course Code</span>
-                    <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                      {sortAsc ? '▲ ASC' : '▼ DESC'}
-                    </span>
+                    {sortField === 'code' ? (
+                      sortOrder === 'asc' ? (
+                        <ArrowUp className="w-3.5 h-3.5 text-[#1b497d]" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5 text-[#1b497d]" />
+                      )
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-400" />
+                    )}
                   </div>
                 </th>
-                <th className="px-4 py-3.5">Course Name</th>
-                <th className="px-4 py-3.5 w-48">Stream</th>
-                <th className="px-4 py-3.5 w-24 text-center">Intake</th>
+                <th className="px-4 py-3.5 w-60 md:w-72">Course Name</th>
+                <th className="px-4 py-3.5 w-44">Stream</th>
+                {/* Clickable Intake Header */}
+                <th
+                  onClick={() => handleSort('intake')}
+                  className="px-4 py-3.5 w-28 text-center cursor-pointer select-none hover:text-[#1b497d] transition-colors group"
+                  title="Click to sort by Intake Number (ASC / DESC)"
+                >
+                  <div className="flex items-center justify-center gap-1.5">
+                    <span>Intake</span>
+                    {sortField === 'intake' ? (
+                      sortOrder === 'asc' ? (
+                        <ArrowUp className="w-3.5 h-3.5 text-[#1b497d]" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5 text-[#1b497d]" />
+                      )
+                    ) : (
+                      <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-400" />
+                    )}
+                  </div>
+                </th>
                 <th className="px-4 py-3.5">Minimum Requirement</th>
-                <th className="px-4 py-3.5 text-right w-20">Actions</th>
+                <th className="px-4 py-3.5 text-right w-16">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-zinc-900">
+            <tbody className="divide-y divide-slate-100">
               {isLoading ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
-                    Loading courses...
-                  </td>
-                </tr>
+                <TableSkeletonRows rows={8} cols={6} />
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500 dark:text-zinc-400">
+                  <td colSpan={6} className="px-6 py-12 text-center text-slate-500">
                     No courses found. Click <strong>+ Add Course</strong> to create one.
                   </td>
                 </tr>
               ) : (
-                filtered.map((course) => {
+                paginatedCourses.map((course) => {
                   const codeKey = `${course.id}-code`;
                   const nameKey = `${course.id}-name`;
                   const streamKey = `${course.id}-streamName`;
@@ -260,9 +393,9 @@ export default function CoursesPage() {
                   const reqKey = `${course.id}-minimumEligibility`;
 
                   return (
-                    <tr key={course.id} className="hover:bg-gray-50/60 dark:hover:bg-zinc-900/60 transition-colors">
+                    <tr key={course.id} className="hover:bg-slate-50/70 transition-colors">
                       {/* Course Code */}
-                      <td className="px-3 py-2 align-top">
+                      <td className="px-2.5 py-2 align-top w-28 md:w-32">
                         <input
                           type="text"
                           value={course.code || ''}
@@ -272,13 +405,13 @@ export default function CoursesPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="CODE"
-                          className={`w-full font-bold font-mono text-indigo-700 dark:text-indigo-400 uppercase bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
+                          className={`w-full font-bold font-mono text-indigo-700 uppercase bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
                             cellStatus[codeKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[codeKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
                               : cellStatus[codeKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
+                              ? 'ring-2 ring-rose-500 bg-rose-50/50'
                               : ''
                           }`}
                           title="Click to edit Course Code directly"
@@ -286,7 +419,7 @@ export default function CoursesPage() {
                       </td>
 
                       {/* Course Name */}
-                      <td className="px-3 py-2 align-top">
+                      <td className="px-2.5 py-2 align-top w-60 md:w-72">
                         <input
                           type="text"
                           value={course.name || ''}
@@ -296,13 +429,13 @@ export default function CoursesPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="Course of Study Name"
-                          className={`w-full font-semibold text-gray-900 dark:text-zinc-100 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
+                          className={`w-full font-semibold text-gray-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
                             cellStatus[nameKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[nameKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
                               : cellStatus[nameKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
+                              ? 'ring-2 ring-rose-500 bg-rose-50/50'
                               : ''
                           }`}
                           title="Click to edit Course Name directly"
@@ -310,7 +443,7 @@ export default function CoursesPage() {
                       </td>
 
                       {/* Stream */}
-                      <td className="px-3 py-2 align-top">
+                      <td className="px-2.5 py-2 align-top w-44">
                         <input
                           type="text"
                           value={course.streamName || ''}
@@ -320,13 +453,13 @@ export default function CoursesPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="Stream Name"
-                          className={`w-full text-xs text-gray-700 dark:text-zinc-300 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
+                          className={`w-full text-xs text-gray-700 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
                             cellStatus[streamKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[streamKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
                               : cellStatus[streamKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
+                              ? 'ring-2 ring-rose-500 bg-rose-50/50'
                               : ''
                           }`}
                           title="Click to edit Stream Name directly"
@@ -334,7 +467,7 @@ export default function CoursesPage() {
                       </td>
 
                       {/* Intake */}
-                      <td className="px-3 py-2 align-top text-center">
+                      <td className="px-2.5 py-2 align-top text-center w-24">
                         <input
                           type="number"
                           value={course.totalIntake ?? ''}
@@ -344,13 +477,13 @@ export default function CoursesPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="—"
-                          className={`w-20 text-center font-mono font-bold text-xs bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 text-emerald-700 dark:text-emerald-400 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
+                          className={`w-20 text-center font-mono font-bold text-xs bg-transparent hover:bg-white focus:bg-white text-emerald-700 border border-transparent hover:border-gray-200 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all ${
                             cellStatus[intakeKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[intakeKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
                               : cellStatus[intakeKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
+                              ? 'ring-2 ring-rose-500 bg-rose-50/50'
                               : ''
                           }`}
                           title="Click to edit Intake directly"
@@ -358,35 +491,36 @@ export default function CoursesPage() {
                       </td>
 
                       {/* Minimum Requirement */}
-                      <td className="px-3 py-2 align-top">
-                        <textarea
-                          rows={2}
+                      <td className="px-2.5 py-2 align-top">
+                        <FlexibleTextarea
                           value={course.minimumEligibility || ''}
-                          onChange={(e) => handleCellChange(course.id, 'minimumEligibility', e.target.value)}
-                          onBlur={(e) => handleCellBlur(course, 'minimumEligibility', e.target.value)}
+                          onChange={(val) => handleCellChange(course.id, 'minimumEligibility', val)}
+                          onBlur={(val) => handleCellBlur(course, 'minimumEligibility', val)}
                           placeholder="Minimum eligibility requirements..."
-                          className={`w-full text-xs text-gray-700 dark:text-zinc-300 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-gray-200 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 outline-none transition-all resize-y ${
+                          className={
                             cellStatus[reqKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[reqKey] === 'saved'
-                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                              ? 'ring-2 ring-emerald-500 bg-emerald-50/50'
                               : cellStatus[reqKey] === 'error'
-                              ? 'ring-2 ring-rose-500 bg-rose-50/50 dark:bg-rose-950/30'
+                              ? 'ring-2 ring-rose-500 bg-rose-50/50'
                               : ''
-                          }`}
+                          }
                           title="Click to edit Minimum Requirement directly"
                         />
                       </td>
 
                       {/* Actions: Delete only */}
-                      <td className="px-3 py-2 align-top text-right">
-                        <button
-                          onClick={() => handleDelete(course.id)}
-                          className="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded transition-colors"
-                          title="Delete course"
-                        >
-                          Delete
-                        </button>
+                      <td className="px-2.5 py-2 align-top text-right w-16">
+                        <div className="flex items-center justify-end">
+                          <button
+                            onClick={() => handleDelete(course.id)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete course"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -395,6 +529,16 @@ export default function CoursesPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination (10 records per page) */}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
 
       {/* Create Modal */}
@@ -407,7 +551,7 @@ export default function CoursesPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
                 Course Code *
               </label>
               <input
@@ -416,12 +560,12 @@ export default function CoursesPage() {
                 value={formData.code || ''}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                 placeholder="e.g. 001A"
-                className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100 font-mono"
+                className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900 font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
                 Stream Name
               </label>
               <input
@@ -429,13 +573,13 @@ export default function CoursesPage() {
                 value={formData.streamName || ''}
                 onChange={(e) => setFormData({ ...formData, streamName: e.target.value })}
                 placeholder="e.g. Physical Science, Arts"
-                className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100"
+                className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
               Course Name *
             </label>
             <input
@@ -444,12 +588,12 @@ export default function CoursesPage() {
               value={formData.name || ''}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               placeholder="e.g. MEDICINE, COMPUTER SCIENCE"
-              className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100"
+              className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
               Total Intake
             </label>
             <input
@@ -457,12 +601,12 @@ export default function CoursesPage() {
               value={formData.totalIntake ?? ''}
               onChange={(e) => setFormData({ ...formData, totalIntake: e.target.value === '' ? undefined : Number(e.target.value) })}
               placeholder="e.g. 500"
-              className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100 font-mono"
+              className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900 font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
               Minimum Eligibility Requirements
             </label>
             <textarea
@@ -470,15 +614,15 @@ export default function CoursesPage() {
               value={formData.minimumEligibility || ''}
               onChange={(e) => setFormData({ ...formData, minimumEligibility: e.target.value })}
               placeholder="e.g. At least three 'S' grades in Chemistry, Biology and Physics or Agricultural Science..."
-              className="w-full px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100"
+              className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-lg text-gray-900"
             />
           </div>
 
-          <div className="pt-4 flex justify-end gap-3 border-t border-gray-100 dark:border-zinc-800">
+          <div className="pt-4 flex justify-end gap-3 border-t border-gray-100">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition"
+              className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition"
             >
               Cancel
             </button>

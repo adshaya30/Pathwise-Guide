@@ -55,8 +55,19 @@ public class HybridAdvisorService {
         }
 
         String district = request.getDistrict() != null ? request.getDistrict().trim() : "";
+        if (district.isBlank()) {
+            district = extractDistrictFromQuery(question);
+        }
+
         Double zScore = request.getZScore();
+        if (zScore == null) {
+            zScore = extractZScoreFromQuery(question);
+        }
+
         String stream = request.getStream() != null ? request.getStream().trim() : "";
+        if (stream.isBlank()) {
+            stream = extractStreamFromQuery(question);
+        }
 
         // 1. STRUCTURED SQL DATA RETRIEVAL
         List<Map<String, Object>> structuredPreview = new ArrayList<>();
@@ -139,6 +150,34 @@ public class HybridAdvisorService {
             }
         }
 
+        // Check if query asks about University Degree Programmes, Specialisations, or Offerings
+        if (isDegreeOrCourseRelated(question)) {
+            List<UniCode> matchedUniCodes = uniCodeRepository.findAll().stream()
+                    .filter(u -> matchesUniCode(u, question))
+                    .limit(6)
+                    .toList();
+            if (!matchedUniCodes.isEmpty()) {
+                sqlContext.append("### OFFICIAL UNIVERSITY DEGREE PROGRAMMES & COURSE OFFERINGS:\n");
+                for (UniCode u : matchedUniCodes) {
+                    sqlContext.append(String.format("- University: %s | Course: %s | Uni-Code: %s | Proposed Intake: %s | Duration: %s | Degree Programmes Available: %s\n",
+                            u.getUniversityName(), u.getCourseName(), u.getCode(),
+                            u.getIntake() != null ? u.getIntake().toString() : "N/A",
+                            u.getDuration() != null ? u.getDuration() : "04 years",
+                            u.getDegreeProgram() != null ? u.getDegreeProgram() : "N/A"));
+                }
+                sqlContext.append("\n");
+                for (UniCode u : matchedUniCodes) {
+                    Map<String, Object> map = new HashMap<>();
+                    map.put("code", u.getCode() != null ? u.getCode() : "");
+                    map.put("courseName", u.getCourseName() != null ? u.getCourseName() : "");
+                    map.put("universityName", u.getUniversityName() != null ? u.getUniversityName() : "");
+                    map.put("degreeProgram", u.getDegreeProgram() != null ? u.getDegreeProgram() : "");
+                    map.put("duration", u.getDuration() != null ? u.getDuration() : "");
+                    structuredPreview.add(map);
+                }
+            }
+        }
+
         // 2. VECTOR RAG RETRIEVAL (Handbook narrative policies, rules, circulars)
         String queryVectorStr = embeddingService.generateEmbeddingString(question);
         List<Map<String, Object>> similarChunks = Collections.emptyList();
@@ -192,26 +231,57 @@ public class HybridAdvisorService {
             - Z-Score: %s
             - Stream: %s
 
+            DATABASE CUTOFF & ADMISSION MARKS CONTEXT:
             %s
 
+            UGC HANDBOOK & POLICY CONTEXT (RAG):
             %s
 
             INSTRUCTIONS & GUARDRAILS:
-            1. Use the EXACT numbers from the Database Cutoff & Admission Marks if quoting cutoffs. NEVER make up or hallucinate cutoffs.
-            2. When referencing handbook policies, rules, or guidelines, explicitly cite the page number like "[UGC Handbook Page X]".
-            3. If the student provides their Z-Score and District, clearly compare their score against the official cutoffs and state whether they meet the threshold or are near the cutoff.
-            4. If the data is not present in the provided context, state that clearly and advise checking the latest UGC circulars.
-            5. Structure your answer using clear Markdown: bold key numbers, use bullet points, and highlight recommendations.
+            1. NEVER fabricate, assume, or hallucinate a student profile. If District, Z-Score, or Stream is "Not provided", DO NOT invent, guess, or display a "Student Profile Summary" with fictional values (e.g. Colombo, 1.75, Maths). Only mention profile details that the student actually provided.
+            2. GREETINGS HANDLING: If the inquiry is a simple greeting (e.g., 'hi', 'hello', 'hey', 'good morning', 'வணக்கம்', 'vanakkam'), reply with a warm, helpful greeting as the PathWise AI Academic Advisor. Briefly explain how you can help (e.g. UGC handbook guidelines, subject baskets, course eligibility, and university cutoffs) and politely invite them to ask their question or share their District, A/L Stream, and Z-Score. Do NOT show cutoff error/warning notices or empty search warnings on a greeting.
+            3. ACCURACY & CUTOFFS: Use the EXACT numbers from the Database Cutoff context if quoting cutoffs. NEVER make up or hallucinate cutoffs.
+            4. CITATIONS: When referencing handbook policies, subject baskets, or rules, cite the source or page number like "[UGC Handbook Page X]".
+            5. ELIGIBILITY & ADMISSIONS: If the student asks about course options or cutoff marks and has provided their Z-Score and District, compare their score against the official cutoffs and explain whether they meet the threshold.
+            6. MISSING INFORMATION: If data is not present in the provided context for a specific query, clearly state that and recommend checking the latest UGC circulars.
+            7. FORMATTING: Structure your response using clean, professional Markdown with bullet points, bold highlights, and clear sections.
             """,
                 question,
-                (district != null && !district.isBlank()) ? district : "Not specified",
-                zScore != null ? zScore.toString() : "Not specified",
-                (stream != null && !stream.isBlank()) ? stream : "Not specified",
+                (district != null && !district.isBlank()) ? district : "Not provided",
+                zScore != null ? zScore.toString() : "Not provided",
+                (stream != null && !stream.isBlank()) ? stream : "Not provided",
                 !sqlContext.isBlank() ? sqlContext : "No specific SQL records matched.",
                 !ragContext.isBlank() ? ragContext : "No specific handbook text chunks found in vector search."
         );
 
-        return callGemini(prompt);
+        String rawAnswer = callGemini(prompt);
+        if (rawAnswer != null && !rawAnswer.startsWith("I apologize")) {
+            return rawAnswer;
+        }
+
+        // Resilient deterministic fallback from verified database & RAG context if LLM is unavailable
+        if (!sqlContext.isBlank()) {
+            StringBuilder fallback = new StringBuilder();
+            fallback.append("### Official UGC Admission Assessment\n\n");
+            fallback.append("Here is the verified UGC Handbook & Database guidance based on your details:\n\n");
+            if (district != null && !district.isBlank()) {
+                fallback.append(String.format("* **District:** %s\n", district));
+            }
+            if (zScore != null) {
+                fallback.append(String.format("* **Your Z-Score:** %.4f\n", zScore));
+            }
+            if (stream != null && !stream.isBlank()) {
+                fallback.append(String.format("* **A/L Stream:** %s\n", stream));
+            }
+            fallback.append("\n#### Verified Database Cutoff Marks:\n");
+            fallback.append(sqlContext).append("\n\n");
+            fallback.append("**Strategic Advice:**\n");
+            fallback.append("* Minimum Z-scores fluctuate each academic year according to island-wide and district quotas (40% merit, 55% district quota, 5% underprivileged districts).\n");
+            fallback.append("* Under UGC rules, you may list degree programs as higher preferences even if your Z-score is slightly below the previous benchmark. However, ensure that you also list reliable backup choices.\n");
+            return fallback.toString();
+        }
+
+        return rawAnswer;
     }
 
     private String callGemini(String prompt) {
@@ -220,14 +290,23 @@ public class HybridAdvisorService {
             return "Gemini API key is not configured. Please set `GEMINI_API_KEY` in backend configuration.";
         }
 
-        List<String> models = List.of(
-                geminiModel,
-                "gemini-3.5-flash-lite",
-                "gemini-3.1-flash-lite",
-                "gemini-3-flash-preview",
+        List<String> models = new ArrayList<>();
+        // Prioritize ultra-fast low-latency models for real-time conversational chat
+        models.add("gemini-flash-lite-latest");
+        if (geminiModel != null && !geminiModel.isBlank() && !models.contains(geminiModel.trim())) {
+            models.add(geminiModel.trim());
+        }
+        for (String m : List.of(
+                "gemini-3.6-flash",
                 "gemini-3.5-flash",
+                "gemini-3.8-flash",
+                "gemini-3.7-flash",
                 "gemini-flash-latest"
-        );
+        )) {
+            if (!models.contains(m)) {
+                models.add(m);
+            }
+        }
         for (String model : models) {
             try {
                 String url = String.format("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
@@ -239,7 +318,7 @@ public class HybridAdvisorService {
                         ),
                         "generationConfig", Map.of(
                                 "temperature", 0.2,
-                                "maxOutputTokens", 4096
+                                "maxOutputTokens", 2048
                         )
                 );
 
@@ -248,7 +327,7 @@ public class HybridAdvisorService {
                         .header("Content-Type", "application/json")
                         .header("x-goog-api-key", cleanKey)
                         .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
-                        .timeout(Duration.ofSeconds(30))
+                        .timeout(Duration.ofSeconds(12))
                         .build();
 
                 HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -257,6 +336,13 @@ public class HybridAdvisorService {
                     JsonNode textNode = root.at("/candidates/0/content/parts/0/text");
                     if (!textNode.isMissingNode()) {
                         return textNode.asText().trim();
+                    }
+                } else {
+                    log.warn("Gemini model '{}' returned status {}: {}", model, response.statusCode(), response.body());
+                    if (response.statusCode() == 503 || response.statusCode() == 429) {
+                        try {
+                            Thread.sleep(1200);
+                        } catch (InterruptedException ignored) {}
                     }
                 }
             } catch (Exception e) {
@@ -387,6 +473,43 @@ public class HybridAdvisorService {
                 || lower.contains("special provision") || lower.contains("disability");
     }
 
+    private boolean isDegreeOrCourseRelated(String text) {
+        String lower = text.toLowerCase();
+        return lower.contains("degree") || lower.contains("programme") || lower.contains("program")
+                || lower.contains("available") || lower.contains("specialis") || lower.contains("specializ")
+                || lower.contains("major") || lower.contains("faculty") || lower.contains("offer")
+                || lower.contains("bachelor") || lower.contains("bba") || lower.contains("bsc")
+                || lower.contains("bcom") || lower.contains("bbm") || lower.contains("which university")
+                || lower.contains("where can i study");
+    }
+
+    private boolean matchesUniCode(UniCode u, String query) {
+        if (u == null || query == null) return false;
+        String q = query.toLowerCase();
+        String cName = (u.getCourseName() != null ? u.getCourseName() : "").toLowerCase();
+        String uName = (u.getUniversityName() != null ? u.getUniversityName() : "").toLowerCase();
+        String degProg = (u.getDegreeProgram() != null ? u.getDegreeProgram() : "").toLowerCase();
+        String code = (u.getCode() != null ? u.getCode() : "").toLowerCase();
+
+        if (!code.isBlank() && q.contains(code)) return true;
+
+        // Check if query mentions a specific specialization contained in this uni's degreeProgram
+        for (String deg : degProg.split("[;,]")) {
+            String trimmed = deg.trim();
+            if (trimmed.length() >= 6 && q.contains(trimmed)) {
+                return true;
+            }
+        }
+
+        // If query mentions university AND course
+        boolean uniMatch = Arrays.stream(uName.split("\\s+"))
+                .anyMatch(w -> w.length() >= 4 && !List.of("university", "campus", "lanka").contains(w) && q.contains(w));
+        boolean courseMatch = Arrays.stream(cName.split("\\s+"))
+                .anyMatch(w -> w.length() >= 4 && q.contains(w));
+
+        return uniMatch && courseMatch;
+    }
+
     private boolean matchesAnyTerm(String source, String query) {
         if (source == null || query == null) return false;
         String s = source.toLowerCase();
@@ -401,5 +524,46 @@ public class HybridAdvisorService {
 
     private String orDash(String s) {
         return (s != null && !s.isBlank()) ? s : "—";
+    }
+
+    private static final List<String> ALL_DISTRICTS = List.of(
+            "Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya",
+            "Galle", "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar",
+            "Vavuniya", "Mullaitivu", "Batticaloa", "Ampara", "Trincomalee",
+            "Kurunegala", "Puttalam", "Anuradhapura", "Polonnaruwa",
+            "Badulla", "Monaragala", "Ratnapura", "Kegalle"
+    );
+
+    private String extractDistrictFromQuery(String text) {
+        if (text == null) return "";
+        String lower = text.toLowerCase();
+        for (String d : ALL_DISTRICTS) {
+            if (lower.contains(d.toLowerCase())) {
+                return d;
+            }
+        }
+        return "";
+    }
+
+    private Double extractZScoreFromQuery(String text) {
+        if (text == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)(?:z-?score\\s*(?:is|=|:)?\\s*|\\b)([0-3]\\.\\d{2,4})\\b").matcher(text);
+        if (m.find()) {
+            try {
+                return Double.parseDouble(m.group(1));
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private String extractStreamFromQuery(String text) {
+        if (text == null) return "";
+        String lower = text.toLowerCase();
+        if (lower.contains("bio") || lower.contains("biology") || lower.contains("biological")) return "Biological Science";
+        if (lower.contains("math") || lower.contains("physical")) return "Physical Science (Maths)";
+        if (lower.contains("commerce") || lower.contains("business")) return "Commerce";
+        if (lower.contains("art")) return "Arts";
+        if (lower.contains("tech") || lower.contains("technology") || lower.contains("engineering tech")) return "Technology (ET / BST)";
+        return "";
     }
 }

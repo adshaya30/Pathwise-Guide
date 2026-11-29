@@ -18,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -93,6 +94,14 @@ public class DocumentController {
         ExtractionJob job = documentProcessingService.reprocessDocument(id);
         documentProcessingService.processDocumentAsync(id, job.getId());
         return ResponseEntity.ok(job);
+    }
+
+    @PostMapping("/{id}/reprocess-pages")
+    public ResponseEntity<Map<String, Object>> reprocessPages(
+            @PathVariable UUID id,
+            @RequestBody List<Integer> pages) {
+        int count = documentProcessingService.reprocessPages(id, pages);
+        return ResponseEntity.ok(Map.of("reprocessedPages", pages, "stagedRecords", count));
     }
 
     @DeleteMapping("/{id}")

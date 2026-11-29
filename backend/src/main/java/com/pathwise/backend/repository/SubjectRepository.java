@@ -11,5 +11,7 @@ import java.util.UUID;
 public interface SubjectRepository extends JpaRepository<Subject, UUID> {
     Optional<Subject> findByCode(String code);
     Optional<Subject> findByNameIgnoreCase(String name);
+    Optional<Subject> findFirstByCodeIgnoreCase(String code);
+    Optional<Subject> findFirstByNameIgnoreCase(String name);
 }
 

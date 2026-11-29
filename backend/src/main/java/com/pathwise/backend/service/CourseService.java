@@ -14,6 +14,7 @@ import java.util.UUID;
 public class CourseService {
 
     private final CourseRepository courseRepository;
+    private final com.pathwise.backend.repository.UniCodeRepository uniCodeRepository;
 
     public List<Course> getAllCourses() {
         return courseRepository.findAllByOrderByCodeAsc().stream()
@@ -65,7 +66,37 @@ public class CourseService {
         existing.setDetails(updated.getDetails());
         existing.setMinimumRequirements(updated.getMinimumRequirements());
         existing.setIsActive(updated.getIsActive());
-        return courseRepository.save(existing);
+        Course saved = courseRepository.save(existing);
+
+        // Cascade Course Name or Code changes to connected UniCodes
+        if (uniCodeRepository != null) {
+            try {
+                List<com.pathwise.backend.entity.UniCode> connectedUniCodes = uniCodeRepository.findByCourseId(id);
+                for (com.pathwise.backend.entity.UniCode uc : connectedUniCodes) {
+                    boolean changed = false;
+                    if (saved.getName() != null && !saved.getName().equals(uc.getCourseName())) {
+                        uc.setCourseName(saved.getName());
+                        changed = true;
+                    }
+                    if (saved.getCode() != null && saved.getCode().matches("^[0-9]{3}$")) {
+                        String oldCode = uc.getCode();
+                        if (oldCode != null && oldCode.length() >= 4) {
+                            String suffix = oldCode.substring(3);
+                            String newUniCode = saved.getCode() + suffix;
+                            if (!newUniCode.equals(oldCode)) {
+                                uc.setCode(newUniCode);
+                                changed = true;
+                            }
+                        }
+                    }
+                    if (changed) {
+                        uniCodeRepository.save(uc);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        return saved;
     }
 
     @Transactional

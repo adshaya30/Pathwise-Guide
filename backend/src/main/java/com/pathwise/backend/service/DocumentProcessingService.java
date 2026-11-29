@@ -195,10 +195,16 @@ public class DocumentProcessingService {
 
                 // Incremental Check: Only reprocess missing data, skip already processed pages!
                 Optional<DocumentPage> existingPageOpt = documentPageRepository.findByDocumentIdAndPageNumber(doc.getId(), pageNum);
+                String pageType = existingPageOpt.map(DocumentPage::getPageType).orElse("UNKNOWN");
+                boolean isSection2Or3 = (pageNum >= 20 && pageNum <= 109) || (pageNum >= 149 && pageNum <= 155);
+                boolean isNonDataPage = !isSection2Or3 && ("GENERAL".equalsIgnoreCase(pageType) || "COVER_PAGE".equalsIgnoreCase(pageType) || "INDEX_PAGE".equalsIgnoreCase(pageType));
+                boolean hasRecords = extractedRecordRepository.existsByDocumentIdAndPageNumber(doc.getId(), pageNum);
+
                 boolean isAlreadyProcessed = existingPageOpt.isPresent()
                         && "PROCESSED".equalsIgnoreCase(existingPageOpt.get().getStatus())
                         && existingPageOpt.get().getRawText() != null
-                        && !existingPageOpt.get().getRawText().isBlank();
+                        && !existingPageOpt.get().getRawText().isBlank()
+                        && (isNonDataPage || hasRecords);
 
                 if (isAlreadyProcessed) {
                     DocumentPage existingPage = existingPageOpt.get();
@@ -431,23 +437,28 @@ public class DocumentProcessingService {
         log.info("Checking for orphaned extraction jobs from previous application sessions...");
         try {
             List<ExtractionJob> allJobs = extractionJobRepository.findAll();
+            OffsetDateTime threshold = OffsetDateTime.now().minusMinutes(5);
             for (ExtractionJob j : allJobs) {
                 if ("PROCESSING".equalsIgnoreCase(j.getStatus()) || "QUEUED".equalsIgnoreCase(j.getStatus())) {
-                    j.setStatus("FAILED");
-                    j.setErrorMessage("Extraction was interrupted by server restart. Please click Reprocess.");
-                    j.setCompletedAt(OffsetDateTime.now());
-                    extractionJobRepository.save(j);
-                    log.warn("Recovered orphaned job {} -> marked as FAILED", j.getId());
+                    if (j.getUpdatedAt() == null || j.getUpdatedAt().isBefore(threshold)) {
+                        j.setStatus("FAILED");
+                        j.setErrorMessage("Extraction was interrupted by server restart. Please click Reprocess.");
+                        j.setCompletedAt(OffsetDateTime.now());
+                        extractionJobRepository.save(j);
+                        log.warn("Recovered stale orphaned job {} -> marked as FAILED", j.getId());
+                    }
                 }
             }
 
             List<Document> allDocs = documentRepository.findAll();
             for (Document d : allDocs) {
                 if ("PROCESSING".equalsIgnoreCase(d.getStatus()) || "QUEUED".equalsIgnoreCase(d.getStatus())) {
-                    d.setStatus("FAILED");
-                    d.setErrorMessage("Extraction was interrupted by server restart. Please click Reprocess.");
-                    documentRepository.save(d);
-                    log.warn("Recovered orphaned document {} -> marked as FAILED", d.getId());
+                    if (d.getUpdatedAt() == null || d.getUpdatedAt().isBefore(threshold)) {
+                        d.setStatus("FAILED");
+                        d.setErrorMessage("Extraction was interrupted by server restart. Please click Reprocess.");
+                        documentRepository.save(d);
+                        log.warn("Recovered stale orphaned document {} -> marked as FAILED", d.getId());
+                    }
                 }
             }
         } catch (Exception e) {
@@ -542,7 +553,7 @@ public class DocumentProcessingService {
      * Excludes dense Cutoff tables which are already structured into SQL tables.
      */
     public void indexPageTextForRag(UUID documentId, int pageNumber, String pageText, String pageType) {
-        if (pageText == null || pageText.isBlank() || "CUTOFF".equalsIgnoreCase(pageType)) {
+        if (pageText == null || pageText.isBlank() || "CUTOFF".equalsIgnoreCase(pageType) || "CUTOFF_SKIPPED".equalsIgnoreCase(pageType)) {
             return;
         }
 
@@ -591,13 +602,65 @@ public class DocumentProcessingService {
         handbookChunkRepository.deleteByDocumentId(documentId);
         long count = 0;
         for (DocumentPage p : pages) {
-            if (p.getRawText() != null && !p.getRawText().isBlank() && !"CUTOFF".equalsIgnoreCase(p.getPageType())) {
+            if (p.getRawText() != null && !p.getRawText().isBlank() && !"CUTOFF".equalsIgnoreCase(p.getPageType()) && !"CUTOFF_SKIPPED".equalsIgnoreCase(p.getPageType())) {
                 indexPageTextForRag(documentId, p.getPageNumber(), p.getRawText(), p.getPageType());
                 count++;
             }
         }
         log.info("RAG indexing completed for document {}: {} pages processed.", documentId, count);
         return handbookChunkRepository.countByDocumentId(documentId);
+    }
+
+    /**
+     * Reprocesses specific pages of a document and stages newly extracted records.
+     */
+    @Transactional
+    public int reprocessPages(UUID docId, List<Integer> pageNumbers) {
+        Document doc = documentRepository.findById(docId)
+                .orElseThrow(() -> new IllegalArgumentException("Document not found: " + docId));
+        int count = 0;
+        for (int pageNum : pageNumbers) {
+            Optional<DocumentPage> pageOpt = documentPageRepository.findByDocumentIdAndPageNumber(docId, pageNum);
+            if (pageOpt.isEmpty() || pageOpt.get().getRawText() == null) continue;
+
+            DocumentPage page = pageOpt.get();
+            String pageText = page.getRawText();
+
+            try {
+                extractedRecordRepository.deleteByDocumentIdAndPageNumberAndStatus(docId, pageNum, "PENDING");
+            } catch (Exception ignored) {}
+
+            GeminiExtractionService.ExtractionResult result =
+                    geminiExtractionService.extractFromPage(null, pageText, pageNum);
+
+            page.setPageType(result.pageType);
+            page.setExtractedJson(result.rawJson);
+            page.setStatus("PROCESSED");
+            documentPageRepository.save(page);
+
+            if (result.items != null && !result.items.isEmpty()) {
+                for (Map<String, Object> item : result.items) {
+                    try {
+                        String itemModuleType = item.containsKey("moduleType") && item.get("moduleType") != null
+                                ? item.get("moduleType").toString()
+                                : result.pageType;
+                        String payloadJson = objectMapper.writeValueAsString(item);
+                        ExtractedRecord record = ExtractedRecord.builder()
+                                .documentId(doc.getId())
+                                .pageNumber(pageNum)
+                                .moduleType(itemModuleType)
+                                .status("PENDING")
+                                .rawPayload(payloadJson)
+                                .build();
+                        extractedRecordRepository.save(record);
+                        count++;
+                    } catch (Exception err) {
+                        log.warn("Failed to serialize item on page {}: {}", pageNum, err.getMessage());
+                    }
+                }
+            }
+        }
+        return count;
     }
 }
 

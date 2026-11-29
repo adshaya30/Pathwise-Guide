@@ -70,7 +70,7 @@ export interface ExtractedRecord {
   id: string;
   documentId?: string;
   pageNumber?: number;
-  moduleType: 'ARTS_BASKET' | 'UNI_CODE' | 'COURSE' | 'DISTRICT' | 'SPECIAL_PROVISION' | 'CUTOFF' | 'APTITUDE' | 'STREAM_SUBJECT' | string;
+  moduleType: 'ARTS_BASKET' | 'UNIVERSITY_COURSE' | 'UNI_CODE' | 'COURSE' | 'DISTRICT' | 'SPECIAL_PROVISION' | 'CUTOFF' | 'APTITUDE' | 'OL_REQUIREMENT' | 'STREAM_SUBJECT' | string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   rawPayload: string;
   validationNotes?: string;
@@ -92,15 +92,6 @@ export interface BulkApproveResponse {
 export interface BulkDeleteResponse {
   totalDeleted: number;
   message: string;
-}
-
-export interface University {
-  id: string;
-  code: string;
-  name: string;
-  location?: string;
-  createdAt?: string;
-  updatedAt?: string;
 }
 
 export interface Stream {
@@ -126,8 +117,6 @@ export interface ArtsBasket {
   basketName: string;
   availableSubjects?: string;
   basketNumber?: number;
-  minSubjectsRequired?: number;
-  maxSubjectsAllowed?: number;
   rulesDescription?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -191,6 +180,8 @@ export interface UniCode {
   createdAt?: string;
   updatedAt?: string;
 }
+
+export type UniversityCourse = UniCode;
 
 export interface SpecialProvision {
   id: string;

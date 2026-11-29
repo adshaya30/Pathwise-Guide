@@ -3,9 +3,8 @@ package com.pathwise.backend.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pathwise.backend.entity.UniCode;
-import com.pathwise.backend.entity.University;
+import com.pathwise.backend.repository.CourseRepository;
 import com.pathwise.backend.repository.UniCodeRepository;
-import com.pathwise.backend.repository.UniversityRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,8 +25,8 @@ import java.util.stream.Collectors;
 public class GeminiExtractionService {
 
     private final ObjectMapper objectMapper;
-    private final UniversityRepository universityRepository;
     private final UniCodeRepository uniCodeRepository;
+    private final CourseRepository courseRepository;
     private final HttpClient httpClient;
 
     @Value("${pathwise.gemini.api-key:}")
@@ -52,22 +51,7 @@ public class GeminiExtractionService {
             "BADULLA", "MONARAGALA", "KEGALLE", "RATNAPURA"
     );
 
-    public static final List<List<String>> DISTRICT_GROUPS = List.of(
-            // Chunk 1/5: Western + Central (5 Districts)
-            List.of("COLOMBO", "GAMPAHA", "KALUTARA", "MATALE", "KANDY"),
 
-            // Chunk 2/5: Central + Southern (5 Districts)
-            List.of("NUWARA ELIYA", "GALLE", "MATARA", "HAMBANTOTA", "JAFFNA"),
-
-            // Chunk 3/5: Northern + Eastern (5 Districts)
-            List.of("KILINOCHCHI", "MANNAR", "MULLAITIVU", "VAVUNIYA", "TRINCOMALEE"),
-
-            // Chunk 4/5: Eastern + North Western + North Central (5 Districts)
-            List.of("BATTICALOA", "AMPARA", "PUTTALAM", "KURUNEGALA", "ANURADHAPURA"),
-
-            // Chunk 5/5: North Central + Uva + Sabaragamuwa (5 Districts)
-            List.of("POLONNARUWA", "BADULLA", "MONARAGALA", "KEGALLE", "RATNAPURA")
-    );
 
     private static final List<String> NON_UNIVERSITY_DISTRICT_NAMES = List.of(
             "GAMPAHA", "KALUTARA", "MATALE", "NUWARA ELIYA", "GALLE", "MATARA",
@@ -81,6 +65,7 @@ public class GeminiExtractionService {
             "UNIVERSITY OF COLOMBO",
             "UNIVERSITY OF PERADENIYA",
             "UNIVERSITY OF SRI JAYEWARDENEPURA",
+            "UNIVERSITY OF SRI JAYEWARDENAPURA",
             "UNIVERSITY OF KELANIYA",
             "UNIVERSITY OF MORATUWA",
             "UNIVERSITY OF JAFFNA",
@@ -98,6 +83,7 @@ public class GeminiExtractionService {
             "UVA WELLASSA UNIVERSITY OF SRI LANKA",
             "UVA WELLASSA UNIVERSITY",
             "UNIVERSITY OF THE VISUAL AND PERFORMING ARTS",
+            "UNIVERSITY OF THE VISUAL & PERFORMING ARTS",
             "GAMPAHA WICKRAMARACHCHI UNIVERSITY OF INDIGENOUS MEDICINE",
             "GAMPAHA WICKRAMARACHCHI UNIVERSITY",
             "OPEN UNIVERSITY OF SRI LANKA",
@@ -114,26 +100,34 @@ public class GeminiExtractionService {
             "INSTITUTE OF INDIGENOUS MEDICINE"
     );
 
+
+
     private static final List<String> APPROVED_MODELS = List.of(
-            "gemini-2.5-flash",
-            "gemini-2.0-flash",
-            "gemini-1.5-flash",
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite",
+            "gemini-3.6-flash",
             "gemini-3.5-flash",
+            "gemini-flash-lite-latest",
+            "gemini-3.8-flash",
+            "gemini-3.7-flash",
             "gemini-flash-latest"
     );
 
+    @Autowired
     public GeminiExtractionService(
             ObjectMapper objectMapper,
-            @Autowired(required = false) UniversityRepository universityRepository,
-            @Autowired(required = false) UniCodeRepository uniCodeRepository) {
+            @Autowired(required = false) UniCodeRepository uniCodeRepository,
+            @Autowired(required = false) CourseRepository courseRepository) {
         this.objectMapper = objectMapper;
-        this.universityRepository = universityRepository;
         this.uniCodeRepository = uniCodeRepository;
+        this.courseRepository = courseRepository;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
                 .build();
+    }
+
+    public GeminiExtractionService(
+            ObjectMapper objectMapper,
+            UniCodeRepository uniCodeRepository) {
+        this(objectMapper, uniCodeRepository, null);
     }
 
     public static class ExtractionResult {
@@ -161,8 +155,29 @@ public class GeminiExtractionService {
             try {
                 boolean isCutoff = isCutoffMarksPage(pageText, pageNumber);
                 if (isCutoff) {
-                    log.info("Page {} identified as Cutoff Marks table. Running 5-chunk partitioned Vision extraction.", pageNumber);
-                    return extractCutoffsWithChunkingVision(base64Image, pageNumber);
+                    log.info("Page {} identified as Cutoff Marks table. SKIPPING extraction (Cutoff marks are uploaded directly via XLSX spreadsheet).", pageNumber);
+                    ExtractionResult skipped = new ExtractionResult();
+                    skipped.pageType = "CUTOFF_SKIPPED";
+                    skipped.confidence = 1.0;
+                    skipped.items = Collections.emptyList();
+                    skipped.rawJson = "{\"status\":\"SKIPPED\",\"reason\":\"Cutoff table extraction skipped. Cutoffs are managed via direct XLSX upload.\"}";
+                    return skipped;
+                } else if (isSection2Content(pageText)) {
+                    log.info("Page {} identified as Section 2 Course content. Running high-precision structured text parser.", pageNumber);
+                    ExtractionResult res = new ExtractionResult();
+                    res.pageType = "COURSE";
+                    res.confidence = 0.98;
+                    res.items = extractSection2CoursesAndUniCodes(pageText);
+                    try {
+                        Map<String, Object> wrapper = new HashMap<>();
+                        wrapper.put("pageType", res.pageType);
+                        wrapper.put("confidence", res.confidence);
+                        wrapper.put("items", res.items);
+                        res.rawJson = objectMapper.writeValueAsString(wrapper);
+                    } catch (Exception e) {
+                        res.rawJson = "{}";
+                    }
+                    return res;
                 } else if (isHandbookTableContent(pageText)) {
                     log.info("Page {} identified as UGC Handbook table/content. Running targeted Vision extraction.", pageNumber);
                     return extractHandbookPageTableVision(base64Image, pageNumber);
@@ -192,83 +207,15 @@ public class GeminiExtractionService {
      * Unpivots each group into standard rows and combines them into 25-district records.
      */
     private ExtractionResult extractCutoffsWithChunkingVision(String base64Image, int pageNumber) {
-        List<String> extractedParts = new ArrayList<>();
-        Set<String> foundDistricts = new HashSet<>();
-
-        for (int i = 0; i < DISTRICT_GROUPS.size(); i++) {
-            List<String> group = DISTRICT_GROUPS.get(i);
-            int part = i + 1;
-            int totalParts = DISTRICT_GROUPS.size();
-
-            String prompt = String.format("""
-                You are an expert OCR table extractor specialized in UGC Sri Lanka University Admission Handbooks and Cutoff Documents.
-
-                This page contains:
-                "UNIVERSITY ADMISSION - ACADEMIC YEAR ...
-                [Based on the results of the G.C.E. (Advanced Level) Examination ... (after re- scrutiny)]
-                Minimum \\"Z\\" Scores for selection to various Courses of Study of Universities, in respect of each district"
-
-                CRITICAL PROVINCE GROUP EXTRACTION (Part %d of %d):
-                You MUST extract ALL course and university rows visible on this page ONLY for the following specific districts:
-                %s
-
-                Format as standard 4-column Markdown rows:
-                `| District | Course of Study | University | Minimum Z-Score / Cutoff |`
-
-                Rules:
-                1. Extract ALL courses & universities on this page for EVERY one of the listed districts (%s).
-                2. Score specifications:
-                   - Minimum Z-scores must be decimal values strictly within the range 0.0000 to 3.0000 (e.g. 1.8492, 0.9541, 2.1500).
-                   - If a cutoff is designated as 'NVQ', output exactly 'NVQ'.
-                   - If a cutoff is 'NQC', output 'NQC'.
-                   - If not offered, absent, or represented as a dash, output '-'.
-                   - If blank or empty, output '-'.
-                3. Special column aliases:
-                   - For RATNAPURA: Column header may be printed as 'RATNAPURA' / 'RATHNAPURA' / 'RATNA.'. Output district as 'RATNAPURA'.
-                   - For KURUNEGALA: Column header may be printed as 'KURUNEGALA' / 'KURU.' / 'KURUN.'. Output district as 'KURUNEGALA'.
-                   - For KEGALLE: Column header may be printed as 'KEGALLA' / 'KEGALLE' / 'KEG.'. Output district as 'KEGALLE'.
-                4. Do NOT include table headers, markdown code fences (no ```), or intro text.
-                5. Return ONLY data rows starting with `|`.
-                6. Do NOT skip 'NVQ' entries.
-                7. Do NOT extract districts that are not in this group.
-                """, part, totalParts, String.join(", ", group), String.join(", ", group));
-
-            try {
-                String chunkResult = callGeminiVisionWithRetry(base64Image, pageNumber, prompt);
-                extractedParts.add(chunkResult);
-                extractDistrictsFromMarkdown(chunkResult).forEach(foundDistricts::add);
-                try {
-                    Thread.sleep(500);
-                } catch (InterruptedException ignored) {}
-            } catch (Exception e) {
-                log.warn("Chunk {}/{} failed for cutoff page {}: {}", part, totalParts, pageNumber, e.getMessage());
-                extractedParts.add("");
-            }
-        }
-
-        // Combine all chunks into unified unpivoted markdown
-        String combinedMarkdown = combineExtractedCutoffParts(extractedParts);
-
-        // Convert the unpivoted Markdown table to our schema Cutoff records
-        List<Map<String, Object>> cutoffRecords = parseMarkdownToCutoffRecords(combinedMarkdown);
-
         ExtractionResult result = new ExtractionResult();
-        result.pageType = "CUTOFF";
-        result.confidence = 0.98;
-        result.items = cutoffRecords;
-
-        try {
-            Map<String, Object> wrapper = new HashMap<>();
-            wrapper.put("pageType", "CUTOFF");
-            wrapper.put("confidence", result.confidence);
-            wrapper.put("items", result.items);
-            result.rawJson = objectMapper.writeValueAsString(wrapper);
-        } catch (Exception e) {
-            result.rawJson = "{}";
-        }
-
+        result.pageType = "CUTOFF_SKIPPED";
+        result.confidence = 1.0;
+        result.items = Collections.emptyList();
+        result.rawJson = "{\"status\":\"SKIPPED\",\"reason\":\"Cutoff marks are uploaded directly via XLSX spreadsheet.\"}";
         return result;
     }
+
+
 
     private String combineExtractedCutoffParts(List<String> parts) {
         StringBuilder sb = new StringBuilder();
@@ -463,13 +410,16 @@ public class GeminiExtractionService {
                 result.items = parseMarkdownAptitude(cleaned);
             }
             case "8. DISTRICT CUTOFF MARKS TABLE" -> {
-                result.pageType = "CUTOFF";
-                result.items = parseMarkdownToCutoffRecords(cleaned);
+                result.pageType = "CUTOFF_SKIPPED";
+                result.items = Collections.emptyList();
             }
-            case "1. PLACES AVAILABLE FOR ADMISSION (PROPOSED INTAKE / ANNEX A)",
-                 "2. DISTRIBUTION OF PLACES (ANNEX B / UNIVERSITY-WISE INTAKE)" -> {
+            case "1. PLACES AVAILABLE FOR ADMISSION (PROPOSED INTAKE / ANNEX A)" -> {
                 result.pageType = "COURSE";
                 result.items = parseMarkdownCourses(cleaned);
+            }
+            case "2. DISTRIBUTION OF PLACES (ANNEX B / UNIVERSITY-WISE INTAKE)" -> {
+                result.pageType = "UNIVERSITY_COURSE";
+                result.items = parseMarkdownAnnexBUniversityIntakes(cleaned);
             }
             case "9. ARTS SUBJECT BASKETS" -> {
                 result.pageType = "ARTS_BASKET";
@@ -539,6 +489,8 @@ public class GeminiExtractionService {
                     }
                 }
 
+                courseName = cleanFieldText(courseName);
+                courseName = courseName.replaceAll("^[\\uF0B5\\uF0B7\\uF0A7ï‚µ•*§\\-\\s]+", "").trim();
                 courseName = courseName.replaceAll("[,\\-–—]+$", "").trim();
 
                 if (!code.isBlank() && (!courseName.isBlank() || !uniName.isBlank())) {
@@ -661,12 +613,61 @@ public class GeminiExtractionService {
                     item.put("code", col1);
                     item.put("name", col2);
                 } else {
-                    item.put("code", UUID.randomUUID().toString().substring(0, 4).toUpperCase());
+                    String cCode = String.format("%03d", Math.abs(col2.hashCode() % 900) + 100);
+                    item.put("code", cCode);
                     item.put("name", col2);
                     item.put("universityName", col1);
                 }
                 item.put("totalIntake", intake);
                 list.add(item);
+            }
+        }
+        return list;
+    }
+
+    private List<Map<String, Object>> parseMarkdownAnnexBUniversityIntakes(String markdown) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String line : markdown.split("\\r?\\n")) {
+            String trimmed = line.trim();
+            if (!trimmed.startsWith("|") || trimmed.contains("---") || trimmed.toLowerCase().contains("course of study |") || trimmed.toLowerCase().contains("proposed intake |")) {
+                continue;
+            }
+            String[] cells = trimmed.split("\\|");
+            if (cells.length >= 4) {
+                String uniName = cells[1].trim().replaceAll("^[ï‚µ•*\\s]+", "").trim();
+                String courseName = cells[2].trim().replaceAll("^[ï‚µ•*\\s]+", "").trim();
+                String intakeStr = cells[3].trim();
+
+                if (looksLikeUniversity(courseName) && !looksLikeUniversity(uniName)) {
+                    String temp = uniName;
+                    uniName = courseName;
+                    courseName = temp;
+                }
+
+                if (courseName.isBlank() || uniName.isBlank() || courseName.equalsIgnoreCase("Total")) {
+                    continue;
+                }
+
+                int intake = parseSeatCount(intakeStr);
+                String normUni = normalizeUniversityName(uniName);
+                String key = normUni.toUpperCase() + "|||" + courseName.toUpperCase();
+                if (!seen.contains(key)) {
+                    seen.add(key);
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("moduleType", "UNIVERSITY_COURSE");
+                    item.put("universityName", normUni);
+                    item.put("courseName", courseName);
+                    item.put("intake", intake);
+
+                    String cCode = findCourseCode(courseName);
+                    String uCode = findUniCode(courseName, normUni);
+                    if (uCode == null || uCode.isBlank()) {
+                        uCode = deriveUniCode(cCode, normUni);
+                    }
+                    item.put("code", uCode);
+                    list.add(item);
+                }
             }
         }
         return list;
@@ -733,13 +734,34 @@ public class GeminiExtractionService {
 
                 if (courseCol.isBlank()) continue;
 
-                if (codeCol.isBlank()) {
-                    Matcher cm = Pattern.compile("(?i)(?:course\\s*code\\s*[-:]\\s*)([0-9]{3}[A-Z]?)").matcher(courseCol);
-                    if (cm.find()) {
-                        codeCol = cm.group(1).trim().toUpperCase();
-                        courseCol = courseCol.replaceAll("(?i)\\(?\\s*course\\s*code\\s*[-:]\\s*[0-9]{3}[A-Z]?\\s*\\)?", "").trim();
+                if (courseCol.matches("^2\\.\\d+.*$") || courseCol.matches("^[0-9.]+$")) {
+                    if (!eligCol.isBlank() && !eligCol.toLowerCase().startsWith("at least") && !eligCol.toLowerCase().startsWith("minimum")) {
+                        courseCol = eligCol;
+                        eligCol = "";
+                    } else if (!degreeCol.isBlank()) {
+                        courseCol = degreeCol;
+                        degreeCol = "";
+                    }
+                }
+
+                if (codeCol.isBlank() || !codeCol.matches("^[0-9]{3}$")) {
+                    String std = lookupStandardCourseCode(courseCol);
+                    if (std != null) {
+                        codeCol = std;
                     } else {
-                        codeCol = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+                        Matcher cm = Pattern.compile("(?i)(?:course\\s*code\\s*[:\\-–—.]*\\s*)([0-9]{3})\\b").matcher(courseCol);
+                        if (cm.find()) {
+                            codeCol = cm.group(1).trim().toUpperCase();
+                            courseCol = courseCol.replaceAll("(?i)\\(?\\s*course\\s*code\\s*[:\\-–—.]*\\s*[0-9]{3}[A-Z]?\\s*\\)?", "").trim();
+                        } else {
+                            Matcher genericDigits = Pattern.compile("\\b([0-9]{3})\\b").matcher(courseCol);
+                            if (genericDigits.find()) {
+                                codeCol = genericDigits.group(1);
+                            } else {
+                                int num = Math.abs(courseCol.hashCode() % 900) + 100;
+                                codeCol = String.format("%03d", num);
+                            }
+                        }
                     }
                 }
 
@@ -780,7 +802,7 @@ public class GeminiExtractionService {
                         if (!seenUniCodes.contains(offeringKey)) {
                             seenUniCodes.add(offeringKey);
                             Map<String, Object> uniItem = new LinkedHashMap<>();
-                            uniItem.put("moduleType", "UNI_CODE");
+                            uniItem.put("moduleType", "UNIVERSITY_COURSE");
                             uniItem.put("courseName", courseCol);
                             uniItem.put("universityName", uName);
                             uniItem.put("streamName", currentStream);
@@ -810,60 +832,117 @@ public class GeminiExtractionService {
     }
 
     private List<Map<String, Object>> parseMarkdownArtsBaskets(String markdown) {
+        if (markdown == null || markdown.isBlank()) return Collections.emptyList();
+
+        if (!markdown.contains("|")) {
+            return extractArtsBasketRecords(markdown);
+        }
+
         Map<Integer, Map<String, Object>> basketGroups = new LinkedHashMap<>();
 
         for (String line : markdown.split("\\r?\\n")) {
             String trimmed = line.trim();
-            if (!trimmed.startsWith("|") || trimmed.contains("---") || trimmed.toLowerCase().contains("basket number |") || trimmed.toLowerCase().contains("guidance / selection")) {
+            if (!trimmed.startsWith("|") || trimmed.contains("---")) {
                 continue;
             }
-            String[] cells = trimmed.split("\\|");
-            if (cells.length >= 4) {
-                String basketNumStr = cells[1].trim().replaceAll("[^0-9]", "");
-                int basketNumber = 1;
+            String lower = trimmed.toLowerCase();
+            if (lower.contains("basket number |") || lower.contains("guidance / selection") || (lower.contains("basket |") && lower.contains("subject |"))) {
+                continue;
+            }
+
+            String[] rawCells = trimmed.split("\\|");
+            List<String> cells = new ArrayList<>();
+            for (String c : rawCells) {
+                if (c != null) cells.add(c.trim());
+            }
+            if (!cells.isEmpty() && cells.get(0).isBlank()) {
+                cells.remove(0);
+            }
+            if (!cells.isEmpty() && cells.get(cells.size() - 1).isBlank()) {
+                cells.remove(cells.size() - 1);
+            }
+
+            int basketNumber = 1;
+            String basketName = "Basket 1";
+            String subjectName = "";
+            String guidance = "";
+
+            if (cells.size() >= 4) {
+                String basketNumStr = cells.get(0).replaceAll("[^0-9]", "");
                 try {
-                    if (!basketNumStr.isBlank()) {
-                        basketNumber = Integer.parseInt(basketNumStr);
-                    }
+                    if (!basketNumStr.isBlank()) basketNumber = Integer.parseInt(basketNumStr);
                 } catch (NumberFormatException ignored) {}
 
-                String basketName = cells[2].trim();
-                String subjectName = cells[3].trim().replaceAll("^[ï‚µ•*\\s]+", "").trim();
-                String guidance = cells.length >= 5 ? cells[4].trim() : "";
-
-                if (basketName.isBlank() && basketNumber > 0) {
-                    basketName = "Basket " + basketNumber;
+                basketName = cells.get(1);
+                subjectName = cells.get(2).replaceAll("^[\\u2022\\u2023\\u25E6\\u2043\\u2219\\uF0A7\\u00A7*•\\-\\–\\—:\\s\t]+", "").trim();
+                guidance = cells.get(3);
+            } else if (cells.size() == 3) {
+                String rawBasket = cells.get(0);
+                Matcher numMatcher = Pattern.compile("(?i)(?:basket|group)?\\s*0?([1-9][0-9]?)").matcher(rawBasket);
+                if (numMatcher.find()) {
+                    try {
+                        basketNumber = Integer.parseInt(numMatcher.group(1));
+                    } catch (NumberFormatException ignored) {}
                 }
+                basketName = rawBasket.replaceAll("(?i)^(?:basket|group)\\s*0?[1-9][0-9]?\\s*[-:–—]?\\s*", "").trim();
+                if (basketName.isBlank()) basketName = "Basket " + basketNumber;
 
-                int finalBasketNumber = basketNumber;
-                String finalBasketName = basketName;
-                Map<String, Object> group = basketGroups.computeIfAbsent(basketNumber, k -> {
-                    Map<String, Object> map = new HashMap<>();
-                    map.put("moduleType", "ARTS_BASKET");
-                    map.put("basketNumber", finalBasketNumber);
-                    map.put("basketName", finalBasketName);
-                    map.put("minSubjectsRequired", 1);
-                    map.put("maxSubjectsAllowed", 3);
-                    map.put("rulesDescription", "");
-                    map.put("subjects", new ArrayList<String>());
-                    return map;
-                });
-
-                if (!guidance.isBlank()) {
-                    String existingRules = (String) group.get("rulesDescription");
-                    if (existingRules == null || existingRules.isBlank()) {
-                        group.put("rulesDescription", guidance);
-                    } else if (!existingRules.contains(guidance)) {
-                        group.put("rulesDescription", existingRules + "; " + guidance);
-                    }
+                subjectName = cells.get(1).replaceAll("^[\\u2022\\u2023\\u25E6\\u2043\\u2219\\uF0A7\\u00A7*•\\-\\–\\—:\\s\t]+", "").trim();
+                guidance = cells.get(2);
+            } else if (cells.size() == 2) {
+                String rawBasket = cells.get(0);
+                Matcher numMatcher = Pattern.compile("(?i)(?:basket|group)?\\s*0?([1-9][0-9]?)").matcher(rawBasket);
+                if (numMatcher.find()) {
+                    try {
+                        basketNumber = Integer.parseInt(numMatcher.group(1));
+                    } catch (NumberFormatException ignored) {}
                 }
+                basketName = rawBasket.replaceAll("(?i)^(?:basket|group)\\s*0?[1-9][0-9]?\\s*[-:–—]?\\s*", "").trim();
+                if (basketName.isBlank()) basketName = "Basket " + basketNumber;
 
-                @SuppressWarnings("unchecked")
-                List<String> subjects = (List<String>) group.get("subjects");
-                if (!subjectName.isBlank() && !subjects.contains(subjectName)) {
-                    subjects.add(subjectName);
+                subjectName = cells.get(1).replaceAll("^[\\u2022\\u2023\\u25E6\\u2043\\u2219\\uF0A7\\u00A7*•\\-\\–\\—:\\s\t]+", "").trim();
+            }
+
+            if (basketName.isBlank() && basketNumber > 0) {
+                basketName = "Basket " + basketNumber;
+            }
+
+            if (subjectName.isBlank() || subjectName.equalsIgnoreCase("subject")) {
+                continue;
+            }
+
+            subjectName = subjectName.replaceAll("\\s+", " ").trim();
+
+            int finalBasketNumber = basketNumber;
+            String finalBasketName = basketName;
+            Map<String, Object> group = basketGroups.computeIfAbsent(basketNumber, k -> {
+                Map<String, Object> map = new LinkedHashMap<>();
+                map.put("moduleType", "ARTS_BASKET");
+                map.put("basketNumber", finalBasketNumber);
+                map.put("basketName", finalBasketName);
+                map.put("rulesDescription", "");
+                map.put("subjects", new ArrayList<String>());
+                return map;
+            });
+
+            if (!guidance.isBlank()) {
+                String existingRules = (String) group.get("rulesDescription");
+                if (existingRules == null || existingRules.isBlank()) {
+                    group.put("rulesDescription", guidance);
+                } else if (!existingRules.contains(guidance)) {
+                    group.put("rulesDescription", existingRules + "; " + guidance);
                 }
             }
+
+            @SuppressWarnings("unchecked")
+            List<String> subjects = (List<String>) group.get("subjects");
+            if (!subjectName.isBlank() && !subjects.contains(subjectName)) {
+                subjects.add(subjectName);
+            }
+        }
+
+        if (basketGroups.isEmpty()) {
+            return extractArtsBasketRecords(markdown);
         }
 
         return new ArrayList<>(basketGroups.values());
@@ -993,6 +1072,7 @@ public class GeminiExtractionService {
 
     public boolean isHandbookTableContent(String text) {
         if (text == null || text.isBlank()) return false;
+        if (isCutoffMarksPage(text, 0)) return false;
         String lower = text.toLowerCase();
 
         boolean hasTableKeywords = lower.contains("uni - code") || lower.contains("uni-code") || lower.contains("uni-codes assigned")
@@ -1109,9 +1189,16 @@ public class GeminiExtractionService {
                 || lower.contains("guidance for selection of subjects from basket")
                 || lower.contains("selection of subjects from basket")
                 || lower.contains("arts basket") || lower.contains("subject basket")
+                || Pattern.compile("(?im)^\\s*(?:basket|group)\\s*0?[1-4]\\b").matcher(content).find()
+                || lower.contains("social sciences/ applied social studies")
+                || lower.contains("basket 01") || lower.contains("basket 02") || lower.contains("basket 03") || lower.contains("basket 04")
                 || (headerLine.contains("basket") && headerLine.contains("subject"))
                 || (headerLine.contains("basket number") && headerLine.contains("basket name"))) {
             return "9. ARTS SUBJECT BASKETS";
+        }
+        if (isAnnexBContent(content)
+                || (headerLine.contains("university") && headerLine.contains("course") && (headerLine.contains("intake") || headerLine.contains("proposed intake") || headerLine.contains("no")))) {
+            return "2. DISTRIBUTION OF PLACES (ANNEX B / UNIVERSITY-WISE INTAKE)";
         }
         if (lower.contains("places available for admission") || lower.contains("annex a") || lower.contains("annex (a)")
                 || (headerLine.contains("course") && headerLine.contains("intake") && !headerLine.contains("eligibility") && !headerLine.contains("degree"))) {
@@ -1300,11 +1387,12 @@ public class GeminiExtractionService {
     }
 
     private List<String> getDynamicUniversities() {
-        if (universityRepository == null) return Collections.emptyList();
+        if (uniCodeRepository == null) return Collections.emptyList();
         try {
-            return universityRepository.findAll().stream()
-                    .map(University::getName)
+            return uniCodeRepository.findAll().stream()
+                    .map(UniCode::getUniversityName)
                     .filter(name -> name != null && !name.isBlank())
+                    .distinct()
                     .sorted((a, b) -> Integer.compare(b.length(), a.length()))
                     .toList();
         } catch (Exception e) {
@@ -1320,9 +1408,11 @@ public class GeminiExtractionService {
 
         if (isCutoffMarksPage(text, pageNumber) || lower.contains("minimum z-score") || lower.contains("minimum \"z\"") || lower.contains("minimum 'z'") || lower.contains("cutoff") || lower.contains("cut-off")
                 || (lower.contains("colombo") && lower.contains("gampaha") && lower.contains("kalutara"))) {
-            result.pageType = "CUTOFF";
-            result.confidence = 0.90;
-            result.items = extractCutoffRecords(text);
+            log.info("Page {} identified as Cutoff Marks table in rule-based fallback. SKIPPING extraction (Cutoff data managed via XLSX).", pageNumber);
+            result.pageType = "CUTOFF_SKIPPED";
+            result.confidence = 1.0;
+            result.items = Collections.emptyList();
+            result.rawJson = "{\"status\":\"SKIPPED\",\"reason\":\"Cutoff table extraction skipped per system configuration. Cutoffs are managed via direct XLSX upload.\"}";
         } else if (lower.contains("ordinary level") || lower.contains("(o/l)") || lower.contains("o/l examination") || (lower.contains("sin. lang") && lower.contains("eng."))) {
             result.pageType = "OL_REQUIREMENT";
             result.confidence = 0.90;
@@ -1331,7 +1421,7 @@ public class GeminiExtractionService {
             result.pageType = "SPECIAL_PROVISION";
             result.confidence = 0.90;
             result.items = extractSpecialProvisionRecords(text);
-        } else if (lower.contains("uni-code") || lower.contains("unicode") || (lower.contains("university") && Pattern.compile("\\b0[0-9]{2}[A-Z]\\b").matcher(text).find())) {
+        } else if (lower.contains("uni-code") || lower.contains("uni - code") || lower.contains("unicode") || lower.contains("uni -code") || (lower.contains("university") && Pattern.compile("\\b[0-9]{3}[A-Z]\\b").matcher(text).find())) {
             result.pageType = "UNIVERSITY_COURSE";
             result.confidence = 0.88;
             result.items = extractUniCodeRecords(text);
@@ -1341,7 +1431,11 @@ public class GeminiExtractionService {
             result.items = extractAptitudeRecords(text);
         } else if (lower.contains("arts stream") && (lower.contains("basket") || lower.contains("guidance for selection") || lower.contains("selection of subjects"))
                 || lower.contains("guidance for selection of subjects from basket")
-                || lower.contains("arts basket") || lower.contains("subject basket")) {
+                || lower.contains("selection of subjects from basket")
+                || lower.contains("arts basket") || lower.contains("subject basket")
+                || Pattern.compile("(?im)^\\s*(?:basket|group)\\s*0?[1-4]\\b").matcher(text).find()
+                || lower.contains("social sciences/ applied social studies")
+                || lower.contains("basket 01") || lower.contains("basket 02") || lower.contains("basket 03") || lower.contains("basket 04")) {
             result.pageType = "ARTS_BASKET";
             result.confidence = 0.88;
             result.items = extractArtsBasketRecords(text);
@@ -1349,6 +1443,10 @@ public class GeminiExtractionService {
             result.pageType = "COURSE";
             result.confidence = 0.95;
             result.items = extractSection2CoursesAndUniCodes(text);
+        } else if (isAnnexBContent(text)) {
+            result.pageType = "UNIVERSITY_COURSE";
+            result.confidence = 0.95;
+            result.items = extractAnnexBUniversityIntakes(text);
         } else if (lower.contains("course of study") || lower.contains("intake") || lower.contains("proposed intake")) {
             result.pageType = "COURSE";
             result.confidence = 0.85;
@@ -1389,7 +1487,7 @@ public class GeminiExtractionService {
         StringBuilder buffer = new StringBuilder();
 
         for (String raw : rawLines) {
-            String line = raw.trim().replaceAll("^[ï‚µ•*\\s]+", "").trim();
+            String line = raw.trim().replaceAll("^[\\uF0B5\\uF0B7\\uF0A7ï‚µ•*§\\-\\s]+", "").trim();
             if (line.isBlank() || line.toLowerCase().contains("course of study") || line.contains("---")) {
                 continue;
             }
@@ -1455,6 +1553,8 @@ public class GeminiExtractionService {
                     matchedUni = temp;
                 }
 
+                courseName = cleanFieldText(courseName);
+                courseName = courseName.replaceAll("^[\\uF0B5\\uF0B7\\uF0A7ï‚µ•*§\\-\\s]+", "").trim();
                 courseName = courseName.replaceAll("[,\\-–—]+$", "").trim();
 
                 if (!code.isBlank() && (!courseName.isBlank() || !matchedUni.isBlank())) {
@@ -1695,49 +1795,175 @@ public class GeminiExtractionService {
 
         Map<Integer, Map<String, Object>> basketGroups = new LinkedHashMap<>();
         int currentBasketNumber = 1;
-        String currentBasketName = "Basket 1";
+        String currentBasketName = "Social Sciences/ Applied Social Studies";
 
-        Pattern basketHeader = Pattern.compile("(?i)(?:basket|group)\\s*([0-9]+)\\s*[:\\-–—]?\\s*([A-Za-z &\\-/]+)?");
+        Pattern basketHeaderPattern = Pattern.compile("(?im)^\\s*(?:basket|group)\\s*0?([1-9][0-9]?)(?:\\s*[-:–—]\\s*|\\s+)(.*?)\\s*[:]?$");
+        Pattern guidanceStartPattern = Pattern.compile("(?im)^\\s*guidance\\s+(?:for\\s+selection|and\\s+rules)?\\b.*");
+        Pattern ugcHeaderPattern = Pattern.compile("(?i)^(?:university grants commission|academic year|page\\s*\\d+).*$");
+
+        boolean inGuidance = false;
+        StringBuilder currentGuidance = new StringBuilder();
 
         for (String rawLine : text.split("\\r?\\n")) {
             String line = rawLine.trim();
             if (line.isBlank()) continue;
 
-            Matcher m = basketHeader.matcher(line);
-            if (m.find()) {
-                try {
-                    currentBasketNumber = Integer.parseInt(m.group(1));
-                } catch (NumberFormatException ignored) {}
-                currentBasketName = m.group(2) != null && !m.group(2).isBlank()
-                        ? m.group(2).trim()
+            if (ugcHeaderPattern.matcher(line).matches()) {
+                continue;
+            }
+
+            Matcher mHeader = basketHeaderPattern.matcher(line);
+            if (mHeader.matches() && !line.toLowerCase().contains("from basket") && !line.toLowerCase().contains("guidance")
+                    && !line.toLowerCase().contains("need not") && !line.toLowerCase().contains("select")) {
+                if (currentBasketNumber > 0 && basketGroups.containsKey(currentBasketNumber)) {
+                    String existingRules = currentGuidance.toString().trim();
+                    if (!existingRules.isBlank()) {
+                        basketGroups.get(currentBasketNumber).put("rulesDescription", existingRules);
+                    }
+                }
+                currentBasketNumber = Integer.parseInt(mHeader.group(1));
+                currentBasketName = mHeader.group(2) != null && !mHeader.group(2).isBlank()
+                        ? mHeader.group(2).trim()
                         : "Basket " + currentBasketNumber;
+                inGuidance = false;
+                currentGuidance = new StringBuilder();
+
+                int bNum = currentBasketNumber;
+                String bName = currentBasketName;
+                basketGroups.computeIfAbsent(bNum, k -> {
+                    Map<String, Object> map = new LinkedHashMap<>();
+                    map.put("moduleType", "ARTS_BASKET");
+                    map.put("basketNumber", bNum);
+                    map.put("basketName", bName);
+                    map.put("rulesDescription", "");
+                    map.put("subjects", new ArrayList<String>());
+                    return map;
+                });
                 continue;
             }
 
             int bNum = currentBasketNumber;
             String bName = currentBasketName;
             Map<String, Object> group = basketGroups.computeIfAbsent(bNum, k -> {
-                Map<String, Object> map = new HashMap<>();
+                Map<String, Object> map = new LinkedHashMap<>();
                 map.put("moduleType", "ARTS_BASKET");
                 map.put("basketNumber", bNum);
                 map.put("basketName", bName);
-                map.put("minSubjectsRequired", 1);
-                map.put("maxSubjectsAllowed", 3);
-                map.put("rulesDescription", "Guidance: Select subjects according to UGC Arts stream basket criteria");
+                map.put("rulesDescription", "");
                 map.put("subjects", new ArrayList<String>());
                 return map;
             });
 
-            @SuppressWarnings("unchecked")
-            List<String> subjects = (List<String>) group.get("subjects");
-            String cleanedSub = line.replaceAll("^[•*ï‚µ\\-\\d.\\s]+", "").trim();
-            if (!cleanedSub.isBlank() && cleanedSub.length() > 2 && !cleanedSub.toLowerCase().contains("guidance") && !cleanedSub.toLowerCase().contains("basket")) {
-                if (!subjects.contains(cleanedSub)) {
-                    subjects.add(cleanedSub);
+            if (guidanceStartPattern.matcher(line).matches()) {
+                inGuidance = true;
+                currentGuidance.append(line.replaceAll("\\s+", " ").trim()).append("\n");
+                continue;
+            }
+
+            if (inGuidance) {
+                String cleanGuidanceLine = line.replaceAll("^[\\u2022\\u2023\\u25E6\\u2043\\u2219\\uF0A7\\u00A7*•\\-\\–\\—:\\s\t]+", "").trim();
+                if (!cleanGuidanceLine.isBlank()) {
+                    currentGuidance.append(line.replaceAll("[\\t]+", " ").trim()).append("\n");
+                }
+            } else {
+                if (line.matches("^\\d+\\.\\s*$")) {
+                    continue;
+                }
+                String cleanSub = line.replaceAll("^\\d+\\.\\s*", "").trim();
+                cleanSub = cleanSub.replaceAll("^[\\u2022\\u2023\\u25E6\\u2043\\u2219\\uF0A7\\u00A7*•\\-\\–\\—:\\s\t]+", "").trim();
+                cleanSub = cleanSub.replaceAll("\\s+", " ").trim();
+
+                if (cleanSub.toLowerCase().startsWith("one subject from technological subjects")) {
+                    continue;
+                }
+
+                if (!cleanSub.isBlank() && cleanSub.length() > 2) {
+                    @SuppressWarnings("unchecked")
+                    List<String> subjects = (List<String>) group.get("subjects");
+                    if (!subjects.contains(cleanSub)) {
+                        subjects.add(cleanSub);
+                    }
                 }
             }
         }
+
+        if (currentBasketNumber > 0 && basketGroups.containsKey(currentBasketNumber)) {
+            String existingRules = currentGuidance.toString().trim();
+            if (!existingRules.isBlank()) {
+                basketGroups.get(currentBasketNumber).put("rulesDescription", existingRules);
+            }
+        }
+
         return new ArrayList<>(basketGroups.values());
+    }
+
+    public static boolean isSection2_1(String text) {
+        if (text == null || text.isBlank()) return false;
+        String lower = text.toLowerCase();
+        boolean hasSection2_1 = lower.contains("2.1") && (lower.contains("titles of each course") || lower.contains("essential information"));
+        boolean hasStream = Pattern.compile("(?i)\\(\\d+\\)\\s+[A-Za-z\\s]+STREAM").matcher(text).find();
+        boolean hasNumberedCourses = Pattern.compile("(?m)^\\s*\\d+\\.\\s+[A-Za-z]").matcher(text).find();
+        boolean hasUniBullets = lower.contains("university of") || lower.contains("campus") || lower.contains("institute");
+        return (hasSection2_1 || hasStream || hasNumberedCourses) && hasUniBullets && !lower.contains("minimum eligibility requirements");
+    }
+
+    public List<Map<String, Object>> extractSection2_1CoursesAndUniCodes(String text) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        if (text == null || text.isBlank()) return list;
+
+        String clean = text.replaceAll("(?i)ACADEMIC YEAR \\d{4}/\\d{4}.*?COMMISSION", "");
+        String[] lines = clean.split("\\r?\\n");
+        String currentStream = normalizeStreamName(text);
+        String currentCourse = null;
+        String currentCourseCode = null;
+
+        for (String raw : lines) {
+            String line = raw.trim();
+            if (line.isBlank() || line.toLowerCase().contains("admission to courses")) continue;
+
+            Matcher sm = Pattern.compile("(?i)\\(\\d+\\)\\s*([A-Za-z\\s]+STREAM)").matcher(line);
+            if (sm.find()) {
+                currentStream = normalizeStreamName(sm.group(1));
+                continue;
+            }
+
+            Matcher cm = Pattern.compile("^\\s*(\\d+)\\.\\s+([A-Za-z][A-Za-z0-9 &()\\-/\\',]+)").matcher(line);
+            if (cm.find()) {
+                currentCourse = cleanFieldText(cm.group(2));
+                currentCourseCode = lookupStandardCourseCode(currentCourse);
+                if (currentCourseCode == null) {
+                    currentCourseCode = String.format("%03d", Math.abs(currentCourse.hashCode() % 900) + 100);
+                }
+
+                Map<String, Object> cItem = new LinkedHashMap<>();
+                cItem.put("moduleType", "COURSE");
+                cItem.put("code", currentCourseCode);
+                cItem.put("name", currentCourse);
+                cItem.put("streamName", currentStream);
+                cItem.put("totalIntake", 0);
+                list.add(cItem);
+                continue;
+            }
+
+            if (currentCourse != null) {
+                String cl = cleanFieldText(line);
+                if (looksLikeUniversity(cl)) {
+                    String uName = normalizeUniversityName(cl);
+                    String uCode = deriveUniCode(currentCourseCode, uName);
+
+                    Map<String, Object> uniItem = new LinkedHashMap<>();
+                    uniItem.put("moduleType", "UNIVERSITY_COURSE");
+                    uniItem.put("courseName", currentCourse);
+                    uniItem.put("universityName", uName);
+                    uniItem.put("streamName", currentStream);
+                    uniItem.put("code", uCode);
+                    uniItem.put("duration", "04 years");
+                    uniItem.put("intake", 0);
+                    list.add(uniItem);
+                }
+            }
+        }
+        return list;
     }
 
     public static boolean isSection2Content(String text) {
@@ -1750,6 +1976,17 @@ public class GeminiExtractionService {
         boolean hasMinEligibility = lower.contains("minimum eligibility requirements");
         boolean hasDegreeProg = lower.contains("degree programme") || lower.contains("degree program");
         boolean hasAvailUni = lower.contains("available university") || lower.contains("available universities") || lower.contains("offering university");
+        boolean hasUniDegreeHeader = lower.contains("names of the universities and the degree programmes")
+                || lower.contains("degree programmes available at those universities")
+                || lower.contains("names of the universities and the degree programmes offered by them")
+                || lower.contains("degree programme is available in following universities");
+
+        if (hasUniDegreeHeader) {
+            return true;
+        }
+        if (isSection2_1(text)) {
+            return true;
+        }
 
         if (hasSectionPattern && (hasCourseCode || hasProposedIntake || hasMinEligibility || hasDegreeProg || hasAvailUni)) {
             return true;
@@ -1760,9 +1997,77 @@ public class GeminiExtractionService {
         return false;
     }
 
+    public static Map<String, List<String>> parseUniversitiesAndDegrees(String text, List<String> knownUnis) {
+        Map<String, List<String>> result = new LinkedHashMap<>();
+        if (text == null || text.isBlank()) return result;
+
+        String clean = text.replaceAll("(?i)ACADEMIC YEAR \\d{4}/\\d{4}.*?COMMISSION", "")
+                .replaceAll("(?i)UNIVERSITY GRANTS COMMISSION.*", "");
+
+        String[] lines = clean.split("\\r?\\n");
+        String currentUni = null;
+        List<String> currentDegrees = new ArrayList<>();
+
+        for (String rawLine : lines) {
+            String line = rawLine.trim();
+            if (line.isBlank()) continue;
+
+            if (Pattern.compile("(?i)names\\s+of\\s+the\\s+universities", Pattern.CASE_INSENSITIVE).matcher(line).find()
+                    || Pattern.compile("(?i)degree\\s+programm?e(?:s)?\\s+available\\s+(?:in|at)", Pattern.CASE_INSENSITIVE).matcher(line).find()
+                    || Pattern.compile("(?i)degree\\s+programm?e(?:s)?\\s+offered\\s+by\\s+them", Pattern.CASE_INSENSITIVE).matcher(line).find()) {
+                continue;
+            }
+
+            // Check if this line matches a known university
+            String matchedUni = null;
+            for (String ku : knownUnis) {
+                if (ku != null && !ku.isBlank() && line.toUpperCase().contains(ku.toUpperCase())) {
+                    matchedUni = ku;
+                    break;
+                }
+            }
+
+            if (matchedUni != null) {
+                if (currentUni != null && !currentDegrees.isEmpty()) {
+                    result.computeIfAbsent(currentUni, k -> new ArrayList<>()).addAll(currentDegrees);
+                    currentDegrees = new ArrayList<>();
+                }
+                currentUni = matchedUni;
+                continue;
+            }
+
+            if (currentUni != null) {
+                String cl = line.replaceAll("^[•*§\\-–—:\\s\t\uF0A7\u2022\\d.]+", "").trim();
+                if (cl.isBlank()) continue;
+
+                if (Pattern.compile("(?i)^duration\\s*[:\\-–—]\\s*([0-9]+\\s*(?:years?|yrs?|months?))").matcher(cl).find()) {
+                    if (!currentDegrees.isEmpty()) {
+                        int lastIdx = currentDegrees.size() - 1;
+                        currentDegrees.set(lastIdx, currentDegrees.get(lastIdx) + " (" + cl + ")");
+                    }
+                    continue;
+                }
+
+                boolean isDegreeStart = Pattern.compile("(?i)^(?:Bachelor|BSc|B\\.Sc|BBA|BBM|BCom|B\\.Com|BBST|BA|B\\.A|Bachelor's)\\b").matcher(cl).find();
+                if (isDegreeStart) {
+                    currentDegrees.add(cl);
+                } else if (!currentDegrees.isEmpty() && !cl.startsWith("ACADEMIC") && !cl.startsWith("UNIVERSITY") && !Pattern.compile("^2\\.\\d+").matcher(cl).find()) {
+                    int lastIdx = currentDegrees.size() - 1;
+                    currentDegrees.set(lastIdx, currentDegrees.get(lastIdx) + " " + cl);
+                }
+            }
+        }
+
+        if (currentUni != null && !currentDegrees.isEmpty()) {
+            result.computeIfAbsent(currentUni, k -> new ArrayList<>()).addAll(currentDegrees);
+        }
+
+        return result;
+    }
+
     public static String cleanFieldText(String s) {
         if (s == null) return "";
-        return s.replaceAll("^[•*§\\-–—:\\s\t\uF0A7\u2022]+", "")
+        return s.replaceAll("^[•*§\\-–—:\\s\t\uF0A7\u2022\uF0B5\uF0B7ï‚µ]+", "")
                 .replaceAll("[\\t\\r\\n]+", " ")
                 .replaceAll("\\s{2,}", " ")
                 .trim();
@@ -1778,22 +2083,25 @@ public class GeminiExtractionService {
         }
         String upperUni = uniName.toUpperCase();
         String suffix = "";
-        if (upperUni.contains("MORATUWA")) suffix = "M";
-        else if (upperUni.contains("COLOMBO") || upperUni.contains("UCSC")) suffix = "C";
-        else if (upperUni.contains("PERADENIYA")) suffix = "P";
-        else if (upperUni.contains("JAYEWARDENE") || upperUni.contains("SJP")) suffix = "J";
-        else if (upperUni.contains("KELANIYA")) suffix = "K";
-        else if (upperUni.contains("JAFFNA")) suffix = "J";
-        else if (upperUni.contains("RUHUNA")) suffix = "R";
-        else if (upperUni.contains("EASTERN") && !upperUni.contains("SOUTH")) suffix = "E";
-        else if (upperUni.contains("SOUTH EASTERN") || upperUni.contains("SEUSL")) suffix = "SE";
-        else if (upperUni.contains("RAJARATA") || upperUni.contains("RUSL")) suffix = "RA";
-        else if (upperUni.contains("WAYAMBA") || upperUni.contains("WUSL")) suffix = "W";
-        else if (upperUni.contains("SABARAGAMUWA") || upperUni.contains("SUSL")) suffix = "S";
-        else if (upperUni.contains("UVA") || upperUni.contains("WELLASSA") || upperUni.contains("UWU")) suffix = "UW";
-        else if (upperUni.contains("VISUAL") || upperUni.contains("PERFORMING") || upperUni.contains("UVPA")) suffix = "V";
-        else if (upperUni.contains("VAVUNIYA")) suffix = "VA";
-        else if (upperUni.contains("GAMPAHA") || upperUni.contains("WICKRAMARACHCHI")) suffix = "GW";
+        if (upperUni.contains("COLOMBO") && !upperUni.contains("SRIPALEE")) suffix = "A";
+        else if (upperUni.contains("PERADENIYA")) suffix = "B";
+        else if (upperUni.contains("JAYEWARDENE") || upperUni.contains("SJP")) suffix = "C";
+        else if (upperUni.contains("KELANIYA")) suffix = "D";
+        else if (upperUni.contains("JAFFNA")) suffix = "E";
+        else if (upperUni.contains("RUHUNA")) suffix = "F";
+        else if (upperUni.contains("MORATUWA")) suffix = "G";
+        else if (upperUni.contains("EASTERN") && !upperUni.contains("SOUTH") && !upperUni.contains("TRINCOMALEE") && !upperUni.contains("VIPULANANDA")) suffix = "H";
+        else if (upperUni.contains("SOUTH EASTERN") || upperUni.contains("SEUSL")) suffix = "J";
+        else if (upperUni.contains("RAJARATA") || upperUni.contains("RUSL")) suffix = "K";
+        else if (upperUni.contains("SABARAGAMUWA") || upperUni.contains("SUSL")) suffix = "L";
+        else if (upperUni.contains("WAYAMBA") || upperUni.contains("WUSL")) suffix = "M";
+        else if (upperUni.contains("VAVUNIYA")) suffix = "R";
+        else if (upperUni.contains("UVA") || upperUni.contains("WELLASSA") || upperUni.contains("UWU")) suffix = "U";
+        else if (upperUni.contains("SRIPALEE")) suffix = "S";
+        else if (upperUni.contains("TRINCOMALEE")) suffix = "T";
+        else if (upperUni.contains("SWAMI") || upperUni.contains("SWAMY") || upperUni.contains("VIPULANANDA")) suffix = "V";
+        else if (upperUni.contains("VISUAL") || upperUni.contains("PERFORMING") || upperUni.contains("UVPA")) suffix = "P";
+        else if (upperUni.contains("GAMPAHA") || upperUni.contains("WICKRAMARACHCHI")) suffix = "W";
         else {
             String initials = upperUni.replaceAll("[^A-Z]", "");
             suffix = initials.length() > 0 ? initials.substring(0, 1) : "U";
@@ -1850,7 +2158,7 @@ public class GeminiExtractionService {
             courseHeaders.add("");
         }
 
-        Pattern codePattern = Pattern.compile("(?i)(?:\\(?\\s*course\\s*code\\s*[-:–—]\\s*|\\bcode\\s*[-:–—]\\s*)([0-9]{3}[A-Z]?)");
+        Pattern codePattern = Pattern.compile("(?i)(?:\\(?\\s*course\\s*code\\s*[:\\-–—.]*\\s*|\\bcode\\s*[:\\-–—.]*\\s*)\\s*([0-9]{3})\\b");
         Pattern intakePattern = Pattern.compile("(?i)(?:\\(?\\s*(?:proposed\\s*intake|total\\s*intake|intake)\\s*[-:–—]\\s*)([0-9]+)");
         Pattern eligPattern = Pattern.compile("(?is)minimum\\s+eligibility\\s+requirements\\s*(?:for\\s+admission\\s*)?[:\\-–—]?\\s*(.+?)(?=(?:[•*§\\-]?\\s*(?:degree\\s*programme|degree\\s*program|available\\s*universit|duration)|\\b2\\.\\d+(?:\\.\\d+)+|\\Z))");
         Pattern degreePattern = Pattern.compile("(?is)(?:[•*§\\-]?\\s*)?degree\\s+programm?e?\\s*[:\\-–—]?\\s*(.+?)(?=(?:[•*§\\-]?\\s*(?:available\\s*universit|duration|minimum\\s*eligibility)|\\b2\\.\\d+(?:\\.\\d+)+|\\Z))");
@@ -1861,6 +2169,59 @@ public class GeminiExtractionService {
         knownUnis.addAll(getDynamicUniversities());
         knownUnis.addAll(KNOWN_UNIVERSITIES);
         knownUnis = knownUnis.stream().filter(u -> u != null && !u.isBlank()).distinct().sorted((a, b) -> Integer.compare(b.length(), a.length())).toList();
+
+        if (isSection2_1(text) && startIndices.isEmpty()) {
+            return extractSection2_1CoursesAndUniCodes(text);
+        }
+
+        // Check if page is a "Names of the universities and the degree programmes..." continuation page
+        boolean isUniDegreeContinuation = Pattern.compile("(?i)names\\s+of\\s+the\\s+universities").matcher(text).find()
+                || (text.toUpperCase().contains("BACHELOR") && !text.toUpperCase().contains("COURSE CODE") && !Pattern.compile("(?m)^\\s*2\\.\\d+\\.\\d+").matcher(text).find());
+
+        if (isUniDegreeContinuation && startIndices.isEmpty()) {
+            Map<String, List<String>> uniMap = parseUniversitiesAndDegrees(text, knownUnis);
+            for (Map.Entry<String, List<String>> entry : uniMap.entrySet()) {
+                String uName = entry.getKey();
+                List<String> degs = entry.getValue();
+                if (degs.isEmpty()) continue;
+
+                Map<String, List<String>> courseToDegrees = new LinkedHashMap<>();
+                for (String deg : degs) {
+                    String dLower = deg.toLowerCase();
+                    if (dLower.contains("commerce")) {
+                        courseToDegrees.computeIfAbsent("Commerce", k -> new ArrayList<>()).add(deg);
+                    } else if (dLower.contains("real estate")) {
+                        courseToDegrees.computeIfAbsent("Real Estate Management and Valuation", k -> new ArrayList<>()).add(deg);
+                    } else if (dLower.contains("public policy")) {
+                        courseToDegrees.computeIfAbsent("Management and Public Policy", k -> new ArrayList<>()).add(deg);
+                    } else {
+                        courseToDegrees.computeIfAbsent("Management", k -> new ArrayList<>()).add(deg);
+                    }
+                }
+
+                for (Map.Entry<String, List<String>> cEntry : courseToDegrees.entrySet()) {
+                    String cName = cEntry.getKey();
+                    List<String> cDegs = cEntry.getValue();
+                    String cCode = "016";
+
+                    String bulleted = cDegs.stream().map(d -> "• " + d).collect(Collectors.joining("\n"));
+                    String uCode = deriveUniCode(cCode, uName);
+
+                    Map<String, Object> uniItem = new LinkedHashMap<>();
+                    uniItem.put("moduleType", "UNIVERSITY_COURSE");
+                    uniItem.put("courseName", cName);
+                    uniItem.put("universityName", uName);
+                    uniItem.put("intake", 0);
+                    uniItem.put("degreeProgram", bulleted);
+                    uniItem.put("duration", "04 years");
+                    uniItem.put("aptitudeTest", false);
+                    uniItem.put("streamName", "Commerce");
+                    uniItem.put("code", uCode);
+                    list.add(uniItem);
+                }
+            }
+            return list;
+        }
 
         for (int i = 0; i < startIndices.size(); i++) {
             int start = startIndices.get(i);
@@ -1912,27 +2273,31 @@ public class GeminiExtractionService {
                 degreeProgramme = cleanFieldText(dm.group(1));
             }
 
-            // Extract Available Universities
-            List<String> unis = new ArrayList<>();
-            Matcher um = uniPattern.matcher(block);
-            if (um.find()) {
-                String rawUniText = um.group(1).trim();
-                String[] candidateLines = rawUniText.split("[\\r\\n,;]+");
-                for (String cand : candidateLines) {
-                    String cleanedU = cleanFieldText(cand);
-                    if (cleanedU.isBlank()) continue;
-                    boolean matched = false;
-                    for (String ku : knownUnis) {
-                        if (cleanedU.toUpperCase().contains(ku.toUpperCase()) || ku.toUpperCase().contains(cleanedU.toUpperCase())) {
-                            // Prefer title-cased or cleaned text from page
-                            String bestName = cleanedU.length() >= ku.length() ? cleanedU : ku;
-                            if (!unis.contains(bestName)) unis.add(bestName);
-                            matched = true;
-                            break;
+            // Extract Available Universities and Degree Programmes
+            Map<String, List<String>> blockUniDegrees = parseUniversitiesAndDegrees(block, knownUnis);
+            List<String> unis = new ArrayList<>(blockUniDegrees.keySet());
+
+            if (unis.isEmpty()) {
+                Matcher um = uniPattern.matcher(block);
+                if (um.find()) {
+                    String rawUniText = um.group(1).trim();
+                    String[] candidateLines = rawUniText.split("[\\r\\n,;]+");
+                    for (String cand : candidateLines) {
+                        String cleanedU = cleanFieldText(cand);
+                        if (cleanedU.isBlank()) continue;
+                        boolean matched = false;
+                        for (String ku : knownUnis) {
+                            if (cleanedU.toUpperCase().contains(ku.toUpperCase()) || ku.toUpperCase().contains(cleanedU.toUpperCase())) {
+                                // Prefer title-cased or cleaned text from page
+                                String bestName = cleanedU.length() >= ku.length() ? cleanedU : ku;
+                                if (!unis.contains(bestName)) unis.add(bestName);
+                                matched = true;
+                                break;
+                            }
                         }
-                    }
-                    if (!matched && looksLikeUniversity(cleanedU)) {
-                        if (!unis.contains(cleanedU)) unis.add(cleanedU);
+                        if (!matched && looksLikeUniversity(cleanedU)) {
+                            if (!unis.contains(cleanedU)) unis.add(cleanedU);
+                        }
                     }
                 }
             }
@@ -1961,22 +2326,43 @@ public class GeminiExtractionService {
             boolean aptitudeTest = Pattern.compile("(?i)\\b(?:aptitude\\s*test|practical\\s*test|aptitude)\\b").matcher(block).find();
 
             // Refine Course Name (strip any inline Course Code or Intake tags from header title)
-            courseName = courseName.replaceAll("(?i)\\(?\\s*course\\s*code\\s*[-:–—]\\s*[0-9]{3}[A-Z]?\\s*\\)?", "").trim();
-            courseName = courseName.replaceAll("(?i)\\(?\\s*(?:proposed\\s*intake|total\\s*intake|intake)\\s*[-:–—]\\s*[0-9]+\\s*\\)?", "").trim();
+            courseName = courseName.replaceAll("(?i)\\(?\\s*course\\s*code\\s*[:\\-–—.]*\\s*[0-9]{3}[A-Z]?\\s*\\)?", "").trim();
+            courseName = courseName.replaceAll("(?i)\\(?\\s*(?:proposed\\s*intake|total\\s*intake|intake)\\s*[:\\-–—.]*\\s*[0-9]+\\s*\\)?", "").trim();
 
-            if (courseName.isBlank()) {
-                Matcher beforeCC = Pattern.compile("(?im)^\\s*(?:2\\.\\d+(?:\\.\\d+)*\\s+)?([A-Za-z0-9 &\\(\\)/\\-,]+?)\\s*(?=\\r?\\n\\s*\\(?\\s*course\\s*code)").matcher(block);
+            if (courseName.isBlank() || courseName.matches("^2\\.\\d+.*$") || courseName.matches("^[0-9.]+$") || courseName.equalsIgnoreCase("STREAM") || courseName.equalsIgnoreCase("STREAMS")) {
+                Matcher beforeCC = Pattern.compile("(?im)^\\s*(?:2\\.\\d+(?:\\.\\d+)*\\s*)?([A-Za-z][A-Za-z0-9 &\\(\\)/\\-,]+?)\\s*(?=\\r?\\n\\s*\\(?\\s*course\\s*code)").matcher(block);
                 if (beforeCC.find()) {
                     courseName = beforeCC.group(1).trim();
                 } else {
-                    courseName = "Course " + (courseCode.isBlank() ? (i + 1) : courseCode);
+                    for (String rawL : block.split("\\r?\\n")) {
+                        String cl = rawL.trim();
+                        if (!cl.isBlank() && !cl.matches("^2\\.\\d+.*$") && !cl.matches("^[0-9.]+$")
+                                && !cl.toLowerCase().startsWith("course code")
+                                && !cl.toLowerCase().startsWith("proposed intake")
+                                && !cl.toLowerCase().startsWith("minimum eligibility")
+                                && !cl.toUpperCase().contains("STREAM")) {
+                            courseName = cl.replaceAll("^[•*§\\-\\d.\\s]+", "").trim();
+                            break;
+                        }
+                    }
                 }
             }
             courseName = cleanFieldText(courseName);
 
-            // Refine Course Code if empty
-            if (courseCode.isBlank()) {
-                courseCode = UUID.randomUUID().toString().substring(0, 4).toUpperCase();
+            // Refine Course Code - must strictly be a 3-digit numeric code (001 - 999)
+            if (courseCode.isBlank() || !courseCode.matches("^[0-9]{3}$")) {
+                String std = lookupStandardCourseCode(courseName);
+                if (std != null) {
+                    courseCode = std;
+                } else {
+                    Matcher genericDigits = Pattern.compile("\\b([0-9]{3})\\b").matcher(block.substring(0, Math.min(250, block.length())));
+                    if (genericDigits.find()) {
+                        courseCode = genericDigits.group(1);
+                    } else {
+                        int num = Math.abs(courseName.hashCode() % 900) + 100;
+                        courseCode = String.format("%03d", num);
+                    }
+                }
             }
 
             // 1. Create COURSE staging item
@@ -1992,6 +2378,14 @@ public class GeminiExtractionService {
                 courseItem.put("minimumEligibility", minimumEligibility);
                 if (!degreeProgramme.isBlank()) {
                     courseItem.put("degreeTitle", degreeProgramme);
+                } else if (!blockUniDegrees.isEmpty()) {
+                    List<String> allUniqueDegrees = blockUniDegrees.values().stream()
+                            .flatMap(List::stream)
+                            .distinct()
+                            .toList();
+                    if (!allUniqueDegrees.isEmpty()) {
+                        courseItem.put("degreeTitle", allUniqueDegrees.stream().map(d -> "• " + d).collect(Collectors.joining("\n")));
+                    }
                 }
                 Double durYears = parseDurationYears(duration);
                 if (durYears != null) {
@@ -2010,17 +2404,23 @@ public class GeminiExtractionService {
                 if (!seenUniCodes.contains(uKey)) {
                     seenUniCodes.add(uKey);
                     Map<String, Object> uniItem = new LinkedHashMap<>();
-                    uniItem.put("moduleType", "UNI_CODE");
+                    uniItem.put("moduleType", "UNIVERSITY_COURSE");
                     uniItem.put("courseName", courseName);
                     uniItem.put("universityName", uName);
                     uniItem.put("intake", proposedIntake);
-                    uniItem.put("degreeProgram", degreeProgramme);
+
+                    List<String> uDegs = blockUniDegrees.get(uName);
+                    String uDegreeProgram = (uDegs != null && !uDegs.isEmpty())
+                            ? uDegs.stream().map(d -> "• " + d).collect(Collectors.joining("\n"))
+                            : degreeProgramme;
+
+                    uniItem.put("degreeProgram", uDegreeProgram);
                     uniItem.put("duration", duration.isBlank() ? "04 years" : duration);
                     uniItem.put("aptitudeTest", aptitudeTest);
                     uniItem.put("streamName", blockStream);
 
                     String uCode = findUniCode(courseName, uName);
-                    if (uCode == null || uCode.isBlank()) {
+                    if (uCode == null || uCode.isBlank() || !uCode.matches("^[0-9]{3}[A-Z]+[0-9]*$")) {
                         uCode = deriveUniCode(courseCode, uName);
                     }
                     uniItem.put("code", uCode);
@@ -2030,5 +2430,305 @@ public class GeminiExtractionService {
         }
 
         return list;
+    }
+
+    public static boolean isAnnexBContent(String content) {
+        if (content == null || content.isBlank()) return false;
+        String lower = content.toLowerCase();
+        return lower.contains("distribution of the total number of places proposed for university admission")
+                || lower.contains("places proposed for university admission")
+                || lower.contains("distribution of the total number of places")
+                || lower.contains("distribution of places proposed")
+                || ((lower.contains("annex (b)") || lower.contains("annex b")) && (lower.contains("proposed for university admission") || lower.contains("places proposed")));
+    }
+
+    public static String normalizeUniversityName(String raw) {
+        return toProperUniversityName(raw);
+    }
+
+    public static String toProperUniversityName(String name) {
+        if (name == null || name.isBlank()) return "";
+        String upper = name.replaceAll("\\s+", " ").trim().toUpperCase();
+        if (upper.contains("UCSC") || upper.contains("COLOMBO SCHOOL OF COMPUTING")) return "University of Colombo School of Computing";
+        if (upper.contains("SRIPALEE")) return "Sripalee Campus, University of Colombo";
+        if (upper.contains("TRINCOMALEE")) return "Trincomalee Campus, Eastern University, Sri Lanka";
+        if (upper.contains("SWAMY") || upper.contains("VIPULANANDA")) return "Swamy Vipulananda Institute of Aesthetic Studies, Eastern University, Sri Lanka";
+        if (upper.contains("INDIGENOUS MEDICINE") && !upper.contains("GAMPAHA") && !upper.contains("WICKRAMARACHCHI")) return "Institute of Indigenous Medicine";
+        if (upper.contains("GAMPAHA") || upper.contains("WICKRAMARACHCHI")) return "Gampaha Wickramarachchi University of Indigenous Medicine";
+        if (upper.contains("COLOMBO")) return "University of Colombo";
+        if (upper.contains("PERADENIYA")) return "University of Peradeniya";
+        if (upper.contains("JAYEWARDEN")) return "University of Sri Jayewardenepura";
+        if (upper.contains("KELANIYA")) return "University of Kelaniya";
+        if (upper.contains("MORATUWA")) return "University of Moratuwa";
+        if (upper.contains("JAFFNA")) return "University of Jaffna";
+        if (upper.contains("RUHUNA")) return "University of Ruhuna";
+        if (upper.contains("SOUTH EASTERN") || upper.contains("SEUSL")) return "South Eastern University of Sri Lanka";
+        if (upper.contains("EASTERN")) return "Eastern University, Sri Lanka";
+        if (upper.contains("RAJARATA") || upper.contains("RUSL")) return "Rajarata University of Sri Lanka";
+        if (upper.contains("WAYAMBA") || upper.contains("WUSL")) return "Wayamba University of Sri Lanka";
+        if (upper.contains("SABARAGAMUWA") || upper.contains("SUSL")) return "Sabaragamuwa University of Sri Lanka";
+        if (upper.contains("UVA") || upper.contains("WELLASSA") || upper.contains("UWU")) return "Uva Wellassa University of Sri Lanka";
+        if (upper.contains("VISUAL") || upper.contains("PERFORMING") || upper.contains("UVPA")) return "University of the Visual & Performing Arts";
+        if (upper.contains("VAVUNIYA")) return "University of Vavuniya, Sri Lanka";
+        if (upper.contains("OPEN UNIVERSITY")) return "Open University of Sri Lanka";
+        return name.trim();
+    }
+
+    public List<Map<String, Object>> extractAnnexBUniversityIntakes(String text) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        if (text == null || text.isBlank()) return list;
+
+        Set<String> seen = new HashSet<>();
+        List<String> allUnis = new ArrayList<>();
+        allUnis.addAll(getDynamicUniversities());
+        allUnis.addAll(KNOWN_UNIVERSITIES);
+        allUnis = allUnis.stream()
+                .filter(u -> u != null && !u.isBlank())
+                .distinct()
+                .sorted((a, b) -> Integer.compare(b.length(), a.length()))
+                .toList();
+
+        String leftUni = "";
+        String rightUni = "";
+
+        Pattern twoPairPattern = Pattern.compile("(?i)^([A-Za-z0-9 &(),/\\.\\-]+?)\\s+(\\d{1,5})\\s+([A-Za-z0-9 &(),/\\.\\-]+?)\\s+(\\d{1,5})$");
+        Pattern singlePairPattern = Pattern.compile("(?i)^([A-Za-z0-9 &(),/\\.\\-]+?)\\s+(\\d{1,5})$");
+
+        for (String rawLine : text.split("\\r?\\n")) {
+            String line = rawLine.replaceAll("\\s+", " ").trim();
+            if (line.isBlank() || line.startsWith("===")) {
+                leftUni = "";
+                rightUni = "";
+                continue;
+            }
+
+            // Skip page headers, titles, footers
+            if (line.matches("(?i)^(?:Annex\\s*[()\\[\\]]?b[()\\[\\]]?|Distribution of the total number|Academic Year|UNIVERSITY GRANTS COMMISSION).*")) {
+                continue;
+            }
+
+            // Detect University headers in this line
+            List<int[]> foundUniSpans = new ArrayList<>();
+            List<String> foundUniNames = new ArrayList<>();
+            String tempLine = line;
+
+            for (String u : allUnis) {
+                int idx = tempLine.toLowerCase().indexOf(u.toLowerCase());
+                if (idx != -1) {
+                    foundUniSpans.add(new int[]{idx, u.length()});
+                    foundUniNames.add(u);
+                    tempLine = tempLine.substring(0, idx) + " ".repeat(u.length()) + tempLine.substring(idx + u.length());
+                }
+            }
+
+            if (!foundUniNames.isEmpty()) {
+                List<Integer> order = new ArrayList<>();
+                for (int i = 0; i < foundUniSpans.size(); i++) order.add(i);
+                order.sort(Comparator.comparingInt(i -> foundUniSpans.get(i)[0]));
+
+                if (order.size() >= 2) {
+                    leftUni = normalizeUniversityName(foundUniNames.get(order.get(0)));
+                    rightUni = normalizeUniversityName(foundUniNames.get(order.get(1)));
+                } else {
+                    String uName = normalizeUniversityName(foundUniNames.get(order.get(0)));
+                    int idx = foundUniSpans.get(order.get(0))[0];
+                    if (idx < 28) {
+                        leftUni = uName;
+                    } else {
+                        rightUni = uName;
+                    }
+                }
+            }
+
+            // Strip university names, "Course of Study No.", and "Total \d+" from line
+            String cleanedLine = line;
+            for (String u : foundUniNames) {
+                cleanedLine = cleanedLine.replaceAll("(?i)" + Pattern.quote(u), " ");
+            }
+            cleanedLine = cleanedLine.replaceAll("(?i)Course of Study\\s+No\\.?", " ")
+                    .replaceAll("(?i)\\bTotal\\s+\\d+\\b", " ")
+                    .replaceAll("\\s+", " ")
+                    .trim();
+
+            if (cleanedLine.isBlank()) continue;
+
+            // Pattern 1: Two course-intake pairs
+            Matcher m2 = twoPairPattern.matcher(cleanedLine);
+            if (m2.find()) {
+                String c1 = cleanFieldText(m2.group(1));
+                int i1 = parseSeatCount(m2.group(2));
+                String c2 = cleanFieldText(m2.group(3));
+                int i2 = parseSeatCount(m2.group(4));
+
+                if (!leftUni.isBlank() && c1.length() > 2 && !c1.equalsIgnoreCase("Total")) {
+                    addAnnexBItem(list, seen, leftUni, c1, i1);
+                }
+                if (!rightUni.isBlank() && c2.length() > 2 && !c2.equalsIgnoreCase("Total")) {
+                    addAnnexBItem(list, seen, rightUni, c2, i2);
+                }
+                continue;
+            }
+
+            // Pattern 2: Single course-intake pair
+            Matcher m1 = singlePairPattern.matcher(cleanedLine);
+            if (m1.find()) {
+                String c = cleanFieldText(m1.group(1));
+                int i = parseSeatCount(m1.group(2));
+                if (c.length() > 2 && !c.equalsIgnoreCase("Total")) {
+                    int origIdx = line.indexOf(c);
+                    String uni = leftUni;
+                    if (origIdx >= 28 && !rightUni.isBlank()) {
+                        uni = rightUni;
+                    } else if (leftUni.isBlank() && !rightUni.isBlank()) {
+                        uni = rightUni;
+                    }
+                    if (!uni.isBlank()) {
+                        addAnnexBItem(list, seen, uni, c, i);
+                    }
+                }
+            }
+        }
+
+        return list;
+    }
+
+    private void addAnnexBItem(List<Map<String, Object>> list, Set<String> seen, String university, String course, int intake) {
+        String key = university.toUpperCase() + "|||" + course.toUpperCase();
+        if (seen.contains(key)) return;
+        seen.add(key);
+
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("moduleType", "UNIVERSITY_COURSE");
+        item.put("universityName", university);
+        item.put("courseName", course);
+        item.put("intake", intake);
+
+        String cCode = findCourseCode(course);
+        String uCode = findUniCode(course, university);
+        if (uCode == null || uCode.isBlank()) {
+            uCode = deriveUniCode(cCode, university);
+        }
+        item.put("code", uCode);
+        list.add(item);
+    }
+
+    public static String lookupStandardCourseCode(String courseName) {
+        if (courseName == null || courseName.isBlank()) return null;
+        String upper = courseName.toUpperCase().trim();
+
+        // Exact / prefix matching for official UGC courses
+        if (upper.equals("ARTS") || upper.startsWith("ARTS (") || upper.equals("ARTS STREAM")) {
+            if (upper.contains("SP") || upper.contains("SRIPALEE")) {
+                if (upper.contains("PERFORMING")) return "041";
+                return "020";
+            }
+            if (upper.contains("SAB") || upper.contains("SABARAGAMUWA")) return "021";
+            return "019";
+        }
+        if (upper.contains("COMMUNICATION STUDIES")) return "029";
+        if (upper.contains("PEACE AND CONFLICT") || upper.contains("PEACE & CONFLICT")) return "031";
+        if (upper.contains("ISLAMIC STUDIES")) return "063";
+        if (upper.contains("ARABIC LANGUAGE")) return "084";
+        if (upper.contains("TEACHING ENGLISH") || upper.contains("TESL")) return "105";
+        if (upper.contains("SOCIAL WORK")) return "112";
+        if (upper.contains("ARTS - INFORMATION") || upper.contains("ARTS-INFORMATION") || upper.contains("ARTS (IT)") || upper.contains("INFORMATION TECHNOLOGY (ARTS)")) return "128";
+        if (upper.contains("MUSIC")) return "068";
+        if (upper.contains("DANCE")) return "069";
+        if (upper.contains("DRAMA")) return "071";
+        if (upper.contains("VISUAL ARTS")) return "085";
+
+        // Commerce & Management
+        if (upper.contains("BUSINESS INFORMATION SYSTEMS") || upper.contains("(BIS)")) return "077";
+        if (upper.contains("MANAGEMENT AND PUBLIC POLICY") || upper.contains("PUBLIC POLICY")) return "028";
+        if (upper.contains("REAL ESTATE")) return "017";
+        if (upper.contains("COMMERCE")) return "018";
+        if (upper.contains("MANAGEMENT AND INFORMATION TECHNOLOGY") || upper.contains("(MIT)")) {
+            if (upper.contains("SEUSL") || upper.contains("SOUTH EAST")) return "079";
+            return "027";
+        }
+        if (upper.contains("BUSINESS SCIENCE")) return "109";
+        if (upper.contains("HOSPITALITY") && upper.contains("EVENTS")) return "090";
+        if (upper.contains("TOURISM") || upper.contains("HOSPITALITY")) return "092";
+        if (upper.contains("MANAGEMENT STUDIES") && (upper.contains("TV") || upper.contains("TRINCOMALEE") || upper.contains("VAVUNIYA"))) return "022";
+        if (upper.contains("MANAGEMENT") || upper.contains("BUSINESS ADMINISTRATION") || upper.contains("BUSINESS STUDIES")) return "016";
+
+        // Biological Science / Medicine / Health
+        if (upper.startsWith("MEDICINE")) return "001";
+        if (upper.startsWith("DENTAL")) return "002";
+        if (upper.startsWith("VETERINARY")) return "003";
+        if (upper.contains("FOOD SCIENCE & NUTRITION") || upper.contains("FOOD SCIENCE AND NUTRITION")) return "005";
+        if (upper.contains("APPLIED SCIENCES (BIOLOGICAL") || upper.contains("APPLIED SCIENCE (BIOLOGICAL")) return "007";
+        if (upper.startsWith("AGRICULTUR") || upper.equals("AGRICULTURE")) return "004";
+        if (upper.startsWith("BIOLOGICAL SCIENCE") || upper.equals("BIOLOGICAL SCIENCES")) return "006";
+        if (upper.contains("NURSING")) return "037";
+        if (upper.contains("PHARMACY")) return "051";
+        if (upper.contains("MEDICAL LABORATORY")) return "052";
+        if (upper.contains("RADIOGRAPHY")) return "053";
+        if (upper.contains("PHYSIOTHERAPY")) return "054";
+        if (upper.contains("ENVIRONMENTAL CONSERVATION")) return "055";
+        if (upper.contains("BIOCHEMISTRY") || upper.contains("MOLECULAR")) return "058";
+        if (upper.contains("SPEECH") && upper.contains("HEARING")) return "083";
+        if (upper.contains("OPTOMETRY")) return "116";
+        if (upper.contains("URBAN BIORESOURCES") || upper.contains("URBAN BIO RESOURCES")) return "130";
+        if (upper.contains("AQUATIC BIORESOURCES")) return "129";
+        if (upper.contains("AQUATIC RESOURCES")) return "088";
+        if (upper.contains("FISHERIES & MARINE") || upper.contains("FISHERIES AND MARINE")) return "062";
+        if (upper.contains("ANIMAL SCIENCE & FISHERIES")) return "086";
+        if (upper.contains("ANIMAL PRODUCTION")) return "067";
+        if (upper.contains("FOOD SCIENCE & TECHNOLOGY") || upper.contains("FOOD SCIENCE AND TECHNOLOGY")) return "035";
+        if (upper.contains("FOOD PRODUCTION & TECHNOLOGY") || upper.contains("FOOD PRODUCTION AND TECHNOLOGY")) return "087";
+        if (upper.contains("FOOD BUSINESS")) return "107";
+        if (upper.contains("HEALTH PROMOTION")) return "050";
+
+        // Physical Science / Engineering / IT
+        if (upper.contains("APPLIED SCIENCES (PHYSICAL") || upper.contains("APPLIED SCIENCE (PHYSICAL")) return "015";
+        if (upper.contains("ENGINEERING (EM)") || upper.contains("EARTH RESOURCES")) return "009";
+        if (upper.contains("TEXTILE") || upper.contains("(TM)") || upper.contains("ENGINEERING (TM)")) return "010";
+        if (upper.startsWith("ENGINEERING") && !upper.contains("TECHNOLOGY")) return "008";
+        if (upper.startsWith("PHYSICAL SCIENCE") || upper.equals("PHYSICAL SCIENCES")) return "013";
+        if (upper.contains("SOFTWARE ENGINEERING")) return "099";
+        if (upper.contains("COMPUTER SCIENCE & TECHNOLOGY")) return "065";
+        if (upper.contains("COMPUTER SCIENCE")) return "012";
+        if (upper.contains("INFORMATION SYSTEMS") && !upper.contains("BUSINESS")) return "096";
+        if (upper.contains("INFORMATION TECHNOLOGY (IT)") || upper.equals("INFORMATION TECHNOLOGY")) return "026";
+        if (upper.contains("INFORMATION & COMMUNICATION TECHNOLOGY") || upper.contains("INFORMATION COMMUNICATION") || upper.contains("(ICT)")) return "038";
+        if (upper.contains("ARCHITECTURE")) return "023";
+        if (upper.contains("DESIGN") && !upper.contains("FASHION")) return "024";
+        if (upper.contains("FASHION DESIGN")) return "034";
+        if (upper.contains("QUANTITY SURVEYING")) return "011";
+        if (upper.contains("FACILITIES MANAGEMENT")) return "056";
+        if (upper.contains("SURVEYING SCIENCE")) return "014";
+        if (upper.contains("URBAN INFORMATICS") || upper.contains("TOWN & COUNTRY") || upper.contains("TOWN AND COUNTRY")) return "030";
+        if (upper.contains("TRANSPORT MANAGEMENT") || upper.contains("(TMLE)")) return "057";
+        if (upper.contains("INDUSTRIAL STATISTICS & MATHEMATICAL FINANCE") || upper.contains("INDUSTRIAL STATISTICS AND MATHEMATICAL FINANCE")) return "059";
+        if (upper.contains("STATISTICS & OPERATIONS RESEARCH") || upper.contains("STATISTICS AND OPERATIONS RESEARCH")) return "060";
+        if (upper.contains("FINANCIAL ECONOMICS")) return "131";
+
+        // Technology Stream
+        if (upper.contains("ENGINEERING TECHNOLOGY") || upper.contains("(ET)")) return "102";
+        if (upper.contains("BIOSYSTEMS TECHNOLOGY") || upper.contains("(BST)")) return "103";
+
+        // Law & Indigenous Medicine
+        if (upper.startsWith("LAW")) return "025";
+        if (upper.contains("AYURVEDA")) return "032";
+        if (upper.contains("UNANI")) return "033";
+        if (upper.contains("SIDDHA")) return "036";
+
+        return null;
+    }
+
+    private String findCourseCode(String courseName) {
+        if (courseName == null || courseName.isBlank()) return "000";
+        if (courseRepository != null) {
+            try {
+                Optional<com.pathwise.backend.entity.Course> opt = courseRepository.findByNameIgnoreCase(courseName.trim());
+                if (opt.isPresent() && opt.get().getCode() != null && opt.get().getCode().matches("^[0-9]{3}$")) {
+                    return opt.get().getCode();
+                }
+            } catch (Exception ignored) {}
+        }
+        String std = lookupStandardCourseCode(courseName);
+        if (std != null) return std;
+        return String.format("%03d", Math.abs(courseName.hashCode() % 900) + 100);
     }
 }

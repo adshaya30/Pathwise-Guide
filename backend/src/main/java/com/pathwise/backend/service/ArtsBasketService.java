@@ -39,12 +39,6 @@ public class ArtsBasketService {
                     .max().orElse(0);
             basket.setBasketNumber(max + 1);
         }
-        if (basket.getMinSubjectsRequired() == null) {
-            basket.setMinSubjectsRequired(1);
-        }
-        if (basket.getMaxSubjectsAllowed() == null) {
-            basket.setMaxSubjectsAllowed(3);
-        }
         return artsBasketRepository.save(basket);
     }
 
@@ -54,8 +48,6 @@ public class ArtsBasketService {
         if (updated.getBasketNumber() != null) existing.setBasketNumber(updated.getBasketNumber());
         if (updated.getBasketName() != null) existing.setBasketName(updated.getBasketName());
         if (updated.getAvailableSubjects() != null) existing.setAvailableSubjects(updated.getAvailableSubjects());
-        if (updated.getMinSubjectsRequired() != null) existing.setMinSubjectsRequired(updated.getMinSubjectsRequired());
-        if (updated.getMaxSubjectsAllowed() != null) existing.setMaxSubjectsAllowed(updated.getMaxSubjectsAllowed());
         if (updated.getRulesDescription() != null) existing.setRulesDescription(updated.getRulesDescription());
         return artsBasketRepository.save(existing);
     }

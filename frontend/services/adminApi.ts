@@ -16,10 +16,9 @@ import {
   OlRequirement,
   Stream,
   Subject,
-  University,
 } from '@/types/admin';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080/api';
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8088/api';
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${url}`, {
@@ -244,6 +243,63 @@ export async function deleteCutoff(id: string): Promise<void> {
   await fetch(`${API_BASE}/admin/cutoffs/${id}`, { method: 'DELETE' });
 }
 
+export async function deleteAllCutoffs(academicYear?: string): Promise<void> {
+  const q = academicYear ? `?academicYear=${encodeURIComponent(academicYear)}` : '';
+  await fetch(`${API_BASE}/admin/cutoffs/all${q}`, { method: 'DELETE' });
+}
+
+export async function importCutoffsSpreadsheet(
+  file: File,
+  academicYear?: string
+): Promise<{ success: boolean; totalRows: number; created: number; updated: number; message?: string; errors: string[] }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const q = academicYear ? `?academicYear=${encodeURIComponent(academicYear)}` : '';
+  const res = await fetch(`${API_BASE}/admin/cutoffs/import-file${q}`, {
+    method: 'POST',
+    body: formData,
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(errText || 'Failed to import spreadsheet');
+  }
+  return res.json();
+}
+
+export async function importCutoffsCsv(
+  file: File,
+  academicYear?: string
+): Promise<{ success: boolean; totalRows: number; created: number; updated: number; message?: string; errors: string[] }> {
+  return importCutoffsSpreadsheet(file, academicYear);
+}
+
+export function getCutoffTemplateXlsxUrl(): string {
+  return `${API_BASE}/admin/cutoffs/template-xlsx`;
+}
+
+export function getCutoffExportXlsxUrl(academicYear?: string): string {
+  const q = academicYear ? `?academicYear=${encodeURIComponent(academicYear)}` : '';
+  return `${API_BASE}/admin/cutoffs/export-xlsx${q}`;
+}
+
+export function getCutoffTemplateUrl(): string {
+  return `${API_BASE}/admin/cutoffs/template-xlsx`;
+}
+
+export function getCutoffTemplateCsvUrl(): string {
+  return `${API_BASE}/admin/cutoffs/template-csv`;
+}
+
+export function getCutoffExportUrl(academicYear?: string): string {
+  const q = academicYear ? `?academicYear=${encodeURIComponent(academicYear)}` : '';
+  return `${API_BASE}/admin/cutoffs/export-xlsx${q}`;
+}
+
+export function getCutoffExportCsvUrl(academicYear?: string): string {
+  const q = academicYear ? `?academicYear=${encodeURIComponent(academicYear)}` : '';
+  return `${API_BASE}/admin/cutoffs/export-csv${q}`;
+}
+
 // Arts Baskets
 export async function getArtsBaskets(): Promise<ArtsBasket[]> {
   return fetchJson<ArtsBasket[]>('/admin/arts-baskets');
@@ -393,28 +449,5 @@ export async function updateSubject(id: string, subject: Partial<Subject>): Prom
 
 export async function deleteSubject(id: string): Promise<void> {
   await fetch(`${API_BASE}/admin/streams/subjects/${id}`, { method: 'DELETE' });
-}
-
-// Universities
-export async function getUniversities(): Promise<University[]> {
-  return fetchJson<University[]>('/admin/universities');
-}
-
-export async function createUniversity(uni: Partial<University>): Promise<University> {
-  return fetchJson<University>('/admin/universities', {
-    method: 'POST',
-    body: JSON.stringify(uni),
-  });
-}
-
-export async function updateUniversity(id: string, uni: Partial<University>): Promise<University> {
-  return fetchJson<University>(`/admin/universities/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(uni),
-  });
-}
-
-export async function deleteUniversity(id: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/universities/${id}`, { method: 'DELETE' });
 }
 

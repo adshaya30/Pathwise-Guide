@@ -1,0 +1,182 @@
+'use client';
+
+import { useMemo, type FC } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation, Link } from '@/lib/routerCompat';
+import { Compass, BookOpen, GraduationCap, Landmark, Bookmark, ArrowLeft, ArrowRight, Building2 } from 'lucide-react';
+import { AfterOlLayout } from '../AfterOlLayout';
+import { getCourseTranslation, getStreamTranslation } from '@/utils/translationHelpers';
+import { useSavedCourses } from '@/context/SavedCoursesContext';
+import { useAcademicCourses } from '@/hooks/queries/useAfterOlQueries';
+import { SavedCourseButton } from '@/components/common/SavedCourseButton';
+
+export const AfterOlSectionPage: FC = () => {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const path = location.pathname;
+  const isSavedPage = path.includes('/saved');
+
+  const { isSaved } = useSavedCourses();
+  const { data: coursesData } = useAcademicCourses(isSavedPage);
+  const allCourses = coursesData ?? [];
+
+  const savedCourses = useMemo(() => {
+    if (!isSavedPage) return [];
+    return allCourses.filter((c) => isSaved(c.code));
+  }, [allCourses, isSaved, isSavedPage]);
+
+  let title = 'Explore Pathway';
+  let subtitle = 'Explore pathways, subjects, and study choices for After O/L.';
+  let Icon = Compass;
+  let description = 'This After O/L section is currently being updated with verified syllabus and university criteria.';
+
+  if (path.includes('/pathways')) {
+    title = 'A/L Path Explorer';
+    subtitle = 'Discover all recognized A/L stream routes and their prerequisite requirements.';
+    Icon = Compass;
+    description = 'Explore how Physical Science, Biological Science, Commerce, Technology, and Arts streams connect to your future degree options.';
+  } else if (path.includes('/subjects')) {
+    title = 'Subject Combinations';
+    subtitle = 'Analyze allowed subject baskets and 3-subject combinations for Sri Lankan A/Ls.';
+    Icon = BookOpen;
+    description = 'Check prerequisite rules, common combinations, and ensure your 3 A/L subjects satisfy state university admission criteria.';
+  } else if (path.includes('/study-options')) {
+    title = 'Study Options & Degree Pathways';
+    subtitle = 'Compare state universities, external degrees, SLIATE HNDs, and NVQ pathways.';
+    Icon = GraduationCap;
+    description = 'Understand the differences between UGC state degree quotas, vocational qualifications, and external degree programs.';
+  } else if (path.includes('/universities')) {
+    title = 'University Explorer (O/L)';
+    subtitle = 'Explore Sri Lankan state universities and their affiliated faculties.';
+    Icon = Landmark;
+    description = 'View faculties of Medicine, Engineering, Computing, Management, and Applied Sciences across 17+ state universities.';
+  } else if (isSavedPage) {
+    title = t('afterOl.saved.title', 'Saved Courses & Pathways');
+    subtitle = t('afterOl.saved.subtitle', 'Review your bookmarked career goals and university degrees.');
+    Icon = Bookmark;
+    description = 'Your bookmarked pathways and university degree programs appear here for easy comparison.';
+  }
+
+  // If this is the Saved Courses page and user has saved courses, display them!
+  if (isSavedPage) {
+    return (
+      <AfterOlLayout title={title} subtitle={subtitle}>
+        <div className="font-sans -mt-3 md:-mt-4">
+          {savedCourses.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              {savedCourses.map((c) => (
+                <div
+                  key={c.code}
+                  className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-[#0D645B]/40 hover:shadow-sm transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-end mb-2">
+                      <SavedCourseButton uniCode={c.code} size="sm" />
+                    </div>
+
+                    <h3 className="text-base font-bold text-slate-900 mb-1 leading-snug">
+                      {getCourseTranslation(c.name, t)}
+                    </h3>
+
+                    {c.streamName && (
+                      <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold mb-3">
+                        {getStreamTranslation(c.streamName, t)}
+                      </span>
+                    )}
+
+                    {c.degreeTitle && (
+                      <p className="text-xs text-slate-500 line-clamp-2 mb-4 leading-relaxed">
+                        {c.degreeTitle}
+                      </p>
+                    )}
+                  </div>
+
+                  <Link
+                    to={`/after-ol/universities?courseCode=${c.code}`}
+                    className="inline-flex items-center justify-center gap-1.5 w-full px-4 py-2 bg-[#0D645B] hover:bg-[#0A4E46] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer"
+                  >
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>{t('afterOl.saved.viewOfferings', 'View University Offerings')}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white rounded-3xl p-10 md:p-14 border border-slate-200/90 shadow-2xs text-center max-w-2xl mx-auto my-8 font-sans">
+              <div className="w-16 h-16 rounded-2xl bg-[#D6F0EB] text-[#0D645B] flex items-center justify-center mx-auto mb-5 shadow-xs">
+                <Bookmark className="w-8 h-8 stroke-[2.2]" />
+              </div>
+
+              <div className="inline-block text-[11px] font-bold text-[#0D645B] uppercase tracking-wider font-mono mb-2">
+                {t('nav.savedCourses', 'Saved Courses')}
+              </div>
+
+              <h2 className="text-2xl font-bold text-slate-900 mb-3 font-heading">
+                {t('afterOl.saved.noSavedTitle', 'No Bookmarked Courses Yet')}
+              </h2>
+
+              <p className="text-sm text-slate-500 leading-relaxed max-w-md mx-auto mb-8">
+                {t('afterOl.saved.noSavedDesc', 'Explore degree programmes on the Universities page or Course Explorer and click the Bookmark icon to save them here for quick access.')}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  to="/after-ol/universities"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0D645B] hover:bg-[#0A4E46] text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+                >
+                  <Building2 className="w-4 h-4" />
+                  <span>{t('nav.universities', 'Explore Universities')}</span>
+                </Link>
+                <Link
+                  to="/after-ol/study-options"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+                >
+                  <span>{t('afterOl.saved.browseCourses', 'Browse Courses')}</span>
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
+      </AfterOlLayout>
+    );
+  }
+
+  return (
+    <AfterOlLayout title={title} subtitle={subtitle}>
+      <div className="bg-white rounded-3xl p-10 md:p-14 border border-slate-200/90 shadow-2xs text-center max-w-2xl mx-auto my-8 font-sans">
+        <div className="w-16 h-16 rounded-2xl bg-[#D6F0EB] text-[#0D645B] flex items-center justify-center mx-auto mb-5 shadow-xs">
+          <Icon className="w-8 h-8 stroke-[2.2]" />
+        </div>
+
+        <div className="inline-block text-[11px] font-bold text-[#0D645B] uppercase tracking-wider font-mono mb-2">
+          After O/L Module
+        </div>
+
+        <h2 className="text-2xl font-bold text-slate-900 mb-3 font-heading">
+          {title}
+        </h2>
+
+        <p className="text-sm text-slate-500 leading-relaxed max-w-md mx-auto mb-8">
+          {description}
+        </p>
+
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Link
+            to="/after-ol/dashboard"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0D645B] hover:bg-[#0A4E46] text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Go to Dashboard</span>
+          </Link>
+          <Link
+            to="/after-ol/goal"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+          >
+            <span>Change Career Goal</span>
+          </Link>
+        </div>
+      </div>
+    </AfterOlLayout>
+  );
+};

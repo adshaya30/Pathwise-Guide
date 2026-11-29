@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/admin/uni-codes")
+@RequestMapping({"/api/admin/uni-codes", "/api/admin/university-courses"})
 @RequiredArgsConstructor
 @CrossOrigin
 public class AdminUniCodeController {

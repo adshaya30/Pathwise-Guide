@@ -45,13 +45,13 @@ export function DataTable<T extends { id?: string | number }>({
   }, [filteredData, currentPage, pageSize]);
 
   return (
-    <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl shadow-xs overflow-hidden">
+    <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
       {/* Search Toolbar */}
       {searchFilter && (
-        <div className="p-4 border-b border-gray-200 dark:border-zinc-800 flex items-center justify-between gap-4">
-          <div className="relative flex-1 max-w-md">
+        <div className="p-3.5 sm:p-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
+          <div className="relative w-full sm:flex-1 sm:max-w-md">
             <svg
-              className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -66,35 +66,35 @@ export function DataTable<T extends { id?: string | number }>({
                 setCurrentPage(1);
               }}
               placeholder={searchPlaceholder}
-              className="w-full pl-9 pr-4 py-2 text-sm bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-900 dark:text-zinc-100 placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1b497d]/20 focus:border-[#1b497d] transition-all shadow-2xs font-medium"
             />
           </div>
-          <div className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
-            Showing {filteredData.length} total
+          <div className="text-xs text-slate-500 font-medium">
+            Showing <span className="font-bold text-slate-700 font-mono">{filteredData.length}</span> records
           </div>
         </div>
       )}
 
       {/* Table Container */}
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-sm">
+        <table className="w-full text-left border-collapse text-sm min-w-[640px]">
           <thead>
-            <tr className="bg-gray-50/75 dark:bg-zinc-900/50 border-b border-gray-200 dark:border-zinc-800 text-xs font-semibold text-gray-600 dark:text-zinc-400 uppercase tracking-wider">
+            <tr className="bg-slate-50/75 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               {columns.map((col, idx) => (
-                <th key={idx} className={`px-4 py-3.5 ${col.className || ''}`}>
+                <th key={idx} className={`px-5 py-3.5 ${col.className || ''}`}>
                   {col.header}
                 </th>
               ))}
-              {actions && <th className="px-4 py-3.5 text-right">Actions</th>}
+              {actions && <th className="px-5 py-3.5 text-right">Actions</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-zinc-900">
+          <tbody className="divide-y divide-slate-100">
             {isLoading ? (
               <tr>
-                <td colSpan={columns.length + (actions ? 1 : 0)} className="px-6 py-12 text-center text-gray-500">
+                <td colSpan={columns.length + (actions ? 1 : 0)} className="px-6 py-12 text-center text-slate-400">
                   <div className="flex items-center justify-center gap-2">
-                    <div className="w-5 h-5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-                    <span>Loading data...</span>
+                    <div className="w-5 h-5 border-2 border-[#1b497d] border-t-transparent rounded-full animate-spin" />
+                    <span className="text-sm font-medium">Loading records...</span>
                   </div>
                 </td>
               </tr>
@@ -102,7 +102,7 @@ export function DataTable<T extends { id?: string | number }>({
               <tr>
                 <td
                   colSpan={columns.length + (actions ? 1 : 0)}
-                  className="px-6 py-12 text-center text-gray-500 dark:text-zinc-400"
+                  className="px-6 py-12 text-center text-slate-500"
                 >
                   <p className="text-sm font-medium">{emptyMessage}</p>
                 </td>
@@ -111,10 +111,10 @@ export function DataTable<T extends { id?: string | number }>({
               paginatedData.map((row, rowIdx) => (
                 <tr
                   key={row.id ?? rowIdx}
-                  className="hover:bg-gray-50/60 dark:hover:bg-zinc-900/60 transition-colors"
+                  className="hover:bg-slate-50/70 transition-colors"
                 >
                   {columns.map((col, colIdx) => (
-                    <td key={colIdx} className={`px-4 py-3 text-gray-800 dark:text-zinc-200 ${col.className || ''}`}>
+                    <td key={colIdx} className={`px-5 py-3.5 text-slate-900 ${col.className || ''}`}>
                       {col.cell
                         ? col.cell(row)
                         : col.accessorKey
@@ -122,7 +122,7 @@ export function DataTable<T extends { id?: string | number }>({
                         : null}
                     </td>
                   ))}
-                  {actions && <td className="px-4 py-3 text-right">{actions(row)}</td>}
+                  {actions && <td className="px-5 py-3.5 text-right">{actions(row)}</td>}
                 </tr>
               ))
             )}
@@ -132,22 +132,22 @@ export function DataTable<T extends { id?: string | number }>({
 
       {/* Pagination Footer */}
       {!isLoading && totalPages > 1 && (
-        <div className="px-4 py-3 border-t border-gray-200 dark:border-zinc-800 flex items-center justify-between">
-          <div className="text-xs text-gray-500 dark:text-zinc-400">
-            Page {currentPage} of {totalPages}
+        <div className="px-5 py-3.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 bg-white">
+          <div className="text-xs text-slate-500 font-mono">
+            Page <span className="font-bold text-slate-800">{currentPage}</span> of <span className="font-bold text-slate-800">{totalPages}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="px-3 py-1.5 text-xs font-medium border border-gray-200 dark:border-zinc-800 rounded-md disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-zinc-900 transition-colors"
+              className="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl disabled:opacity-40 hover:bg-slate-50 transition-colors cursor-pointer text-slate-700 disabled:cursor-not-allowed shadow-2xs"
             >
               Previous
             </button>
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className="px-3 py-1.5 text-xs font-medium border border-gray-200 dark:border-zinc-800 rounded-md disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-zinc-900 transition-colors"
+              className="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl disabled:opacity-40 hover:bg-slate-50 transition-colors cursor-pointer text-slate-700 disabled:cursor-not-allowed shadow-2xs"
             >
               Next
             </button>
@@ -157,4 +157,3 @@ export function DataTable<T extends { id?: string | number }>({
     </div>
   );
 }
-

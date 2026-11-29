@@ -33,7 +33,6 @@ public class ReviewAndPublishService {
     private final ExtractedRecordRepository extractedRecordRepository;
     private final CourseRepository courseRepository;
     private final UniCodeRepository uniCodeRepository;
-    private final UniversityRepository universityRepository;
     private final CutoffRepository cutoffRepository;
     private final ArtsBasketRepository artsBasketRepository;
     private final ArtsBasketSubjectRepository artsBasketSubjectRepository;
@@ -216,7 +215,6 @@ public class ReviewAndPublishService {
         return switch (moduleType.toUpperCase()) {
             case "COURSE" -> publishCourse(payload);
             case "UNI_CODE", "UNIVERSITY_COURSE" -> publishUniCode(payload);
-            case "UNIVERSITY" -> publishUniversity(payload);
             case "CUTOFF" -> publishCutoff(payload);
             case "DISTRICT" -> publishDistrict(payload);
             case "ARTS_BASKET" -> publishArtsBasket(payload);
@@ -231,12 +229,18 @@ public class ReviewAndPublishService {
     private String publishCourse(JsonNode p) {
         String code = p.path("code").asText("").trim();
         String name = p.path("name").asText("").trim();
-        if (code.isBlank()) {
-            code = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        if (code.isBlank() || !code.matches("^[0-9]{3}$")) {
+            String std = GeminiExtractionService.lookupStandardCourseCode(name);
+            if (std != null) {
+                code = std;
+            } else {
+                int num = Math.abs(name.hashCode() % 900) + 100;
+                code = String.format("%03d", num);
+            }
         }
 
-        Course course = courseRepository.findByCode(code)
-                .or(() -> !name.isBlank() ? courseRepository.findByNameIgnoreCase(name) : Optional.empty())
+        Course course = courseRepository.findFirstByCode(code)
+                .or(() -> !name.isBlank() ? courseRepository.findFirstByNameIgnoreCase(name) : Optional.empty())
                 .orElse(new Course());
         course.setCode(code);
         course.setName(name);
@@ -282,12 +286,29 @@ public class ReviewAndPublishService {
 
         // Lookup or create Course (correlate 3-digit prefix e.g. "001A" -> "001" Medicine)
         String cCode = code.replaceAll("[^0-9]", "");
-        Course course = (!cCode.isBlank() ? courseRepository.findByCode(cCode) : Optional.<Course>empty())
-                .or(() -> !courseName.isBlank() ? courseRepository.findByNameIgnoreCase(courseName) : Optional.empty())
+        if (cCode.length() > 3) {
+            cCode = cCode.substring(0, 3);
+        }
+        if (cCode.isBlank() || !cCode.matches("^[0-9]{3}$")) {
+            String std = GeminiExtractionService.lookupStandardCourseCode(courseName);
+            if (std != null) {
+                cCode = std;
+            } else {
+                int num = Math.abs(courseName.hashCode() % 900) + 100;
+                cCode = String.format("%03d", num);
+            }
+        }
+        final String finalCourseCode = cCode;
+        Course course = (!courseName.isBlank() ? courseRepository.findFirstByNameIgnoreCase(courseName) : Optional.<Course>empty())
+                .or(() -> !finalCourseCode.isBlank() ? courseRepository.findFirstByCode(finalCourseCode) : Optional.empty())
                 .orElseGet(() -> {
-                    String finalCode = cCode;
-                    if (finalCode.isBlank() || courseRepository.findByCode(finalCode).isPresent()) {
-                        finalCode = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+                    String finalCode = finalCourseCode;
+                    if (finalCode.isBlank()) {
+                        int candidateNum = 1;
+                        while (courseRepository.findFirstByCode(String.format("%03d", candidateNum)).isPresent() && candidateNum < 999) {
+                            candidateNum++;
+                        }
+                        finalCode = String.format("%03d", candidateNum);
                     }
                     Course.CourseBuilder builder = Course.builder()
                             .code(finalCode)
@@ -297,6 +318,15 @@ public class ReviewAndPublishService {
                     }
                     return courseRepository.save(builder.build());
                 });
+
+        if (!finalCourseCode.isBlank() && (course.getCode() == null || !course.getCode().matches("^[0-9]{3}$") || course.getCode().equals("000"))) {
+            course.setCode(finalCourseCode);
+            course = courseRepository.save(course);
+        }
+        if (!courseName.isBlank() && (course.getName() == null || course.getName().isBlank() || course.getName().length() > 80 || course.getName().toLowerCase().contains("students who"))) {
+            course.setName(courseName);
+            course = courseRepository.save(course);
+        }
         if (p.has("streamName") && !p.get("streamName").isNull() && !p.get("streamName").asText().isBlank()) {
             String stream = p.get("streamName").asText().trim();
             if (course.getStreamName() == null || course.getStreamName().isBlank()) {
@@ -317,61 +347,46 @@ public class ReviewAndPublishService {
             }
         }
 
-        // Lookup or create University
-        University university = universityRepository.findByNameIgnoreCase(uniName).orElseGet(() -> {
-            String uCode = uniName.replaceAll("[^A-Za-z]", "").toUpperCase();
-            if (uCode.length() > 6) uCode = uCode.substring(0, 6);
-            if (uCode.isBlank() || universityRepository.findByCode(uCode).isPresent()) {
-                uCode = (uCode.length() > 3 ? uCode.substring(0, 3) : "U") + UUID.randomUUID().toString().substring(0, 3).toUpperCase();
-            }
-            return universityRepository.save(University.builder().code(uCode).name(uniName).build());
-        });
+        final UUID cId = course.getId();
+        final String inputCode = code;
+        UniCode uniCode = (!inputCode.isBlank() ? uniCodeRepository.findFirstByCode(inputCode) : Optional.<UniCode>empty())
+                .or(() -> (inputCode.isBlank() && cId != null && !uniName.isBlank())
+                        ? uniCodeRepository.findFirstByCourseIdAndUniversityNameIgnoreCase(cId, uniName)
+                        : Optional.empty())
+                .or(() -> (inputCode.isBlank() && !courseName.isBlank() && !uniName.isBlank())
+                        ? uniCodeRepository.findFirstByCourseNameIgnoreCaseAndUniversityNameIgnoreCase(courseName, uniName)
+                        : Optional.empty())
+                .orElse(new UniCode());
 
-        if (code.isBlank()) {
+        if (!code.isBlank()) {
+            uniCode.setCode(code);
+        } else if (uniCode.getCode() == null || uniCode.getCode().isBlank()) {
             String prefix = course.getCode() != null && !course.getCode().isBlank() ? course.getCode() : "000";
-            String suffix = university.getCode() != null && !university.getCode().isBlank() ? university.getCode().substring(0, Math.min(2, university.getCode().length())) : "U";
-            String candidate = prefix + suffix;
+            String candidate = GeminiExtractionService.deriveUniCode(prefix, uniName);
+            if (candidate.isBlank() || candidate.equals(prefix)) {
+                String cleanUni = uniName.replaceAll("[^A-Za-z]", "").toUpperCase();
+                String suffix = cleanUni.length() >= 2 ? cleanUni.substring(0, 2) : "U";
+                candidate = prefix + suffix;
+            }
             int counter = 1;
+            String baseCandidate = candidate;
             while (uniCodeRepository.findByCode(candidate).isPresent()) {
-                candidate = prefix + suffix + counter;
+                candidate = baseCandidate + counter;
                 counter++;
             }
             code = candidate;
+            uniCode.setCode(code);
         }
 
-        UniCode uniCode = uniCodeRepository.findByCode(code).orElse(new UniCode());
-        uniCode.setCode(code);
         uniCode.setCourseId(course.getId());
         uniCode.setCourseName(course.getName());
-        uniCode.setUniversityId(university.getId());
-        uniCode.setUniversityName(university.getName());
+        uniCode.setUniversityName(uniName);
         if (p.has("intake") && !p.get("intake").isNull()) uniCode.setIntake(p.get("intake").asInt());
-        if (p.has("degreeProgram") && !p.get("degreeProgram").isNull()) uniCode.setDegreeProgram(p.get("degreeProgram").asText("").trim());
-        if (p.has("duration") && !p.get("duration").isNull()) uniCode.setDuration(p.get("duration").asText("").trim());
+        if (p.has("degreeProgram") && !p.get("degreeProgram").isNull() && !p.get("degreeProgram").asText().isBlank()) uniCode.setDegreeProgram(p.get("degreeProgram").asText("").trim());
+        if (p.has("duration") && !p.get("duration").isNull() && !p.get("duration").asText().isBlank()) uniCode.setDuration(p.get("duration").asText("").trim());
         if (p.has("aptitudeTest") && !p.get("aptitudeTest").isNull()) uniCode.setAptitudeTest(p.get("aptitudeTest").asBoolean(false));
 
         UniCode saved = uniCodeRepository.save(uniCode);
-        return saved.getId().toString();
-    }
-
-    private String publishUniversity(JsonNode p) {
-        String code = p.path("code").asText("").trim().toUpperCase();
-        String name = p.path("name").asText("").trim();
-        String location = p.path("location").asText("").trim();
-        if (code.isBlank()) {
-            code = name.replaceAll("[^A-Za-z]", "").toUpperCase();
-            if (code.length() > 6) code = code.substring(0, 6);
-            if (code.isBlank()) code = "U" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
-        }
-
-        University uni = universityRepository.findByCode(code)
-                .or(() -> !name.isBlank() ? universityRepository.findByNameIgnoreCase(name) : Optional.empty())
-                .orElse(new University());
-        uni.setCode(code);
-        uni.setName(name);
-        if (!location.isBlank()) uni.setLocation(location);
-
-        University saved = universityRepository.save(uni);
         return saved.getId().toString();
     }
 
@@ -385,33 +400,40 @@ public class ReviewAndPublishService {
         }
 
         // Ensure UniCode exists
-        UniCode uniCode = uniCodeRepository.findByCode(uniCodeStr).orElseGet(() -> {
-            Course c = courseRepository.findByNameIgnoreCase(courseName).orElseGet(() -> {
+        UniCode uniCode = uniCodeRepository.findFirstByCode(uniCodeStr).orElseGet(() -> {
+            Course c = courseRepository.findFirstByNameIgnoreCase(courseName).orElseGet(() -> {
                 String cCode = uniCodeStr.replaceAll("[^0-9]", "");
-                if (cCode.isBlank() || courseRepository.findByCode(cCode).isPresent()) {
-                    cCode = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+                if (cCode.length() > 3) cCode = cCode.substring(0, 3);
+                if (cCode.isBlank() || !cCode.matches("^[0-9]{3}$")) {
+                    cCode = String.format("%03d", Math.abs(courseName.hashCode() % 900) + 100);
+                }
+                if (courseRepository.findFirstByCode(cCode).isPresent()) {
+                    int candidateNum = 1;
+                    while (courseRepository.findFirstByCode(String.format("%03d", candidateNum)).isPresent() && candidateNum < 999) {
+                        candidateNum++;
+                    }
+                    cCode = String.format("%03d", candidateNum);
                 }
                 return courseRepository.save(Course.builder().code(cCode).name(courseName).build());
-            });
-            University u = universityRepository.findByNameIgnoreCase(uniName).orElseGet(() -> {
-                String uCode = uniName.replaceAll("[^A-Za-z]", "").toUpperCase();
-                if (uCode.length() > 6) uCode = uCode.substring(0, 6);
-                if (uCode.isBlank() || universityRepository.findByCode(uCode).isPresent()) {
-                    uCode = (uCode.length() > 3 ? uCode.substring(0, 3) : "U") + UUID.randomUUID().toString().substring(0, 3).toUpperCase();
-                }
-                return universityRepository.save(University.builder().code(uCode).name(uniName).build());
             });
             return uniCodeRepository.save(UniCode.builder()
                     .code(uniCodeStr)
                     .courseId(c.getId())
                     .courseName(c.getName())
-                    .universityId(u.getId())
-                    .universityName(u.getName())
+                    .universityName(uniName)
                     .build());
         });
 
-        Cutoff cutoff = cutoffRepository.findByUniCodeIdAndAcademicYear(uniCode.getId(), academicYear)
-                .orElse(new Cutoff());
+        Optional<Cutoff> existingCutoffOpt = cutoffRepository.findFirstByUniCodeIdAndAcademicYear(uniCode.getId(), academicYear);
+        if (existingCutoffOpt.isEmpty() && uniCode.getCode() != null && !uniCode.getCode().isBlank()) {
+            existingCutoffOpt = cutoffRepository.findFirstByUniCodeIgnoreCaseAndAcademicYear(uniCode.getCode().trim(), academicYear);
+        }
+        if (existingCutoffOpt.isEmpty() && !courseName.isBlank() && !uniName.isBlank()) {
+            existingCutoffOpt = cutoffRepository.findFirstByCourseNameIgnoreCaseAndUniversityNameIgnoreCaseAndAcademicYear(
+                    courseName, uniName, academicYear);
+        }
+
+        Cutoff cutoff = existingCutoffOpt.orElse(new Cutoff());
 
         cutoff.setUniCodeId(uniCode.getId());
         cutoff.setUniCode(uniCode.getCode());
@@ -518,11 +540,9 @@ public class ReviewAndPublishService {
             basketName = "Basket " + basketNumber;
         }
 
-        ArtsBasket basket = artsBasketRepository.findByBasketNumber(basketNumber).orElse(new ArtsBasket());
+        ArtsBasket basket = artsBasketRepository.findFirstByBasketNumber(basketNumber).orElse(new ArtsBasket());
         basket.setBasketNumber(basketNumber);
         basket.setBasketName(basketName);
-        basket.setMinSubjectsRequired(p.path("minSubjectsRequired").asInt(1));
-        basket.setMaxSubjectsAllowed(p.path("maxSubjectsAllowed").asInt(3));
         if (p.has("rulesDescription")) basket.setRulesDescription(p.get("rulesDescription").asText("").trim());
 
         ArtsBasket saved = artsBasketRepository.save(basket);
@@ -534,8 +554,15 @@ public class ReviewAndPublishService {
                 String subCode = subNode.isObject() && subNode.has("code") ? subNode.get("code").asText().trim() :
                         (subName.length() > 4 ? subName.substring(0, 4).toUpperCase() : subName.toUpperCase());
 
-                Subject sub = subjectRepository.findByNameIgnoreCase(subName).orElseGet(() ->
-                        subjectRepository.save(Subject.builder().code(subCode).name(subName).basketCategory("ARTS").build()));
+                Subject sub = subjectRepository.findFirstByNameIgnoreCase(subName)
+                        .or(() -> subjectRepository.findFirstByCodeIgnoreCase(subCode))
+                        .orElseGet(() -> {
+                            String finalSubCode = subCode;
+                            if (subjectRepository.findFirstByCodeIgnoreCase(finalSubCode).isPresent()) {
+                                finalSubCode = subCode + "_" + UUID.randomUUID().toString().substring(0, 3).toUpperCase();
+                            }
+                            return subjectRepository.save(Subject.builder().code(finalSubCode).name(subName).basketCategory("ARTS").build());
+                        });
 
                 if (artsBasketSubjectRepository.findByBasketIdAndSubjectId(saved.getId(), sub.getId()).isEmpty()) {
                     artsBasketSubjectRepository.save(ArtsBasketSubject.builder()
@@ -595,7 +622,7 @@ public class ReviewAndPublishService {
         String uniCodeStr = p.hasNonNull("uniCode") ? p.get("uniCode").asText().trim().toUpperCase() :
                 p.hasNonNull("code") ? p.get("code").asText().trim().toUpperCase() : "";
         if (!uniCodeStr.isBlank()) {
-            uniCodeRepository.findByCode(uniCodeStr).ifPresent(uc -> {
+            uniCodeRepository.findFirstByCode(uniCodeStr).ifPresent(uc -> {
                 uc.setAptitudeTest(true);
                 uniCodeRepository.save(uc);
             });

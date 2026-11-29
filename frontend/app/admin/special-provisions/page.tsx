@@ -1,22 +1,36 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSpecialProvisionsQuery, queryKeys } from '@/hooks/useAdminQueries';
 import {
-  getSpecialProvisions,
   createSpecialProvision,
   updateSpecialProvision,
   deleteSpecialProvision,
-  batchCreateSpecialProvisions,
 } from '@/services/adminApi';
 import { SpecialProvision } from '@/types/admin';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Modal } from '@/components/admin/Modal';
+import { Pagination } from '@/components/admin/Pagination';
+import { Skeleton, TableSkeletonRows } from '@/components/admin/Skeleton';
+import { RefreshCw, Trash2 } from 'lucide-react';
+import { notify } from '@/lib/notifications';
 
 export default function SpecialProvisionsPage() {
+  const queryClient = useQueryClient();
+  const { data: rawProvisions, isLoading: isQueryLoading, isFetching, refetch } = useSpecialProvisionsQuery();
+
   const [provisions, setProvisions] = useState<SpecialProvision[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUniversity, setSelectedUniversity] = useState<string>('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    if (rawProvisions) setProvisions(rawProvisions);
+  }, [rawProvisions]);
+
+  const isLoading = isQueryLoading && (!provisions || provisions.length === 0);
 
   // Single record Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -58,6 +72,9 @@ export default function SpecialProvisionsPage() {
       };
       const saved = await updateSpecialProvision(sp.id, payload);
       setProvisions((prev) => prev.map((item) => (item.id === sp.id ? { ...item, ...saved } : item)));
+      queryClient.setQueryData<SpecialProvision[]>(queryKeys.specialProvisions, (old) =>
+        old ? old.map((item) => (item.id === sp.id ? { ...item, ...saved } : item)) : []
+      );
       setCellStatus((prev) => ({ ...prev, [cellKey]: 'saved' }));
       setTimeout(() => {
         setCellStatus((prev) => {
@@ -72,27 +89,6 @@ export default function SpecialProvisionsPage() {
     }
   };
 
-  // Batch Import / Paste Modal State
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [importRawText, setImportRawText] = useState('');
-  const [isImporting, setIsImporting] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
-
-  const loadData = async () => {
-    try {
-      setIsLoading(true);
-      const data = await getSpecialProvisions();
-      setProvisions(data);
-    } catch (err: any) {
-      alert('Failed to load special provisions: ' + err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
 
   const universitiesList = useMemo(() => {
     const unis = Array.from(new Set(provisions.map((p) => p.universityName).filter(Boolean))) as string[];
@@ -127,14 +123,22 @@ export default function SpecialProvisionsPage() {
     if (!confirm('Are you sure you want to delete this special provision allocation?')) return;
     try {
       await deleteSpecialProvision(id);
-      loadData();
+      setProvisions((prev) => prev.filter((p) => p.id !== id));
+      queryClient.setQueryData<SpecialProvision[]>(queryKeys.specialProvisions, (old) =>
+        old ? old.filter((p) => p.id !== id) : []
+      );
+      notify.success('Special Provision deleted');
     } catch (err: any) {
-      alert('Delete failed: ' + err.message);
+      notify.error('Failed to delete special provision', { description: err.message });
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.universityName?.trim() || !formData.courseOfStudy?.trim() || !formData.uniCode?.trim()) {
+      notify.warning('Validation Required', { description: 'University, Course of Study, and Uni-Code are required.' });
+      return;
+    }
     try {
       const payload: Partial<SpecialProvision> = {
         universityName: formData.universityName?.trim() || '',
@@ -146,190 +150,18 @@ export default function SpecialProvisionsPage() {
 
       if (editingId) {
         await updateSpecialProvision(editingId, payload);
+        notify.success('Special Provision updated');
       } else {
         await createSpecialProvision(payload);
+        notify.success('Special Provision created');
       }
       setIsModalOpen(false);
-      loadData();
+      queryClient.invalidateQueries({ queryKey: queryKeys.specialProvisions });
     } catch (err: any) {
-      alert('Save failed: ' + err.message);
+      notify.error('Failed to save special provision', { description: err.message });
     }
   };
 
-  // Dynamic parser for pasted table / handbook lines (no hardcoding)
-  const parsedImportRows = useMemo(() => {
-    if (!importRawText.trim()) return [];
-
-    const lines = importRawText.split(/\r?\n/);
-    const results: Array<{
-      universityName: string;
-      courseOfStudy: string;
-      uniCode: string;
-      differentlyAbled: number;
-      blindBraille: number;
-    }> = [];
-
-    let currentUniversity = '';
-    const rowPattern = /^(.*?)\b(\d{3}[A-Z]?)\s+([0-9]+|[-–—]+)\s+([0-9]+|[-–—]+)\s*$/;
-    const genericInstPattern = /^(University\s+of\s+[\w\s&'-]+?|[\w\s&'-]+?\s+(?:University|Campus|Institute|College|Faculty)(?:,\s*[\w\s&'-]+?)?)\s+(.+)$/i;
-
-    const parseSeat = (val: string): number => {
-      const c = val.trim();
-      if (c === '-' || c === '–' || c === '—' || c.toLowerCase() === 'nil' || c.toLowerCase() === 'none') {
-        return 0;
-      }
-      const num = parseInt(c, 10);
-      return isNaN(num) ? 0 : num;
-    };
-
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
-      if (!line) continue;
-
-      const lower = line.toLowerCase();
-      // Skip header rows
-      if (
-        lower.includes('differently abled') ||
-        lower.includes('blind (braille)') ||
-        lower.includes('course of study') ||
-        lower.includes('uni-codes') ||
-        lower.includes('no of students')
-      ) {
-        continue;
-      }
-
-      // 1. Try CSV / TSV / Pipe format
-      const delimParts = line.split(/\t|\||,/);
-      if (delimParts.length >= 5 && /\b\d{3}[A-Z]?\b/.test(delimParts[2])) {
-        const uni = delimParts[0].trim().replace(/^["']/, '').replace(/["']$/, '');
-        const course = delimParts[1].trim().replace(/^["']/, '').replace(/["']$/, '');
-        const code = delimParts[2].trim().toUpperCase().replace(/^["']/, '').replace(/["']$/, '');
-        const diff = parseSeat(delimParts[3]);
-        const blind = parseSeat(delimParts[4]);
-        if (uni) currentUniversity = uni;
-        results.push({
-          universityName: uni || currentUniversity,
-          courseOfStudy: course,
-          uniCode: code,
-          differentlyAbled: diff,
-          blindBraille: blind,
-        });
-        continue;
-      }
-
-      // 2. Try regex match for whitespace separated handbook lines
-      const match = line.match(rowPattern);
-      if (match) {
-        const prefix = match[1].trim();
-        const uniCode = match[2].trim().toUpperCase();
-        const differentlyAbled = parseSeat(match[3]);
-        const blindBraille = parseSeat(match[4]);
-
-        let uni = '';
-        let course = '';
-
-        const splitParts = prefix.split(/\t|\||,|;|\s{2,}/);
-        if (splitParts.length >= 2) {
-          uni = splitParts[0].trim();
-          course = splitParts[1].trim();
-          currentUniversity = uni;
-        } else {
-          // Dynamic match against registered universities from database
-          let matched = false;
-          for (const u of universitiesList) {
-            if (prefix.toLowerCase().startsWith(u.toLowerCase())) {
-              uni = u;
-              course = prefix.slice(u.length).trim();
-              currentUniversity = uni;
-              matched = true;
-              break;
-            }
-          }
-
-          // Generic academic institution pattern
-          if (!matched) {
-            const instMatch = prefix.match(genericInstPattern);
-            if (instMatch) {
-              uni = instMatch[1].trim();
-              course = instMatch[2].trim();
-              currentUniversity = uni;
-              matched = true;
-            }
-          }
-
-          if (!matched) {
-            if (currentUniversity) {
-              uni = currentUniversity;
-              course = prefix;
-            } else {
-              uni = prefix;
-              course = '';
-            }
-          }
-        }
-
-        course = course.replace(/^[-:,\s]+/, '').trim();
-        uni = uni.replace(/^[-:,\s]+/, '').trim();
-
-        if (course || uni) {
-          results.push({
-            universityName: uni,
-            courseOfStudy: course,
-            uniCode,
-            differentlyAbled,
-            blindBraille,
-          });
-        }
-      }
-    }
-
-    return results;
-  }, [importRawText, universitiesList]);
-
-  const handleExecuteBatchImport = async () => {
-    if (parsedImportRows.length === 0) {
-      setImportError('No valid Special Provision rows could be parsed from the pasted text.');
-      return;
-    }
-    try {
-      setIsImporting(true);
-      setImportError(null);
-      await batchCreateSpecialProvisions(parsedImportRows);
-      setIsImportModalOpen(false);
-      setImportRawText('');
-      loadData();
-    } catch (err: any) {
-      setImportError('Import failed: ' + err.message);
-    } finally {
-      setIsImporting(false);
-    }
-  };
-
-  const handleExportCSV = () => {
-    if (provisions.length === 0) {
-      alert('No data to export.');
-      return;
-    }
-
-    const headers = ['University', 'Course of Study', 'Uni-Codes', 'Differently abled', 'Blind (Braille)'];
-    const rows = provisions.map((p) => [
-      `"${(p.universityName || '').replace(/"/g, '""')}"`,
-      `"${(p.courseOfStudy || '').replace(/"/g, '""')}"`,
-      `"${p.uniCode || ''}"`,
-      p.differentlyAbled ?? 0,
-      p.blindBraille ?? 0,
-    ]);
-
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `ugc_special_provisions_section_6.1_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
 
   const filtered = useMemo(() => {
     return provisions.filter((p) => {
@@ -346,6 +178,12 @@ export default function SpecialProvisionsPage() {
     });
   }, [provisions, searchQuery, selectedUniversity]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paginatedProvisions = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage, pageSize]);
+
   const stats = useMemo(() => {
     const totalAllocations = provisions.length;
     const totalDifferentlyAbled = provisions.reduce((sum, p) => sum + (p.differentlyAbled || 0), 0);
@@ -356,7 +194,7 @@ export default function SpecialProvisionsPage() {
 
   const formatSeats = (num?: number | null) => {
     if (num === undefined || num === null || num === 0) {
-      return <span className="text-gray-500 dark:text-zinc-400 font-bold">-</span>;
+      return <span className="text-gray-500 font-bold">-</span>;
     }
     return String(num).padStart(2, '0');
   };
@@ -365,59 +203,58 @@ export default function SpecialProvisionsPage() {
     <div className="space-y-6">
       <AdminHeader
         title="Special Provisions Management"
-        description="Section 6.1: Admission of Blind and Differently Abled Candidates per University, Course of Study & Uni-Code."
       />
 
-      {/* UGC Handbook Section 6.1 Official Policy Header */}
-      <div className="p-4 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 border border-blue-200 dark:border-blue-900/50">
-        <div className="flex items-center gap-2 mb-1">
-          <span className="text-xs font-bold tracking-wider uppercase px-2 py-0.5 rounded bg-blue-600 text-white">
-            UGC Handbook Section 6.1
-          </span>
-          <h3 className="text-sm font-bold text-blue-950 dark:text-blue-100">
-            Admission of Students Under Special Provisions: Blind and Differently Abled Candidates
-          </h3>
-        </div>
-        <p className="text-xs text-blue-900/80 dark:text-blue-200/80 leading-relaxed mt-1">
-          The UGC, at the request of the universities concerned, decided to admit blind students [who sat the G.C.E. (Advanced Level) Examination using the Braille system] and differently abled students (who are medically certified as disabled) for the following courses of study.
-        </p>
-      </div>
-
       {/* Quick Summary Cards */}
+      {/* Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-medium text-gray-500 dark:text-zinc-400">Total Allocations</div>
-          <div className="text-2xl font-bold text-gray-900 dark:text-zinc-100 mt-1">{stats.totalAllocations}</div>
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Allocations</span>
+          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-heading tracking-tight mt-1">
+            {isLoading ? <Skeleton className="h-8 w-14" /> : stats.totalAllocations}
+          </div>
         </div>
-        <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-medium text-gray-500 dark:text-zinc-400">Differently Abled Seats</div>
-          <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">{stats.totalDifferentlyAbled}</div>
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Differently Abled Seats</span>
+          <div className="text-2xl sm:text-3xl font-extrabold text-[#2563eb] font-heading tracking-tight mt-1">
+            {isLoading ? <Skeleton className="h-8 w-14" /> : stats.totalDifferentlyAbled}
+          </div>
         </div>
-        <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-medium text-gray-500 dark:text-zinc-400">Blind (Braille) Seats</div>
-          <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{stats.totalBlindBraille}</div>
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Blind (Braille) Seats</span>
+          <div className="text-2xl sm:text-3xl font-extrabold text-amber-600 font-heading tracking-tight mt-1">
+            {isLoading ? <Skeleton className="h-8 w-14" /> : stats.totalBlindBraille}
+          </div>
         </div>
-        <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-medium text-gray-500 dark:text-zinc-400">Universities</div>
-          <div className="text-2xl font-bold text-gray-900 dark:text-zinc-100 mt-1">{stats.uniqueUnis}</div>
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Universities</span>
+          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-heading tracking-tight mt-1">
+            {isLoading ? <Skeleton className="h-8 w-14" /> : stats.uniqueUnis}
+          </div>
         </div>
       </div>
 
       {/* Search and Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3 flex-1 min-w-[320px]">
+        <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0">
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Search university, course of study or uni-code..."
-            className="px-3.5 py-2 text-xs bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-lg w-full max-w-sm text-gray-900 dark:text-zinc-100 shadow-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            className="px-4 py-2.5 text-xs bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 rounded-xl w-full max-w-sm text-slate-900 placeholder:text-slate-400 font-medium shadow-2xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none transition-all"
           />
 
           <select
             value={selectedUniversity}
-            onChange={(e) => setSelectedUniversity(e.target.value)}
-            className="px-3 py-2 text-xs bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-lg text-gray-800 dark:text-zinc-200 shadow-xs"
+            onChange={(e) => {
+              setSelectedUniversity(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="px-3.5 py-2.5 text-xs bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 rounded-xl text-slate-800 font-semibold shadow-2xs focus:outline-none cursor-pointer"
           >
             <option value="ALL">All Universities ({universitiesList.length})</option>
             {universitiesList.map((uni) => (
@@ -430,32 +267,17 @@ export default function SpecialProvisionsPage() {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-zinc-900 hover:bg-gray-50 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-200 border border-gray-200 dark:border-zinc-800 rounded-lg text-xs font-semibold shadow-xs transition"
+            onClick={() => refetch()}
+            title="Refresh special provisions from server"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200/90 rounded-xl text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer"
           >
-            <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            <span>Export CSV</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setImportRawText('');
-              setImportError(null);
-              setIsImportModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-semibold shadow-xs transition"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-            </svg>
-            <span>Paste Handbook Table / Import</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-blue-600' : ''}`} />
+            <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 
           <button
             onClick={handleOpenCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#2563eb] hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer"
           >
             <span>+ Add Allocation</span>
           </button>
@@ -463,67 +285,61 @@ export default function SpecialProvisionsPage() {
       </div>
 
       {/* UGC Handbook Format Table */}
-      <div className="bg-white dark:bg-zinc-950 border border-slate-300 dark:border-zinc-700 rounded-xl shadow-xs overflow-hidden">
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <table className="w-full text-left border-collapse text-sm min-w-[760px]">
             <thead>
               {/* Top Level Header */}
-              <tr className="bg-[#9bb7d4] dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold border-b border-slate-400 dark:border-zinc-700">
+              <tr className="bg-slate-50/75 text-slate-500 font-bold border-b border-slate-200/80 text-[11px] uppercase tracking-wider">
                 <th
                   rowSpan={2}
-                  className="px-5 py-3.5 align-middle border-r border-slate-400 dark:border-zinc-700 text-sm tracking-wide"
+                  className="px-5 py-3.5 align-middle border-r border-slate-200/80 w-64"
                 >
                   University
                 </th>
                 <th
                   rowSpan={2}
-                  className="px-5 py-3.5 align-middle border-r border-slate-400 dark:border-zinc-700 text-sm tracking-wide"
+                  className="px-5 py-3.5 align-middle border-r border-slate-200/80"
                 >
                   Course of Study
                 </th>
                 <th
                   rowSpan={2}
-                  className="px-4 py-3.5 align-middle text-center border-r border-slate-400 dark:border-zinc-700 text-sm tracking-wide"
+                  className="px-4 py-3.5 align-middle text-center border-r border-slate-200/80 w-32"
                 >
                   Uni-Codes
                 </th>
                 <th
                   colSpan={2}
-                  className="px-4 py-2 text-center border-b border-r border-slate-400 dark:border-zinc-700 text-sm tracking-wide"
+                  className="px-4 py-2 text-center border-b border-r border-slate-200/80"
                 >
                   No of Students
                 </th>
-                <th rowSpan={2} className="px-5 py-3.5 text-right align-middle text-xs font-semibold">
+                <th rowSpan={2} className="px-5 py-3.5 text-right align-middle font-bold w-24">
                   Actions
                 </th>
               </tr>
               {/* Sub-Header for No of Students */}
-              <tr className="bg-[#9bb7d4] dark:bg-slate-800/90 text-slate-900 dark:text-slate-100 font-bold border-b border-slate-400 dark:border-zinc-700 text-xs">
-                <th className="px-4 py-2 text-center border-r border-slate-400 dark:border-zinc-700">
+              <tr className="bg-slate-50/75 text-slate-500 font-bold border-b border-slate-200/80 text-[10px] uppercase tracking-wider">
+                <th className="px-4 py-2 text-center border-r border-slate-200/80 w-32">
                   Differently abled
                 </th>
-                <th className="px-4 py-2 text-center border-r border-slate-400 dark:border-zinc-700">
+                <th className="px-4 py-2 text-center border-r border-slate-200/80 w-32">
                   Blind (Braille)
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {isLoading ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
-                    Loading special provisions...
-                  </td>
-                </tr>
+                <TableSkeletonRows rows={8} cols={6} />
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500 dark:text-zinc-400">
+                  <td colSpan={6} className="px-6 py-12 text-center text-slate-500">
                     No special provisions found. Click <strong>&quot;Paste Handbook Table / Import&quot;</strong> or <strong>&quot;+ Add Allocation&quot;</strong> to insert data dynamically.
                   </td>
                 </tr>
               ) : (
-                filtered.map((sp, idx) => {
-                  // Alternating background matching UGC handbook screenshot (White vs soft steel blue)
-                  const isStripe = idx % 2 === 1;
+                paginatedProvisions.map((sp) => {
                   const uniKey = `${sp.id}-universityName`;
                   const courseKey = `${sp.id}-courseOfStudy`;
                   const codeKey = `${sp.id}-uniCode`;
@@ -533,13 +349,9 @@ export default function SpecialProvisionsPage() {
                   return (
                     <tr
                       key={sp.id}
-                      className={`border-b border-slate-300 dark:border-zinc-800 transition-colors ${
-                        isStripe
-                          ? 'bg-[#dce8f5] dark:bg-slate-900/60 hover:bg-[#d0e0f0] dark:hover:bg-slate-900/90'
-                          : 'bg-white dark:bg-zinc-950 hover:bg-slate-50 dark:hover:bg-zinc-900/60'
-                      }`}
+                      className="hover:bg-slate-50/70 transition-colors"
                     >
-                      <td className="px-2 py-1.5 border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-3 py-2 border-r border-slate-100">
                         <input
                           type="text"
                           value={sp.universityName || ''}
@@ -549,7 +361,7 @@ export default function SpecialProvisionsPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="University Name"
-                          className={`w-full font-medium text-slate-900 dark:text-zinc-100 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 text-sm outline-none transition-all ${
+                          className={`w-full font-medium text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded px-2 py-1 text-sm outline-none transition-all ${
                             cellStatus[uniKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[uniKey] === 'saved'
@@ -562,7 +374,7 @@ export default function SpecialProvisionsPage() {
                         />
                       </td>
 
-                      <td className="px-2 py-1.5 border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-2 py-1.5 border-r border-slate-300">
                         <input
                           type="text"
                           value={sp.courseOfStudy || ''}
@@ -572,7 +384,7 @@ export default function SpecialProvisionsPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="Course of Study"
-                          className={`w-full font-medium text-slate-900 dark:text-zinc-100 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-2 py-1 text-sm outline-none transition-all ${
+                          className={`w-full font-medium text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded px-2 py-1 text-sm outline-none transition-all ${
                             cellStatus[courseKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[courseKey] === 'saved'
@@ -585,7 +397,7 @@ export default function SpecialProvisionsPage() {
                         />
                       </td>
 
-                      <td className="px-2 py-1.5 text-center border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-2 py-1.5 text-center border-r border-slate-300">
                         <input
                           type="text"
                           value={sp.uniCode || ''}
@@ -595,7 +407,7 @@ export default function SpecialProvisionsPage() {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
                           placeholder="CODE"
-                          className={`w-24 text-center font-mono font-semibold text-xs uppercase text-slate-900 dark:text-indigo-400 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-1.5 py-1 outline-none transition-all ${
+                          className={`w-24 text-center font-mono font-semibold text-xs uppercase text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded px-1.5 py-1 outline-none transition-all ${
                             cellStatus[codeKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[codeKey] === 'saved'
@@ -608,7 +420,7 @@ export default function SpecialProvisionsPage() {
                         />
                       </td>
 
-                      <td className="px-2 py-1.5 text-center border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-2 py-1.5 text-center border-r border-slate-300">
                         <input
                           type="number"
                           value={sp.differentlyAbled ?? 0}
@@ -617,7 +429,7 @@ export default function SpecialProvisionsPage() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
-                          className={`w-16 text-center font-mono font-bold text-sm text-slate-900 dark:text-zinc-100 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-1.5 py-1 outline-none transition-all ${
+                          className={`w-16 text-center font-mono font-bold text-sm text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded px-1.5 py-1 outline-none transition-all ${
                             cellStatus[daKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[daKey] === 'saved'
@@ -630,7 +442,7 @@ export default function SpecialProvisionsPage() {
                         />
                       </td>
 
-                      <td className="px-2 py-1.5 text-center border-r border-slate-300 dark:border-zinc-800">
+                      <td className="px-2 py-1.5 text-center border-r border-slate-300">
                         <input
                           type="number"
                           value={sp.blindBraille ?? 0}
@@ -639,7 +451,7 @@ export default function SpecialProvisionsPage() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           }}
-                          className={`w-16 text-center font-mono font-bold text-sm text-amber-700 dark:text-amber-400 bg-transparent hover:bg-white dark:hover:bg-zinc-900 focus:bg-white dark:focus:bg-zinc-900 border border-transparent hover:border-slate-300 dark:hover:border-zinc-700 focus:border-indigo-500 rounded px-1.5 py-1 outline-none transition-all ${
+                          className={`w-16 text-center font-mono font-bold text-sm text-amber-700 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded px-1.5 py-1 outline-none transition-all ${
                             cellStatus[bbKey] === 'saving'
                               ? 'ring-2 ring-indigo-400 animate-pulse'
                               : cellStatus[bbKey] === 'saved'
@@ -652,14 +464,16 @@ export default function SpecialProvisionsPage() {
                         />
                       </td>
 
-                      <td className="px-4 py-1.5 text-right">
-                        <button
-                          onClick={() => handleDelete(sp.id)}
-                          className="px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded transition-colors"
-                          title="Delete allocation"
-                        >
-                          Delete
-                        </button>
+                      <td className="px-4 py-1.5 text-right w-16">
+                        <div className="flex items-center justify-end">
+                          <button
+                            onClick={() => handleDelete(sp.id)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete allocation"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -668,95 +482,17 @@ export default function SpecialProvisionsPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination (10 records per page) */}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
-
-      {/* Paste Handbook Table / Import Modal */}
-      <Modal
-        isOpen={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        title="Dynamic Batch Import: Special Provisions Table"
-        maxWidth="4xl"
-      >
-        <div className="space-y-4">
-          <p className="text-xs text-gray-600 dark:text-zinc-400 leading-relaxed">
-            Paste rows directly from the UGC Handbook, PDF text, Excel, or CSV. The parser dynamically detects universities, courses, Uni-Codes, and seat allocations without hardcoding any static code.
-          </p>
-
-          <div>
-            <div className="mb-1">
-              <label className="text-xs font-semibold text-gray-700 dark:text-zinc-300">
-                Paste Table Data:
-              </label>
-            </div>
-            <textarea
-              value={importRawText}
-              onChange={(e) => setImportRawText(e.target.value)}
-              placeholder="Paste table lines directly from PDF, Excel, TSV, CSV, or handbook table..."
-              rows={8}
-              className="w-full p-3 font-mono text-xs bg-gray-50 dark:bg-zinc-950 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              spellCheck={false}
-            />
-          </div>
-
-          {importError && (
-            <div className="p-3 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-              {importError}
-            </div>
-          )}
-
-          {/* Live Parsing Preview */}
-          {parsedImportRows.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-gray-700 dark:text-zinc-300">
-                <span>Detected Rows ({parsedImportRows.length})</span>
-                <span className="text-emerald-600 dark:text-emerald-400">Ready to ingest into database</span>
-              </div>
-              <div className="max-h-48 overflow-y-auto border border-gray-200 dark:border-zinc-800 rounded-lg">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-[#9bb7d4] text-slate-900 sticky top-0 font-bold">
-                    <tr>
-                      <th className="px-3 py-1.5">University</th>
-                      <th className="px-3 py-1.5">Course</th>
-                      <th className="px-2 py-1.5 text-center">Code</th>
-                      <th className="px-2 py-1.5 text-center">Differently Abled</th>
-                      <th className="px-2 py-1.5 text-center">Blind</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
-                    {parsedImportRows.map((r, i) => (
-                      <tr key={i} className={i % 2 === 1 ? 'bg-[#dce8f5] dark:bg-slate-900/50' : 'bg-white dark:bg-zinc-950'}>
-                        <td className="px-3 py-1 font-medium">{r.universityName}</td>
-                        <td className="px-3 py-1">{r.courseOfStudy}</td>
-                        <td className="px-2 py-1 text-center font-mono font-bold">{r.uniCode}</td>
-                        <td className="px-2 py-1 text-center font-mono">{r.differentlyAbled || '-'}</td>
-                        <td className="px-2 py-1 text-center font-mono">{r.blindBraille || '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-zinc-800">
-            <button
-              type="button"
-              onClick={() => setIsImportModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-900 rounded-lg"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleExecuteBatchImport}
-              disabled={isImporting || parsedImportRows.length === 0}
-              className="px-5 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg shadow-xs transition"
-            >
-              {isImporting ? 'Ingesting to Database...' : `Save ${parsedImportRows.length} Allocations to Database`}
-            </button>
-          </div>
-        </div>
-      </Modal>
 
       {/* Create / Edit Single Record Modal */}
       <Modal
@@ -767,7 +503,7 @@ export default function SpecialProvisionsPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
               University *
             </label>
             <input
@@ -776,12 +512,12 @@ export default function SpecialProvisionsPage() {
               value={formData.universityName || ''}
               onChange={(e) => setFormData({ ...formData, universityName: e.target.value })}
               placeholder="Enter University Name"
-              className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
               Course of Study *
             </label>
             <input
@@ -790,12 +526,12 @@ export default function SpecialProvisionsPage() {
               value={formData.courseOfStudy || ''}
               onChange={(e) => setFormData({ ...formData, courseOfStudy: e.target.value })}
               placeholder="Enter Course of Study"
-              className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
               Uni-Code *
             </label>
             <input
@@ -804,13 +540,13 @@ export default function SpecialProvisionsPage() {
               value={formData.uniCode || ''}
               onChange={(e) => setFormData({ ...formData, uniCode: e.target.value.toUpperCase() })}
               placeholder="Enter Uni-Code"
-              className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-lg text-gray-900 font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
                 No. of Differently Abled Students
               </label>
               <input
@@ -818,12 +554,12 @@ export default function SpecialProvisionsPage() {
                 min="0"
                 value={formData.differentlyAbled ?? 0}
                 onChange={(e) => setFormData({ ...formData, differentlyAbled: parseInt(e.target.value) || 0 })}
-                className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
                 No. of Blind (Braille) Students
               </label>
               <input
@@ -831,16 +567,16 @@ export default function SpecialProvisionsPage() {
                 min="0"
                 value={formData.blindBraille ?? 0}
                 onChange={(e) => setFormData({ ...formData, blindBraille: parseInt(e.target.value) || 0 })}
-                className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-lg text-gray-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t border-gray-200 dark:border-zinc-800">
+          <div className="flex justify-end gap-2 pt-4 border-t border-gray-200">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-900 rounded-lg"
+              className="px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-lg"
             >
               Cancel
             </button>

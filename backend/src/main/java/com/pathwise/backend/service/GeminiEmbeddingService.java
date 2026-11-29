@@ -30,6 +30,7 @@ public class GeminiEmbeddingService {
     private String geminiApiKey;
 
     private static final List<String> EMBEDDING_MODELS = List.of(
+            "gemini-embedding-001",
             "text-embedding-004",
             "embedding-001"
     );
@@ -66,7 +67,8 @@ public class GeminiEmbeddingService {
 
                     Map<String, Object> body = Map.of(
                             "model", "models/" + model,
-                            "content", Map.of("parts", List.of(Map.of("text", cleanText)))
+                            "content", Map.of("parts", List.of(Map.of("text", cleanText))),
+                            "outputDimensionality", 768
                     );
 
                     String requestJson = objectMapper.writeValueAsString(body);

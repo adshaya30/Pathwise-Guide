@@ -21,29 +21,29 @@ public class OlRequirement {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "uni_codes", nullable = false)
+    @Column(name = "uni_codes", nullable = false, columnDefinition = "TEXT")
     private String uniCodes;
 
-    @Column(name = "course_of_study", nullable = false)
+    @Column(name = "course_of_study", nullable = false, columnDefinition = "TEXT")
     private String courseOfStudy;
 
-    @Column(name = "sinhala_language")
+    @Column(name = "sinhala_language", columnDefinition = "TEXT")
     @Builder.Default
     private String sinhalaLanguage = "";
 
-    @Column(name = "english")
+    @Column(name = "english", columnDefinition = "TEXT")
     @Builder.Default
     private String english = "";
 
-    @Column(name = "mathematics")
+    @Column(name = "mathematics", columnDefinition = "TEXT")
     @Builder.Default
     private String mathematics = "";
 
-    @Column(name = "science")
+    @Column(name = "science", columnDefinition = "TEXT")
     @Builder.Default
     private String science = "";
 
-    @Column(name = "tamil_language")
+    @Column(name = "tamil_language", columnDefinition = "TEXT")
     @Builder.Default
     private String tamilLanguage = "";
 

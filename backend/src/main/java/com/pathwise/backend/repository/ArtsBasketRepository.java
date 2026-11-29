@@ -12,5 +12,6 @@ import java.util.UUID;
 public interface ArtsBasketRepository extends JpaRepository<ArtsBasket, UUID> {
     List<ArtsBasket> findAllByOrderByBasketNumberAsc();
     Optional<ArtsBasket> findByBasketNumber(Integer basketNumber);
+    Optional<ArtsBasket> findFirstByBasketNumber(Integer basketNumber);
 }
 

@@ -2,232 +2,392 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getDashboardStats } from '@/services/adminApi';
+import {
+  UploadCloud,
+  FileCheck2,
+  Clock,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  Files,
+  ArrowUpRight,
+  BookOpen,
+  SlidersHorizontal,
+  GraduationCap,
+  RefreshCw,
+  AlertCircle,
+  FileText,
+} from 'lucide-react';
+import { useDashboardStatsQuery } from '@/hooks/useAdminQueries';
 import { DashboardStats } from '@/types/admin';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { AdminHeader } from '@/components/admin/AdminHeader';
+import { TableSkeletonRows } from '@/components/admin/Skeleton';
 
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: stats, isLoading: isQueryLoading, isFetching, error: queryError, refetch } = useDashboardStatsQuery();
 
-  const loadStats = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      const data = await getDashboardStats();
-      setStats(data);
-    } catch (err: any) {
-      setError(err.message || 'Failed to connect to backend server');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadStats();
-  }, []);
+  const isLoading = isQueryLoading && !stats;
+  const error = queryError instanceof Error ? queryError.message : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <AdminHeader
         title="Admin Control Center"
         description="University Grants Commission (UGC) Handbook Extraction & Academic Data Management"
       />
 
+      {/* Error Alert */}
       {error && (
-        <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl text-rose-700 dark:text-rose-300 text-sm flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <svg className="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span>{error}</span>
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-200/90 bg-red-50/80 p-4 text-sm text-red-700 flex items-center justify-between shadow-xs"
+        >
+          <div className="flex items-center gap-3">
+            <AlertCircle className="w-5 h-5 text-red-500 shrink-0" />
+            <span className="font-medium">{error}</span>
           </div>
           <button
-            onClick={loadStats}
-            className="px-3 py-1 bg-rose-100 dark:bg-rose-900 text-rose-800 dark:text-rose-200 rounded-md text-xs font-semibold hover:bg-rose-200"
+            type="button"
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-red-200 rounded-xl text-xs font-bold text-red-700 hover:bg-red-50 transition-all shadow-2xs cursor-pointer"
           >
-            Retry
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
           </button>
         </div>
       )}
 
       {/* Metrics Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
-        <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 p-4 rounded-xl shadow-xs">
-          <p className="text-xs font-medium text-gray-500 dark:text-zinc-400">Total Uploaded</p>
-          <p className="text-2xl font-bold mt-1 text-gray-900 dark:text-zinc-100">
-            {isLoading ? '...' : stats?.totalUploaded ?? 0}
-          </p>
+      <section>
+        <div className="flex items-center justify-between mb-3.5">
+          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            Handbook Extraction Metrics
+          </h2>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            title="Refresh metrics"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/90 bg-white text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-2xs cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-blue-600' : ''}`} />
+            <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
         </div>
 
-        <div className="bg-white dark:bg-zinc-950 border border-emerald-100 dark:border-emerald-950/50 p-4 rounded-xl shadow-xs">
-          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">Completed</p>
-          <p className="text-2xl font-bold mt-1 text-emerald-700 dark:text-emerald-300">
-            {isLoading ? '...' : stats?.completed ?? 0}
-          </p>
-        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3.5">
+          {/* Total Uploaded */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                Total Uploaded
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                <Files className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <p className="text-2xl md:text-3xl font-extrabold mt-3 text-slate-900 font-heading">
+              {isLoading ? (
+                <span className="inline-block w-8 h-7 bg-slate-200/70 animate-pulse rounded" />
+              ) : (
+                stats?.totalUploaded ?? 0
+              )}
+            </p>
+          </div>
 
-        <div className="bg-white dark:bg-zinc-950 border border-blue-100 dark:border-blue-950/50 p-4 rounded-xl shadow-xs">
-          <p className="text-xs font-medium text-blue-600 dark:text-blue-400">Processing</p>
-          <p className="text-2xl font-bold mt-1 text-blue-700 dark:text-blue-300">
-            {isLoading ? '...' : stats?.processing ?? 0}
-          </p>
-        </div>
+          {/* Completed */}
+          <div className="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
+                Completed
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <p className="text-2xl md:text-3xl font-extrabold mt-3 text-emerald-800 font-heading">
+              {isLoading ? (
+                <span className="inline-block w-8 h-7 bg-emerald-100 animate-pulse rounded" />
+              ) : (
+                stats?.completed ?? 0
+              )}
+            </p>
+          </div>
 
-        <div className="bg-white dark:bg-zinc-950 border border-rose-100 dark:border-rose-950/50 p-4 rounded-xl shadow-xs">
-          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">Failed</p>
-          <p className="text-2xl font-bold mt-1 text-rose-700 dark:text-rose-300">
-            {isLoading ? '...' : stats?.failed ?? 0}
-          </p>
-        </div>
+          {/* Processing */}
+          <div className="bg-white rounded-2xl border border-blue-200/80 p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
+                Processing
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-blue-50 text-[#1b497d] flex items-center justify-center">
+                <Clock className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <p className="text-2xl md:text-3xl font-extrabold mt-3 text-[#1b497d] font-heading">
+              {isLoading ? (
+                <span className="inline-block w-8 h-7 bg-blue-100 animate-pulse rounded" />
+              ) : (
+                stats?.processing ?? 0
+              )}
+            </p>
+          </div>
 
-        <div className="bg-white dark:bg-zinc-950 border border-amber-100 dark:border-amber-950/50 p-4 rounded-xl shadow-xs">
-          <p className="text-xs font-medium text-amber-600 dark:text-amber-400">Pending Review</p>
-          <p className="text-2xl font-bold mt-1 text-amber-700 dark:text-amber-300">
-            {isLoading ? '...' : stats?.pendingVerification ?? 0}
-          </p>
-        </div>
+          {/* Failed */}
+          <div className="bg-white rounded-2xl border border-rose-200/80 p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-rose-700 uppercase tracking-wider">
+                Failed
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                <AlertTriangle className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <p className="text-2xl md:text-3xl font-extrabold mt-3 text-rose-700 font-heading">
+              {isLoading ? (
+                <span className="inline-block w-8 h-7 bg-rose-100 animate-pulse rounded" />
+              ) : (
+                stats?.failed ?? 0
+              )}
+            </p>
+          </div>
 
-        <div className="bg-white dark:bg-zinc-950 border border-emerald-100 dark:border-emerald-950/50 p-4 rounded-xl shadow-xs">
-          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">Approved</p>
-          <p className="text-2xl font-bold mt-1 text-emerald-700 dark:text-emerald-300">
-            {isLoading ? '...' : stats?.approved ?? 0}
-          </p>
-        </div>
+          {/* Pending Review */}
+          <div className="bg-white rounded-2xl border border-amber-200/80 p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider">
+                Pending Review
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                <Clock className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <p className="text-2xl md:text-3xl font-extrabold mt-3 text-amber-800 font-heading">
+              {isLoading ? (
+                <span className="inline-block w-8 h-7 bg-amber-100 animate-pulse rounded" />
+              ) : (
+                stats?.pendingVerification ?? 0
+              )}
+            </p>
+          </div>
 
-        <div className="bg-white dark:bg-zinc-950 border border-rose-100 dark:border-rose-950/50 p-4 rounded-xl shadow-xs">
-          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">Rejected</p>
-          <p className="text-2xl font-bold mt-1 text-rose-700 dark:text-rose-300">
-            {isLoading ? '...' : stats?.rejected ?? 0}
-          </p>
+          {/* Approved */}
+          <div className="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
+                Approved
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <FileCheck2 className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <p className="text-2xl md:text-3xl font-extrabold mt-3 text-emerald-800 font-heading">
+              {isLoading ? (
+                <span className="inline-block w-8 h-7 bg-emerald-100 animate-pulse rounded" />
+              ) : (
+                stats?.approved ?? 0
+              )}
+            </p>
+          </div>
+
+          {/* Rejected */}
+          <div className="bg-white rounded-2xl border border-rose-200/80 p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-rose-700 uppercase tracking-wider">
+                Rejected
+              </span>
+              <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                <XCircle className="w-3.5 h-3.5" />
+              </div>
+            </div>
+            <p className="text-2xl md:text-3xl font-extrabold mt-3 text-rose-700 font-heading">
+              {isLoading ? (
+                <span className="inline-block w-8 h-7 bg-rose-100 animate-pulse rounded" />
+              ) : (
+                stats?.rejected ?? 0
+              )}
+            </p>
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Quick Action Navigation Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Link
-          href="/admin/documents"
-          className="group p-5 bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl hover:border-indigo-400 dark:hover:border-indigo-600 hover:shadow-md transition-all"
-        >
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 flex items-center justify-center mb-3">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-            </svg>
-          </div>
-          <h3 className="font-semibold text-gray-900 dark:text-zinc-100 group-hover:text-indigo-600 transition-colors">
-            Upload Handbook
-          </h3>
-          <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
-            Upload UGC PDF handbooks for automated AI extraction.
-          </p>
-        </Link>
+      <section>
+        <div className="mb-3.5">
+          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            Administrative Modules
+          </h2>
+        </div>
 
-        <Link
-          href="/admin/extracted-records"
-          className="group p-5 bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl hover:border-indigo-400 dark:hover:border-indigo-600 hover:shadow-md transition-all"
-        >
-          <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950 text-amber-600 flex items-center justify-center mb-3">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-            </svg>
-          </div>
-          <h3 className="font-semibold text-gray-900 dark:text-zinc-100 group-hover:text-amber-600 transition-colors">
-            Review Staged Data
-          </h3>
-          <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
-            Validate, edit and approve extracted academic records.
-          </p>
-        </Link>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Upload Handbook */}
+          <Link
+            href="/admin/documents"
+            className="group p-6 bg-white border border-slate-200/80 rounded-2xl shadow-xs hover:shadow-xl hover:border-slate-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between cursor-pointer"
+          >
+            <div>
+              <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200/60 text-[#1b497d] flex items-center justify-center mb-4 shadow-2xs group-hover:scale-105 transition-transform">
+                <UploadCloud className="w-6 h-6 stroke-[2.2]" />
+              </div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900 font-heading group-hover:text-[#1b497d] transition-colors">
+                  Upload Handbook
+                </h3>
+                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#1b497d] transition-colors" />
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed mt-2 font-normal">
+                Upload UGC PDF handbooks for automated AI extraction.
+              </p>
+            </div>
+            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-[#1b497d]">
+              <span>Manage Documents</span>
+              <span>→</span>
+            </div>
+          </Link>
 
-        <Link
-          href="/admin/cutoffs"
-          className="group p-5 bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl hover:border-indigo-400 dark:hover:border-indigo-600 hover:shadow-md transition-all"
-        >
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center mb-3">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-          </div>
-          <h3 className="font-semibold text-gray-900 dark:text-zinc-100 group-hover:text-emerald-600 transition-colors">
-            25-District Cutoffs
-          </h3>
-          <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
-            View & edit Z-scores across all 25 Sri Lankan administrative districts.
-          </p>
-        </Link>
+          {/* Review Staged Data */}
+          <Link
+            href="/admin/extracted-records"
+            className="group p-6 bg-white border border-slate-200/80 rounded-2xl shadow-xs hover:shadow-xl hover:border-slate-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between cursor-pointer"
+          >
+            <div>
+              <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200/60 text-amber-700 flex items-center justify-center mb-4 shadow-2xs group-hover:scale-105 transition-transform">
+                <FileCheck2 className="w-6 h-6 stroke-[2.2]" />
+              </div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900 font-heading group-hover:text-amber-700 transition-colors">
+                  Review Staged Data
+                </h3>
+                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-amber-700 transition-colors" />
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed mt-2 font-normal">
+                Validate, edit and approve extracted academic records.
+              </p>
+            </div>
+            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-amber-800">
+              <span>Inspect Records</span>
+              <span>→</span>
+            </div>
+          </Link>
 
-        <Link
-          href="/admin/courses"
-          className="group p-5 bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl hover:border-indigo-400 dark:hover:border-indigo-600 hover:shadow-md transition-all"
-        >
-          <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-600 flex items-center justify-center mb-3">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-            </svg>
-          </div>
-          <h3 className="font-semibold text-gray-900 dark:text-zinc-100 group-hover:text-blue-600 transition-colors">
-            Academic Courses
-          </h3>
-          <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
-            Manage course offerings, durations, university intakes & requirements.
-          </p>
-        </Link>
-      </div>
+          {/* 25-District Cutoffs */}
+          <Link
+            href="/admin/cutoffs"
+            className="group p-6 bg-white border border-slate-200/80 rounded-2xl shadow-xs hover:shadow-xl hover:border-slate-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between cursor-pointer"
+          >
+            <div>
+              <div className="w-12 h-12 rounded-xl bg-[#E6F5F2] border border-[#B3E5DC]/80 text-[#0D645B] flex items-center justify-center mb-4 shadow-2xs group-hover:scale-105 transition-transform">
+                <SlidersHorizontal className="w-6 h-6 stroke-[2.2]" />
+              </div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900 font-heading group-hover:text-[#0D645B] transition-colors">
+                  25-District Cutoffs
+                </h3>
+                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#0D645B] transition-colors" />
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed mt-2 font-normal">
+                View & edit Z-scores across all 25 Sri Lankan administrative districts.
+              </p>
+            </div>
+            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-[#0D645B]">
+              <span>Configure Z-Scores</span>
+              <span>→</span>
+            </div>
+          </Link>
+
+          {/* Academic Courses */}
+          <Link
+            href="/admin/courses"
+            className="group p-6 bg-white border border-slate-200/80 rounded-2xl shadow-xs hover:shadow-xl hover:border-slate-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between cursor-pointer"
+          >
+            <div>
+              <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 text-[#2563eb] flex items-center justify-center mb-4 shadow-2xs group-hover:scale-105 transition-transform">
+                <GraduationCap className="w-6 h-6 stroke-[2.2]" />
+              </div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900 font-heading group-hover:text-[#2563eb] transition-colors">
+                  Academic Courses
+                </h3>
+                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#2563eb] transition-colors" />
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed mt-2 font-normal">
+                Manage course offerings, durations, university intakes & requirements.
+              </p>
+            </div>
+            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-[#2563eb]">
+              <span>Browse Offerings</span>
+              <span>→</span>
+            </div>
+          </Link>
+        </div>
+      </section>
 
       {/* Recent Handbook Activity Table */}
-      <div className="bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-gray-200 dark:border-zinc-800 flex items-center justify-between">
-          <h3 className="font-semibold text-sm text-gray-900 dark:text-zinc-100">Recent Handbook Activity</h3>
-          <Link href="/admin/documents" className="text-xs text-indigo-600 hover:underline font-medium">
-            View All Documents →
+      <section className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200/60 text-[#1b497d] flex items-center justify-center shadow-2xs">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-bold text-sm text-slate-900 font-heading">
+                Recent Handbook Activity
+              </h3>
+              <p className="text-[11px] text-slate-500">Latest official UGC handbooks in the pipeline</p>
+            </div>
+          </div>
+          <Link
+            href="/admin/documents"
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#1b497d] hover:text-[#153860] hover:underline transition-colors font-heading"
+          >
+            <span>View All Documents</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <table className="w-full text-left border-collapse text-sm min-w-[640px]">
             <thead>
-              <tr className="bg-gray-50/75 dark:bg-zinc-900/50 border-b border-gray-200 dark:border-zinc-800 text-xs font-semibold text-gray-600 dark:text-zinc-400 uppercase">
-                <th className="px-4 py-3">Handbook Title</th>
-                <th className="px-4 py-3">Academic Year</th>
-                <th className="px-4 py-3">Pages</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Action</th>
+              <tr className="bg-slate-50/75 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <th className="px-6 py-3.5">Handbook Title</th>
+                <th className="px-6 py-3.5">Academic Year</th>
+                <th className="px-6 py-3.5">Pages</th>
+                <th className="px-6 py-3.5">Status</th>
+                <th className="px-6 py-3.5 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-zinc-900">
+            <tbody className="divide-y divide-slate-100">
               {isLoading ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-gray-500 text-sm">
-                    Loading recent uploads...
-                  </td>
-                </tr>
+                <TableSkeletonRows rows={5} cols={5} />
               ) : !stats?.recentDocuments?.length ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-gray-500 dark:text-zinc-400 text-sm">
-                    No documents uploaded yet. Start by uploading a UGC Handbook.
+                  <td colSpan={5} className="px-6 py-10 text-center text-slate-500 text-sm">
+                    <p className="font-semibold text-slate-700">No documents uploaded yet.</p>
+                    <p className="text-xs text-slate-400 mt-1">Start by uploading a UGC Handbook in the documents section.</p>
                   </td>
                 </tr>
               ) : (
                 stats.recentDocuments.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-gray-50/60 dark:hover:bg-zinc-900/60">
-                    <td className="px-4 py-3 font-medium text-gray-900 dark:text-zinc-100">
+                  <tr key={doc.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="px-6 py-4 font-semibold text-slate-900 font-heading">
                       {doc.title}
                     </td>
-                    <td className="px-4 py-3 text-gray-600 dark:text-zinc-400">{doc.academicYear}</td>
-                    <td className="px-4 py-3 text-gray-600 dark:text-zinc-400">
-                      {doc.processedPages} / {doc.totalPages}
+                    <td className="px-6 py-4 text-slate-600 font-mono text-xs font-medium">
+                      {doc.academicYear}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-6 py-4 text-slate-600 font-mono text-xs">
+                      <span className="font-bold text-slate-900">{doc.processedPages}</span> / {doc.totalPages}
+                    </td>
+                    <td className="px-6 py-4">
                       <StatusBadge status={doc.status} size="sm" />
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-6 py-4 text-right">
                       <Link
                         href={`/admin/documents/${doc.id}/pages`}
-                        className="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#1b497d] hover:text-[#153860] hover:underline transition-colors"
                       >
-                        Inspect Pages →
+                        <span>Inspect Pages</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
                       </Link>
                     </td>
                   </tr>
@@ -236,8 +396,7 @@ export default function AdminDashboardPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
-

@@ -13,7 +13,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "cutoffs", uniqueConstraints = {
-        @UniqueConstraint(name = "uq_cutoff_unicode_year", columnNames = {"uni_code_id", "academic_year"})
+        @UniqueConstraint(name = "uq_cutoff_unicode_year", columnNames = {"uni_code", "course_name", "academic_year"})
 })
 @Getter
 @Setter
@@ -26,7 +26,7 @@ public class Cutoff {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "uni_code_id", nullable = false)
+    @Column(name = "uni_code_id")
     private UUID uniCodeId;
 
     @Column(name = "uni_code", nullable = false)
@@ -151,6 +151,39 @@ public class Cutoff {
             if (s.trim().equalsIgnoreCase(d)) return true;
         }
         return false;
+    }
+
+    public BigDecimal getDistrictCutoff(String district) {
+        if (district == null || district.isBlank()) return null;
+        String d = district.trim().toLowerCase().replaceAll("[^a-z]", "");
+        return switch (d) {
+            case "colombo" -> colombo;
+            case "gampaha" -> gampaha;
+            case "kalutara" -> kalutara;
+            case "kandy" -> kandy;
+            case "matale" -> matale;
+            case "nuwaraeliya" -> nuwaraEliya;
+            case "galle" -> galle;
+            case "matara" -> matara;
+            case "hambantota" -> hambantota;
+            case "jaffna" -> jaffna;
+            case "kilinochchi" -> kilinochchi;
+            case "mannar" -> mannar;
+            case "vavuniya" -> vavuniya;
+            case "mullaitivu" -> mullaitivu;
+            case "batticaloa" -> batticaloa;
+            case "ampara" -> ampara;
+            case "trincomalee" -> trincomalee;
+            case "kurunegala" -> kurunegala;
+            case "puttalam" -> puttalam;
+            case "anuradhapura" -> anuradhapura;
+            case "polonnaruwa" -> polonnaruwa;
+            case "badulla" -> badulla;
+            case "monaragala" -> monaragala;
+            case "ratnapura" -> ratnapura;
+            case "kegalle" -> kegalle;
+            default -> null;
+        };
     }
 
     @CreationTimestamp

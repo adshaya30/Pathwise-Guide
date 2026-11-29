@@ -27,22 +27,19 @@ public class UniCode {
     @Column(name = "course_id")
     private UUID courseId;
 
-    @Column(name = "course_name", nullable = false)
+    @Column(name = "course_name", nullable = false, columnDefinition = "TEXT")
     private String courseName;
 
-    @Column(name = "university_id")
-    private UUID universityId;
-
-    @Column(name = "university_name", nullable = false)
+    @Column(name = "university_name", nullable = false, columnDefinition = "TEXT")
     private String universityName;
 
     @Column(name = "intake")
     private Integer intake;
 
-    @Column(name = "degree_program")
+    @Column(name = "degree_program", columnDefinition = "TEXT")
     private String degreeProgram;
 
-    @Column(name = "duration")
+    @Column(name = "duration", columnDefinition = "TEXT")
     private String duration;
 
     @Column(name = "aptitude_test")

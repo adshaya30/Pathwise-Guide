@@ -1,0 +1,468 @@
+'use client';
+
+import { useState, type FC, type FormEvent } from 'react';
+import { useNavigate } from '@/lib/routerCompat';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import {
+  RotateCcw,
+  Save,
+  AlertCircle,
+} from 'lucide-react';
+import { AfterAlLayout } from '@/components/after-al/AfterAlLayout';
+import { afterAlApiService } from '@/services/afterAlApiService';
+import { useStudentEligibility } from '@/hooks/useStudentEligibility';
+import { studentQueryKeys } from '@/lib/queryKeys';
+import { SRI_LANKA_DISTRICTS } from '@/constants/districts';
+import { SRI_LANKA_AL_STREAMS, STREAM_SUBJECTS_MAP, ALL_AL_SUBJECTS } from '@/constants/streams';
+import { ACADEMIC_YEAR_OPTIONS } from '@/constants/academicYears';
+import { InputField } from '@/components/InputField';
+import { SearchableSelectField, SelectField } from '@/components/SelectField';
+import { FormSkeleton } from '@/components/common/skeleton';
+import { notify } from '@/lib/notifications';
+import { getStreamTranslation, getDistrictTranslation, getSubjectTranslation } from '@/utils/translationHelpers';
+
+const OTHER_STREAM = 'Other Stream';
+
+export const MyAlResultsPage: FC = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+  const { result: contextResult, isLoading: contextLoading, refresh } = useStudentEligibility();
+
+  const [stream, setStream] = useState('');
+  const [examYear, setExamYear] = useState('2025/26');
+  const [district, setDistrict] = useState('');
+
+  // Dynamic Subjects & Grades State
+  const [subject1, setSubject1] = useState('');
+  const [subject1Grade, setSubject1Grade] = useState('');
+
+  const [subject2, setSubject2] = useState('');
+  const [subject2Grade, setSubject2Grade] = useState('');
+
+  const [subject3, setSubject3] = useState('');
+  const [subject3Grade, setSubject3Grade] = useState('');
+
+  const [englishGrade, setEnglishGrade] = useState(''); // General English
+  const [cgtMarks, setCgtMarks] = useState(''); // Common General Test marks (0-100)
+  const [zScore, setZScore] = useState('');
+
+  // G.C.E (O/L) Prerequisites State
+  const [olEnglish, setOlEnglish] = useState('');
+  const [olMathematics, setOlMathematics] = useState('');
+  const [olScience, setOlScience] = useState('');
+  const [olLanguage, setOlLanguage] = useState(''); // Sinhala / Tamil Language
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [lastUpdatedTime, setLastUpdatedTime] = useState<string | null>(null);
+
+  const streams = [...SRI_LANKA_AL_STREAMS, OTHER_STREAM];
+  const streamSubjectsMap = STREAM_SUBJECTS_MAP;
+  const allSubjects = ALL_AL_SUBJECTS;
+  const districts = SRI_LANKA_DISTRICTS;
+  const gradeOptions = ['A', 'B', 'C', 'S', 'F'];
+
+  const currentSubjects = !stream || stream === OTHER_STREAM
+    ? allSubjects
+    : (streamSubjectsMap[stream] || []);
+
+  // Filter out subjects already selected in other slots
+  const availableSubjects1 = currentSubjects.filter((s) => s === subject1 || (s !== subject2 && s !== subject3));
+  const availableSubjects2 = currentSubjects.filter((s) => s === subject2 || (s !== subject1 && s !== subject3));
+  const availableSubjects3 = currentSubjects.filter((s) => s === subject3 || (s !== subject1 && s !== subject2));
+
+  // Populate the form from the shared eligibility context (already fetched by
+  // StudentEligibilityProvider; avoids a second /results + full engine evaluation per load).
+  // React's "adjust state from a previous render" pattern — runs during render, keyed by
+  // the saved result's updatedAt so it only syncs when the saved result actually changes.
+  const [syncedResultUpdatedAt, setSyncedResultUpdatedAt] = useState<string | null>(null);
+  if (contextResult && contextResult.updatedAt !== syncedResultUpdatedAt) {
+    setSyncedResultUpdatedAt(contextResult.updatedAt);
+
+    if (contextResult.stream) setStream(contextResult.stream);
+    if (contextResult.examYear) setExamYear(contextResult.examYear);
+    if (contextResult.district) setDistrict(contextResult.district);
+
+    if (contextResult.subject1) setSubject1(contextResult.subject1);
+    if (contextResult.subject1Grade) setSubject1Grade(contextResult.subject1Grade);
+
+    if (contextResult.subject2) setSubject2(contextResult.subject2);
+    if (contextResult.subject2Grade) setSubject2Grade(contextResult.subject2Grade);
+
+    if (contextResult.subject3) setSubject3(contextResult.subject3);
+    if (contextResult.subject3Grade) setSubject3Grade(contextResult.subject3Grade);
+
+    if (contextResult.englishGrade) setEnglishGrade(contextResult.englishGrade);
+    if (contextResult.cgtMarks !== undefined && contextResult.cgtMarks !== null) {
+      setCgtMarks(String(contextResult.cgtMarks));
+    }
+    if (contextResult.zScore !== undefined && contextResult.zScore !== null) {
+      setZScore(String(contextResult.zScore));
+    }
+
+    if (contextResult.olEnglish) setOlEnglish(contextResult.olEnglish);
+    if (contextResult.olMathematics) setOlMathematics(contextResult.olMathematics);
+    if (contextResult.olScience) setOlScience(contextResult.olScience);
+    if (contextResult.olLanguage) setOlLanguage(contextResult.olLanguage);
+
+    if (contextResult.updatedAt) {
+      setLastUpdatedTime(new Date(contextResult.updatedAt).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }));
+    }
+  }
+
+  const handleStreamChange = (newStream: string) => {
+    setStream(newStream);
+    setSubject1('');
+    setSubject2('');
+    setSubject3('');
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    // Validation
+    if (!stream) {
+      const msg = 'Please select your A/L stream.';
+      setErrorMessage(msg);
+      notify.warning('Validation Required', { description: msg });
+      return;
+    }
+    if (!district) {
+      const msg = 'Please select your examination district.';
+      setErrorMessage(msg);
+      notify.warning('Validation Required', { description: msg });
+      return;
+    }
+    if (!subject1 || !subject1Grade || !subject2 || !subject2Grade || !subject3 || !subject3Grade) {
+      const msg = 'Please select all 3 A/L subjects and their respective grades.';
+      setErrorMessage(msg);
+      notify.warning('Validation Required', { description: msg });
+      return;
+    }
+    const parsedZScore = parseFloat(zScore);
+    if (isNaN(parsedZScore)) {
+      const msg = 'Please provide a valid Z-Score (e.g. 1.7453).';
+      setErrorMessage(msg);
+      notify.warning('Invalid Z-Score', { description: msg });
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const payload = {
+        stream,
+        examYear,
+        district,
+        subject1,
+        subject1Grade,
+        subject2,
+        subject2Grade,
+        subject3,
+        subject3Grade,
+        englishGrade: englishGrade || undefined,
+        cgtMarks: cgtMarks ? parseInt(cgtMarks, 10) : undefined,
+        zScore: parsedZScore,
+        olEnglish: olEnglish || undefined,
+        olMathematics: olMathematics || undefined,
+        olScience: olScience || undefined,
+        olLanguage: olLanguage || undefined,
+      };
+
+      await afterAlApiService.saveResults(payload);
+      setLastUpdatedTime('Just now');
+      notify.success('Results Saved & Synchronized!', {
+        description: 'Your university admission eligibility has been evaluated.',
+      });
+      await queryClient.invalidateQueries({ queryKey: studentQueryKeys.afterAl });
+      await refresh();
+      navigate('/after-al/eligibility');
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : 'Failed to save results. Please check your backend connection.';
+      setErrorMessage(msg);
+      notify.error('Failed to save A/L results', { description: msg });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <AfterAlLayout
+      title={t('results.pageTitle')}
+      subtitle={t('results.pageSubtitle')}
+    >
+      <div className="space-y-6">
+        {/* Error Toast */}
+        {errorMessage && (
+          <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-center gap-3 animate-in fade-in">
+            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+            <p className="font-semibold">{errorMessage}</p>
+          </div>
+        )}
+
+        {contextLoading ? (
+          <FormSkeleton fields={8} />
+        ) : (
+          /* Main Results Form Card */
+          <form
+            onSubmit={handleSubmit}
+            className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs p-6 md:p-8 space-y-7"
+        >
+          {/* Row 1: Stream, Exam Year & District */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <SelectField
+              label={`${t('results.alStream', 'A/L Stream')} *`}
+              value={stream}
+              onChange={(e) => handleStreamChange(e.target.value)}
+            >
+              {!stream && <option value="" disabled hidden>— {t('results.selectStream', 'Select stream')} —</option>}
+              {streams.map((s) => (
+                <option key={s} value={s} className="text-slate-900 font-medium">
+                  {getStreamTranslation(s, t)}
+                </option>
+              ))}
+            </SelectField>
+
+            <SelectField
+              label={`${t('results.examYear', 'Examination year')} *`}
+              value={examYear}
+              onChange={(e) => setExamYear(e.target.value)}
+              options={ACADEMIC_YEAR_OPTIONS}
+            />
+
+            <SelectField
+              label={`${t('results.district', 'District')} *`}
+              value={district}
+              onChange={(e) => setDistrict(e.target.value)}
+            >
+              {!district && <option value="" disabled hidden>— {t('results.selectDistrict', 'Select district')} —</option>}
+              {districts.map((d) => (
+                <option key={d} value={d} className="text-slate-900 font-medium">
+                  {getDistrictTranslation(d, t)}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+
+          {/* Section: SUBJECTS */}
+          <div className="pt-2">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                  {t('results.subjectsAndGrades', 'Subjects & Grades')}
+                </h3>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {/* Subject 1 */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                <div className="md:col-span-8">
+                  <SearchableSelectField
+                    label={`${t('results.subject1', 'Subject 1')} *`}
+                    value={subject1}
+                    options={availableSubjects1}
+                    onChange={setSubject1}
+                    placeholder={`${t('results.subject1', 'Subject 1')}...`}
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <SelectField
+                    label={`${t('results.grade', 'Grade')} *`}
+                    value={subject1Grade}
+                    onChange={(e) => setSubject1Grade(e.target.value)}
+                  >
+                    {!subject1Grade && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                    {gradeOptions.map((g) => (
+                      <option key={g} value={g} className="text-slate-900 font-bold">{g}</option>
+                    ))}
+                  </SelectField>
+                </div>
+              </div>
+
+              {/* Subject 2 */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                <div className="md:col-span-8">
+                  <SearchableSelectField
+                    label={`${t('results.subject2', 'Subject 2')} *`}
+                    value={subject2}
+                    options={availableSubjects2}
+                    onChange={setSubject2}
+                    placeholder={`${t('results.subject2', 'Subject 2')}...`}
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <SelectField
+                    label={`${t('results.grade', 'Grade')} *`}
+                    value={subject2Grade}
+                    onChange={(e) => setSubject2Grade(e.target.value)}
+                  >
+                    {!subject2Grade && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                    {gradeOptions.map((g) => (
+                      <option key={g} value={g} className="text-slate-900 font-bold">{g}</option>
+                    ))}
+                  </SelectField>
+                </div>
+              </div>
+
+              {/* Subject 3 */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                <div className="md:col-span-8">
+                  <SearchableSelectField
+                    label={`${t('results.subject3', 'Subject 3')} *`}
+                    value={subject3}
+                    options={availableSubjects3}
+                    onChange={setSubject3}
+                    placeholder={`${t('results.subject3', 'Subject 3')}...`}
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <SelectField
+                    label={`${t('results.grade', 'Grade')} *`}
+                    value={subject3Grade}
+                    onChange={(e) => setSubject3Grade(e.target.value)}
+                  >
+                    {!subject3Grade && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                    {gradeOptions.map((g) => (
+                      <option key={g} value={g} className="text-slate-900 font-bold">{g}</option>
+                    ))}
+                  </SelectField>
+                </div>
+              </div>
+            </div>
+
+            {/* General English & Common General Test & Z-Score */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mt-5">
+              <SelectField
+                label={t('results.generalEnglish', 'General English Grade')}
+                value={englishGrade}
+                onChange={(e) => setEnglishGrade(e.target.value)}
+              >
+                {!englishGrade && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                {gradeOptions.map((g) => (
+                  <option key={g} value={g} className="text-slate-900">{g}</option>
+                ))}
+                <option value="Not Taken" className="text-slate-900">Not Taken</option>
+              </SelectField>
+
+              <InputField
+                label={t('results.cgtMarks', 'Common General Test')}
+                type="number"
+                min={0}
+                max={100}
+                value={cgtMarks}
+                onChange={(e) => setCgtMarks(e.target.value)}
+                placeholder="e.g. 65"
+              />
+
+              <InputField
+                label={`${t('results.zScore', 'Z-score')} *`}
+                type="number"
+                step="0.0001"
+                value={zScore}
+                onChange={(e) => setZScore(e.target.value)}
+                placeholder={t('results.zScorePlaceholder', 'e.g. 1.7453')}
+                required
+              />
+            </div>
+          </div>
+
+          {/* Section: G.C.E (O/L) PREREQUISITES */}
+          <div className="pt-4 border-t border-slate-100">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  {t('results.olRequirements', 'G.C.E (O/L) Requirements')}
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">Used for verifying specific university degree entry criteria</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <SelectField
+                label={t('results.olEnglish', 'English')}
+                value={olEnglish}
+                onChange={(e) => setOlEnglish(e.target.value)}
+              >
+                {!olEnglish && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                {gradeOptions.map((g) => (
+                  <option key={g} value={g} className="text-slate-900">{g}</option>
+                ))}
+              </SelectField>
+
+              <SelectField
+                label={t('results.olMathematics', 'Mathematics')}
+                value={olMathematics}
+                onChange={(e) => setOlMathematics(e.target.value)}
+              >
+                {!olMathematics && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                {gradeOptions.map((g) => (
+                  <option key={g} value={g} className="text-slate-900">{g}</option>
+                ))}
+              </SelectField>
+
+              <SelectField
+                label={t('results.olScience', 'Science')}
+                value={olScience}
+                onChange={(e) => setOlScience(e.target.value)}
+              >
+                {!olScience && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                {gradeOptions.map((g) => (
+                  <option key={g} value={g} className="text-slate-900">{g}</option>
+                ))}
+              </SelectField>
+
+              <SelectField
+                label={t('results.olLanguage', 'Language')}
+                value={olLanguage}
+                onChange={(e) => setOlLanguage(e.target.value)}
+              >
+                {!olLanguage && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                {gradeOptions.map((g) => (
+                  <option key={g} value={g} className="text-slate-900">{g}</option>
+                ))}
+              </SelectField>
+            </div>
+          </div>
+
+          {/* Last Updated Timestamp */}
+          {lastUpdatedTime && (
+            <div className="text-xs text-slate-400 font-medium">
+              Last updated: {lastUpdatedTime}
+            </div>
+          )}
+
+          {/* Submit Button */}
+          <div className="pt-2">
+            <button
+              type="submit"
+              disabled={isSaving || contextLoading}
+              className="w-full py-3.5 bg-[#1b497d] hover:bg-[#153860] active:bg-[#0f2a4a] disabled:opacity-70 text-white font-bold rounded-xl shadow-md shadow-[#1b497d]/20 hover:shadow-lg hover:shadow-[#1b497d]/30 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
+            >
+              {isSaving ? (
+                <>
+                  <RotateCcw className="w-4 h-4 animate-spin" />
+                  <span>Saving & Updating Eligibility...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>{t('results.saveAndEvaluate')}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+    </AfterAlLayout>
+  );
+};

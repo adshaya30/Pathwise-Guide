@@ -6,6 +6,8 @@ import { getDocument, getDocumentPages, updatePage } from '@/services/adminApi';
 import { DocumentRecord, DocumentPage } from '@/types/admin';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { AdminHeader } from '@/components/admin/AdminHeader';
+import { Skeleton } from '@/components/admin/Skeleton';
+import { notify } from '@/lib/notifications';
 
 export default function DocumentPagesViewerPage({
   params,
@@ -43,7 +45,7 @@ export default function DocumentPagesViewerPage({
           setEditedJson(pgList[0].extractedJson || '{}');
         }
       } catch (err: any) {
-        alert('Failed to load document pages: ' + err.message);
+        notify.error('Failed to load document pages', { description: err.message });
       } finally {
         setIsLoading(false);
       }
@@ -77,9 +79,10 @@ export default function DocumentPagesViewerPage({
         return copy;
       });
       setSaveSuccess(true);
+      notify.success('Page updated & verified', { description: `Page ${activePage.pageNumber} saved.` });
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err: any) {
-      alert('Save failed: ' + err.message);
+      notify.error('Save failed', { description: err.message });
     } finally {
       setIsSaving(false);
     }
@@ -92,7 +95,7 @@ export default function DocumentPagesViewerPage({
         description="Inspect raw PDF text side-by-side with Gemini-structured classification for each handbook page."
       />
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
             href="/admin/documents"
@@ -101,7 +104,7 @@ export default function DocumentPagesViewerPage({
             ← Back to Documents
           </Link>
           <span className="text-gray-300">|</span>
-          <span className="text-sm font-semibold text-gray-800 dark:text-zinc-200">
+          <span className="text-sm font-semibold text-gray-800">
             {documentRecord?.title}
           </span>
           <span className="text-xs text-gray-400">({documentRecord?.academicYear})</span>
@@ -116,17 +119,27 @@ export default function DocumentPagesViewerPage({
       </div>
 
       {isLoading ? (
-        <div className="bg-white dark:bg-zinc-950 p-12 text-center text-gray-500 rounded-xl border border-gray-200 dark:border-zinc-800">
-          Loading document pages...
+        <div className="grid grid-cols-12 gap-6">
+          <div className="col-span-12 md:col-span-3 bg-white border border-gray-200 rounded-xl p-4 space-y-2.5">
+            <Skeleton className="h-4 w-32 mb-4" />
+            {Array.from({ length: 8 }).map((_, i) => (
+              <Skeleton key={i} className="h-10 w-full" />
+            ))}
+          </div>
+          <div className="col-span-12 md:col-span-9 bg-white border border-gray-200 rounded-xl p-6 space-y-4">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-48 w-full" />
+          </div>
         </div>
       ) : pages.length === 0 ? (
-        <div className="bg-white dark:bg-zinc-950 p-12 text-center text-gray-500 rounded-xl border border-gray-200 dark:border-zinc-800">
+        <div className="bg-white p-12 text-center text-gray-500 rounded-xl border border-gray-200">
           No pages found for this handbook.
         </div>
       ) : (
         <div className="grid grid-cols-12 gap-6">
           {/* Page Selector Sidebar */}
-          <div className="col-span-12 md:col-span-3 bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl p-3 max-h-[78vh] overflow-y-auto space-y-1.5">
+          <div className="col-span-12 md:col-span-3 bg-white border border-gray-200 rounded-xl p-3 max-h-[78vh] overflow-y-auto space-y-1.5">
             <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider px-2 py-1">
               Handbook Pages ({pages.length})
             </h4>
@@ -138,12 +151,12 @@ export default function DocumentPagesViewerPage({
                   onClick={() => handleSelectPage(idx)}
                   className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between transition-colors ${
                     isSelected
-                      ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800'
-                      : 'text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-900 border border-transparent'
+                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                      : 'text-gray-700 hover:bg-gray-50 border border-transparent'
                   }`}
                 >
                   <span className="font-semibold">Page {pg.pageNumber}</span>
-                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400">
+                  <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
                     {pg.pageType}
                   </span>
                 </button>
@@ -152,24 +165,24 @@ export default function DocumentPagesViewerPage({
           </div>
 
           {/* Side-by-Side Verification Workspace */}
-          <div className="col-span-12 md:col-span-9 bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl p-6 flex flex-col min-h-[78vh]">
+          <div className="col-span-12 md:col-span-9 bg-white border border-gray-200 rounded-xl p-6 flex flex-col min-h-[78vh]">
             {/* Header Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-gray-200 dark:border-zinc-800">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-gray-200">
               <div className="flex items-center gap-3">
-                <span className="text-base font-bold text-gray-900 dark:text-zinc-100">
+                <span className="text-base font-bold text-gray-900">
                   Page {activePage?.pageNumber} Verification
                 </span>
                 <StatusBadge status={activePage?.status || 'PENDING'} size="sm" />
               </div>
 
               <div className="flex items-center gap-3">
-                <label className="text-xs font-semibold text-gray-600 dark:text-zinc-400">
+                <label className="text-xs font-semibold text-gray-600">
                   Classification:
                 </label>
                 <select
                   value={editedType}
                   onChange={(e) => setEditedType(e.target.value)}
-                  className="px-2.5 py-1 text-xs font-semibold bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-md text-gray-900 dark:text-zinc-100"
+                  className="px-2.5 py-1 text-xs font-semibold bg-gray-50 border border-gray-300 rounded-md text-gray-900"
                 >
                   <option value="CUTOFF">CUTOFF (Z-Scores)</option>
                   <option value="COURSE">COURSE (Offerings & Intakes)</option>
@@ -178,6 +191,7 @@ export default function DocumentPagesViewerPage({
                   <option value="DISTRICT">DISTRICT (District Classifications)</option>
                   <option value="SPECIAL_PROVISION">SPECIAL_PROVISION (Differently Abled / Quota)</option>
                   <option value="APTITUDE">APTITUDE (Aptitude Requirements)</option>
+                  <option value="OL_REQUIREMENT">OL_REQUIREMENT (O/L Requirements)</option>
                   <option value="STREAM_SUBJECT">STREAM_SUBJECT (A/L Stream Subjects)</option>
                   <option value="GENERAL">GENERAL (Intro / General Text)</option>
                 </select>
@@ -208,7 +222,7 @@ export default function DocumentPagesViewerPage({
                   </h5>
                   <span className="text-[11px] text-gray-400">Read-Only</span>
                 </div>
-                <div className="flex-1 p-3 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg text-xs font-mono whitespace-pre-wrap overflow-y-auto max-h-[55vh] text-gray-800 dark:text-zinc-200 select-all">
+                <div className="flex-1 p-3 bg-gray-50 border border-gray-200 rounded-lg text-xs font-mono whitespace-pre-wrap overflow-y-auto max-h-[55vh] text-gray-800 select-all">
                   {activePage?.rawText || 'No text content extracted for this page.'}
                 </div>
               </div>
@@ -225,18 +239,18 @@ export default function DocumentPagesViewerPage({
                   value={editedJson}
                   onChange={(e) => setEditedJson(e.target.value)}
                   rows={20}
-                  className="flex-1 w-full p-3 bg-white dark:bg-zinc-950 border border-gray-300 dark:border-zinc-700 rounded-lg text-xs font-mono text-gray-900 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                  className="flex-1 w-full p-3 bg-white border border-gray-300 rounded-lg text-xs font-mono text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                   spellCheck={false}
                 />
               </div>
             </div>
 
             {/* Bottom Navigation */}
-            <div className="flex items-center justify-between pt-4 mt-4 border-t border-gray-200 dark:border-zinc-800">
+            <div className="flex items-center justify-between pt-4 mt-4 border-t border-gray-200">
               <button
                 onClick={() => handleSelectPage(Math.max(0, selectedPageIndex - 1))}
                 disabled={selectedPageIndex === 0}
-                className="px-3 py-1.5 text-xs font-medium border border-gray-200 dark:border-zinc-800 rounded-md disabled:opacity-40 hover:bg-gray-50"
+                className="px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-md disabled:opacity-40 hover:bg-gray-50"
               >
                 ← Previous Page
               </button>
@@ -246,7 +260,7 @@ export default function DocumentPagesViewerPage({
               <button
                 onClick={() => handleSelectPage(Math.min(pages.length - 1, selectedPageIndex + 1))}
                 disabled={selectedPageIndex === pages.length - 1}
-                className="px-3 py-1.5 text-xs font-medium border border-gray-200 dark:border-zinc-800 rounded-md disabled:opacity-40 hover:bg-gray-50"
+                className="px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-md disabled:opacity-40 hover:bg-gray-50"
               >
                 Next Page →
               </button>
