@@ -30,7 +30,7 @@ export class AuthenticationError extends Error {
   readonly status = 401;
   constructor() { super('Your session has expired. Please log in again.'); }
 }
-async function sessionFetch(input: RequestInfo | URL, options: RequestInit = {}) {
+export async function sessionFetch(input: RequestInfo | URL, options: RequestInit = {}) {
   const headers = new Headers(options.headers);
   const method = (options.method || 'GET').toUpperCase();
   if (!['GET','HEAD','OPTIONS'].includes(method)) {
