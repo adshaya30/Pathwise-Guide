@@ -1,3 +1,4 @@
+import { sessionFetch } from './authApiService';
 import {
   DashboardStats,
   DocumentRecord,
@@ -21,7 +22,7 @@ import {
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8088/api';
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${url}`, {
+  const res = await sessionFetch(`${API_BASE}${url}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -58,7 +59,7 @@ export async function uploadDocument(file: File, title: string, academicYear: st
   formData.append('title', title);
   formData.append('academicYear', academicYear);
 
-  const res = await fetch(`${API_BASE}/admin/documents/upload`, {
+  const res = await sessionFetch(`${API_BASE}/admin/documents/upload`, {
     method: 'POST',
     body: formData,
   });
@@ -88,7 +89,7 @@ export async function getJobProgress(jobId: string): Promise<ExtractionJob> {
 }
 
 export async function cancelJob(jobId: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/documents/jobs/${jobId}/cancel`, { method: 'POST' });
+  await sessionFetch(`${API_BASE}/admin/documents/jobs/${jobId}/cancel`, { method: 'POST' });
 }
 
 export async function reprocessDocument(id: string): Promise<ExtractionJob> {
@@ -96,7 +97,7 @@ export async function reprocessDocument(id: string): Promise<ExtractionJob> {
 }
 
 export async function deleteDocument(id: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/documents/${id}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/documents/${id}`, { method: 'DELETE' });
 }
 
 // Page Verification
@@ -193,7 +194,7 @@ export async function updateCourse(id: string, course: Partial<Course>): Promise
 }
 
 export async function deleteCourse(id: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/courses/${id}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/courses/${id}`, { method: 'DELETE' });
 }
 
 // Uni-Codes
@@ -216,7 +217,7 @@ export async function updateUniCode(id: string, uniCode: Partial<UniCode>): Prom
 }
 
 export async function deleteUniCode(id: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/uni-codes/${id}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/uni-codes/${id}`, { method: 'DELETE' });
 }
 
 // Cutoffs (Single table with 25 districts)
@@ -240,12 +241,12 @@ export async function updateCutoff(id: string, cutoff: Partial<Cutoff>): Promise
 }
 
 export async function deleteCutoff(id: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/cutoffs/${id}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/cutoffs/${id}`, { method: 'DELETE' });
 }
 
 export async function deleteAllCutoffs(academicYear?: string): Promise<void> {
   const q = academicYear ? `?academicYear=${encodeURIComponent(academicYear)}` : '';
-  await fetch(`${API_BASE}/admin/cutoffs/all${q}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/cutoffs/all${q}`, { method: 'DELETE' });
 }
 
 export async function importCutoffsSpreadsheet(
@@ -255,7 +256,7 @@ export async function importCutoffsSpreadsheet(
   const formData = new FormData();
   formData.append('file', file);
   const q = academicYear ? `?academicYear=${encodeURIComponent(academicYear)}` : '';
-  const res = await fetch(`${API_BASE}/admin/cutoffs/import-file${q}`, {
+  const res = await sessionFetch(`${API_BASE}/admin/cutoffs/import-file${q}`, {
     method: 'POST',
     body: formData,
   });
@@ -324,7 +325,7 @@ export async function updateArtsBasket(id: string, basket: Partial<ArtsBasket>):
 }
 
 export async function deleteArtsBasket(id: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/arts-baskets/${id}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/arts-baskets/${id}`, { method: 'DELETE' });
 }
 
 export async function addSubjectToBasket(basketId: string, subject: Partial<ArtsBasketSubject>): Promise<ArtsBasketSubject> {
@@ -335,7 +336,7 @@ export async function addSubjectToBasket(basketId: string, subject: Partial<Arts
 }
 
 export async function removeSubjectFromBasket(subjectLinkId: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/arts-baskets/subjects/${subjectLinkId}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/arts-baskets/subjects/${subjectLinkId}`, { method: 'DELETE' });
 }
 
 // Special Provisions
@@ -369,7 +370,7 @@ export async function updateSpecialProvision(id: string, sp: Partial<SpecialProv
 }
 
 export async function deleteSpecialProvision(id: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/special-provisions/${id}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/special-provisions/${id}`, { method: 'DELETE' });
 }
 
 // O/L Requirements
@@ -392,7 +393,7 @@ export async function updateOlRequirement(id: string, req: Partial<OlRequirement
 }
 
 export async function deleteOlRequirement(id: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/ol-requirements/${id}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/ol-requirements/${id}`, { method: 'DELETE' });
 }
 
 export async function batchCreateOlRequirements(list: Partial<OlRequirement>[]): Promise<OlRequirement[]> {
@@ -426,7 +427,7 @@ export async function updateStream(id: string, stream: Partial<Stream>): Promise
 }
 
 export async function deleteStream(id: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/streams/${id}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/streams/${id}`, { method: 'DELETE' });
 }
 
 export async function getSubjects(): Promise<Subject[]> {
@@ -448,6 +449,6 @@ export async function updateSubject(id: string, subject: Partial<Subject>): Prom
 }
 
 export async function deleteSubject(id: string): Promise<void> {
-  await fetch(`${API_BASE}/admin/streams/subjects/${id}`, { method: 'DELETE' });
+  await sessionFetch(`${API_BASE}/admin/streams/subjects/${id}`, { method: 'DELETE' });
 }
 
