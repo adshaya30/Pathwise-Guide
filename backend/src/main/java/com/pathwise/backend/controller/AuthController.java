@@ -19,11 +19,13 @@ import java.util.Locale;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final UserRepository users;
+    private final com.pathwise.backend.service.AuthChallengeService challenges;
     private final UserDetailsService details;
     private final PasswordEncoder passwords;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords) {
+    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges) {
+        this.challenges = challenges;
         this.users = users;
         this.details = details;
         this.passwords = passwords;
@@ -79,7 +81,44 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("success", true, "message", "Logged out"));
     }
 
-    @PostMapping({"/register", "/verify-otp", "/resend-otp", "/forgot-password", "/reset-password", "/refresh"})
+    @PostMapping("/register")
+    public ResponseEntity<?> register(@RequestBody Map<String,String> body) {
+        String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
+        String password = body.getOrDefault("password", "");
+        if (email.length() > 150 || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+") || password.length() < 15 || password.length() > 128)
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Valid email and password of 15 to 128 characters required"));
+        if (users.existsByEmail(email)) return ResponseEntity.status(409).body(Map.of("success", false, "message", "Unable to register this account"));
+        var user = users.save(com.pathwise.backend.entity.User.builder().email(email)
+            .fullName("PathWise Student").role("USER").preferredLanguage("en")
+            .passwordHash(passwords.encode(password)).emailVerified(false).build());
+        challenges.issue(user.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.EMAIL_VERIFICATION);
+        return ResponseEntity.ok(Map.of("success", true, "message", "Verification required",
+            "data", Map.of("user", Map.of("id", user.getId().toString(), "email", email, "role", "USER", "emailVerified", false, "accountLocked", false))));
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<?> verify(@RequestBody Map<String,String> body) {
+        String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
+        if (!"EMAIL_VERIFICATION".equals(body.getOrDefault("type", "EMAIL_VERIFICATION"))) return invalid();
+        var user = users.findByEmail(email).orElse(null);
+        if (user == null || user.isEmailVerified() || user.isAccountLocked() ||
+            !challenges.consume(user.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.EMAIL_VERIFICATION, body.get("otp"))) return invalid();
+        user.setEmailVerified(true);
+        users.save(user);
+        return ResponseEntity.ok(Map.of("success", true, "message", "Email verified. Please sign in.",
+            "data", Map.of("user", Map.of("id", user.getId().toString(), "email", email, "role", user.getRole(), "emailVerified", true, "accountLocked", false))));
+    }
+
+    @PostMapping("/resend-otp")
+    public ResponseEntity<?> resend(@RequestBody Map<String,String> body) {
+        String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
+        if (!"EMAIL_VERIFICATION".equals(body.getOrDefault("type", "EMAIL_VERIFICATION"))) return invalid();
+        users.findByEmail(email).filter(u -> !u.isEmailVerified() && !u.isAccountLocked() && u.getPasswordHash() != null)
+            .ifPresent(u -> challenges.issue(u.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.EMAIL_VERIFICATION));
+        return ResponseEntity.ok(Map.of("success", true, "message", "If eligible, a verification code will be sent."));
+    }
+
+    @PostMapping({"/forgot-password", "/reset-password", "/refresh"})
     public ResponseEntity<?> unavailable() {
         return ResponseEntity.status(503).body(Map.of("success", false, "message", "Authentication operation temporarily unavailable"));
     }
