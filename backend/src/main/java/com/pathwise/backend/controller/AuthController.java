@@ -47,10 +47,13 @@ public class AuthController {
             var user = details.loadUserByUsername(email);
             if (!passwords.matches(password, user.getPassword())) return invalid();
             var old = request.getSession(false);
+            String guestId = old == null || old.getAttribute("SPRING_SECURITY_CONTEXT") != null ? null : (String) old.getAttribute("pathwiseGuestId");
             if (old != null) old.invalidate();
-            request.getSession(true).setMaxInactiveInterval(1800);
+            var fresh = request.getSession(true);
+            fresh.setMaxInactiveInterval(1800);
+            if (guestId != null) fresh.setAttribute("pathwiseGuestId", guestId);
             var context = SecurityContextHolder.createEmptyContext();
-            context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
+            context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user.getUsername(), null, user.getAuthorities()));
             SecurityContextHolder.setContext(context);
             sessions.saveContext(context, request, response);
             return me();
