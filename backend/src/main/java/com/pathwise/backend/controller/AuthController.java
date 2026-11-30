@@ -19,12 +19,14 @@ import java.util.Locale;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final UserRepository users;
+    private final org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository;
     private final com.pathwise.backend.service.AuthChallengeService challenges;
     private final UserDetailsService details;
     private final PasswordEncoder passwords;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges) {
+    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges, org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository) {
+        this.sessionRepository = sessionRepository;
         this.challenges = challenges;
         this.users = users;
         this.details = details;
@@ -126,6 +128,7 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("success", true, "message", "If eligible, password reset instructions will be sent."));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PostMapping("/reset-password")
     public ResponseEntity<?> reset(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
@@ -137,6 +140,7 @@ public class AuthController {
             !challenges.consume(user.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.PASSWORD_RESET, body.get("otp"))) return invalid();
         user.setPasswordHash(passwords.encode(password));
         users.save(user);
+        sessionRepository.findByPrincipalName(email).keySet().forEach(sessionRepository::deleteById);
         return ResponseEntity.ok(Map.of("success", true, "message", "Password updated. Please sign in."));
     }
 
