@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { authApiService, type UserDto, type AuthResponseDto } from '@/services/authApiService';
 import { queryClient } from '@/lib/queryClient';
 import { notify } from '@/lib/notifications';
@@ -27,12 +27,16 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<UserDto | null>(() => {
-    return authApiService.getStoredUser();
-  });
-  const [isLoading, setIsLoading] = useState(false);
-
-  const isAuthenticated = Boolean(user && authApiService.getStoredToken());
+  const [user, setUser] = useState<UserDto | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    authApiService.refreshToken().then(data => {
+      if (active) setUser(data?.user ?? null);
+    }).finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
+  }, []);
+  const isAuthenticated = Boolean(user);
   const isAdmin = Boolean(isAuthenticated && user?.role === 'ADMIN');
   const sessionWarning = false;
   const sessionExpired = false;
