@@ -11,9 +11,9 @@ import java.util.UUID;
 @Repository
 public interface SavedCourseRepository extends JpaRepository<SavedCourse, UUID> {
     List<SavedCourse> findByUserEmailOrderBySavedAtDesc(String userEmail);
-    List<SavedCourse> findByAnonymousIdOrderBySavedAtDesc(String anonymousId);
+    List<SavedCourse> findByAnonymousIdAndUserEmailIsNullOrderBySavedAtDesc(String anonymousId);
     Optional<SavedCourse> findByUserEmailAndUniCode(String userEmail, String uniCode);
-    Optional<SavedCourse> findByAnonymousIdAndUniCode(String anonymousId, String uniCode);
+    Optional<SavedCourse> findByAnonymousIdAndUniCodeAndUserEmailIsNull(String anonymousId, String uniCode);
     void deleteByUserEmailAndUniCode(String userEmail, String uniCode);
-    void deleteByAnonymousIdAndUniCode(String anonymousId, String uniCode);
+    void deleteByAnonymousIdAndUniCodeAndUserEmailIsNull(String anonymousId, String uniCode);
 }
