@@ -1,0 +1,42 @@
+package com.pathwise.backend.config;
+
+import com.pathwise.backend.repository.UserRepository;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+
+@Configuration
+public class SecurityConfig {
+    @Bean
+    UserDetailsService userDetailsService(UserRepository users) {
+        return email -> users.findByEmail(email)
+            .filter(u -> u.getPasswordHash() != null && u.isEmailVerified() && !u.isAccountLocked())
+            .map(u -> org.springframework.security.core.userdetails.User.withUsername(u.getEmail())
+                .password(u.getPasswordHash())
+                .roles("ADMIN".equals(u.getRole()) ? "ADMIN" : "USER")
+                .build())
+            .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
+    }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http.cors(cors -> {})
+            .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/health", "/api/health/**", "/api/courses/**",
+                    "/api/universities/**", "/api/academic/**", "/api/after-al/cutoffs",
+                    "/api/after-al/filters", "/api/auth/csrf").permitAll()
+                .requestMatchers("/api/auth/**").denyAll()
+                .anyRequest().denyAll())
+            .exceptionHandling(errors -> errors
+                .authenticationEntryPoint((req, res, ex) -> res.sendError(401))
+                .accessDeniedHandler((req, res, ex) -> res.sendError(403)));
+        return http.build();
+    }
+}
