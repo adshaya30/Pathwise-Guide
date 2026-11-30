@@ -48,7 +48,7 @@ public class AlResultServiceImpl implements AlResultService {
         if (userEmail != null && !userEmail.isBlank()) {
             existingOpt = alResultRepository.findTopByUserEmailOrderByUpdatedAtDesc(userEmail);
         } else if (anonymousId != null && !anonymousId.isBlank()) {
-            existingOpt = alResultRepository.findTopByAnonymousIdOrderByUpdatedAtDesc(anonymousId);
+            existingOpt = alResultRepository.findTopByAnonymousIdAndUserEmailIsNullOrderByUpdatedAtDesc(anonymousId);
         }
 
         AlResult entity = existingOpt.orElseGet(AlResult::new);
@@ -102,7 +102,7 @@ public class AlResultServiceImpl implements AlResultService {
             resultOpt = alResultRepository.findTopByUserEmailOrderByUpdatedAtDesc(userEmail);
         }
         if (resultOpt.isEmpty() && userEmail == null && anonymousId != null && !anonymousId.isBlank()) {
-            resultOpt = alResultRepository.findTopByAnonymousIdOrderByUpdatedAtDesc(anonymousId);
+            resultOpt = alResultRepository.findTopByAnonymousIdAndUserEmailIsNullOrderByUpdatedAtDesc(anonymousId);
         }
 
         if (resultOpt.isEmpty()) {
@@ -130,7 +130,7 @@ public class AlResultServiceImpl implements AlResultService {
             resultOpt = alResultRepository.findTopByUserEmailOrderByUpdatedAtDesc(userEmail);
         }
         if (resultOpt.isEmpty() && userEmail == null && anonymousId != null && !anonymousId.isBlank()) {
-            resultOpt = alResultRepository.findTopByAnonymousIdOrderByUpdatedAtDesc(anonymousId);
+            resultOpt = alResultRepository.findTopByAnonymousIdAndUserEmailIsNullOrderByUpdatedAtDesc(anonymousId);
         }
 
         if (resultOpt.isEmpty()) {
