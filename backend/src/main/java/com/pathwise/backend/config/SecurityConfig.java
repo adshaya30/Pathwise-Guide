@@ -37,7 +37,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                 .requestMatchers("/api/auth/**").denyAll()
-                .requestMatchers("/api/user/**").authenticated()
+                .requestMatchers("/api/user/**", "/api/saved-courses/merge").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/saved-courses", "/api/after-al/results", "/api/after-al/cutoffs/filters", "/api/after-al/eligible-courses", "/api/after-al/universities", "/api/after-al/courses/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/saved-courses", "/api/after-al/results", "/api/after-al/evaluate", "/api/after-al/compare").permitAll()
+                .requestMatchers(HttpMethod.DELETE, "/api/saved-courses/*").permitAll()
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint((req, res, ex) -> res.sendError(401))
