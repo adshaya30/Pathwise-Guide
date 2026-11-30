@@ -1,0 +1,593 @@
+package com.pathwise.backend.service;
+
+import com.pathwise.backend.dto.afteral.EligibilityResultDto;
+import com.pathwise.backend.entity.AlResult;
+import com.pathwise.backend.entity.Course;
+import com.pathwise.backend.entity.Cutoff;
+import com.pathwise.backend.entity.OlRequirement;
+import com.pathwise.backend.entity.UniCode;
+import com.pathwise.backend.repository.CourseRepository;
+import com.pathwise.backend.repository.CutoffRepository;
+import com.pathwise.backend.repository.OlRequirementRepository;
+import com.pathwise.backend.repository.UniCodeRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class EligibilityEngineServiceImpl implements EligibilityEngineService {
+
+    private static final BigDecimal HIGH_CHANCE_THRESHOLD = new BigDecimal("0.0500");
+    private static final int MAX_UGC_ATTEMPTS = 3;
+
+    private final UniCodeRepository uniCodeRepository;
+    private final CutoffRepository cutoffRepository;
+    private final CourseRepository courseRepository;
+    private final OlRequirementRepository olRequirementRepository;
+
+    @Override
+    @Transactional(readOnly = true)
+    public EligibilityResultDto evaluateEligibility(AlResult result) {
+        if (result == null) {
+            return EligibilityResultDto.builder()
+                    .isEligible(false)
+                    .ineligibilityReason("No A/L results provided.")
+                    .build();
+        }
+
+        String rawDistrict = result.getDistrict() != null ? result.getDistrict().trim() : "";
+        String normalizedDistrict = rawDistrict.toUpperCase(Locale.ROOT);
+
+        int attempt = result.getAttemptNumber() != null ? result.getAttemptNumber() : 1;
+        boolean attemptExceeded = attempt > MAX_UGC_ATTEMPTS;
+
+        boolean hasFailedAl = isGradeF(result.getSubject1Grade())
+                || isGradeF(result.getSubject2Grade())
+                || isGradeF(result.getSubject3Grade());
+
+        // UGC Regulation: Mandatory minimum 30% marks in Common General Test (CGT)
+        boolean cgtFailed = result.getCgtMarks() != null && result.getCgtMarks() < 30;
+
+        BigDecimal studentZ = result.getZScore() != null ? result.getZScore() : BigDecimal.ZERO;
+
+        // Resolve academic year from cutoffs table
+        List<Cutoff> allCutoffs = cutoffRepository.findAllByOrderByAcademicYearDescUniCodeAsc();
+        String academicYear = allCutoffs.stream()
+                .map(Cutoff::getAcademicYear)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse("2023/2024");
+
+        // Map cutoffs by uni_code for fast lookup
+        Map<String, Cutoff> cutoffsByUniCode = new HashMap<>();
+        for (Cutoff c : allCutoffs) {
+            if (academicYear.equalsIgnoreCase(c.getAcademicYear()) && c.getUniCode() != null) {
+                cutoffsByUniCode.putIfAbsent(c.getUniCode().trim().toUpperCase(Locale.ROOT), c);
+            }
+        }
+
+        // Map course metadata by ID, 3-digit Code, and normalized name
+        List<Course> allCourses = courseRepository.findAll();
+        Map<UUID, Course> courseById = new HashMap<>();
+        Map<String, Course> courseByCode = new HashMap<>();
+        Map<String, Course> courseByName = new HashMap<>();
+        for (Course crs : allCourses) {
+            if (crs.getId() != null) {
+                courseById.put(crs.getId(), crs);
+            }
+            if (crs.getCode() != null) {
+                courseByCode.putIfAbsent(crs.getCode().trim().toUpperCase(Locale.ROOT), crs);
+            }
+            if (crs.getName() != null) {
+                courseByName.putIfAbsent(normalizeKey(crs.getName()), crs);
+            }
+        }
+
+        // Map O/L requirements by course name, course code, and individual uni_codes
+        List<OlRequirement> allOlReqs = olRequirementRepository.findAll();
+        Map<String, OlRequirement> olReqsByCourse = new HashMap<>();
+        Map<String, OlRequirement> olReqsByUniCode = new HashMap<>();
+        for (OlRequirement ol : allOlReqs) {
+            if (ol.getCourseOfStudy() != null) {
+                olReqsByCourse.putIfAbsent(normalizeKey(ol.getCourseOfStudy()), ol);
+            }
+            if (ol.getUniCodes() != null) {
+                String[] tokens = ol.getUniCodes().split("[/,\\s]+");
+                for (String t : tokens) {
+                    if (!t.isBlank()) {
+                        olReqsByUniCode.putIfAbsent(t.trim().toUpperCase(Locale.ROOT), ol);
+                        String cCode = extractCourseCode(t.trim());
+                        if (!cCode.isBlank()) {
+                            olReqsByUniCode.putIfAbsent(cCode.toUpperCase(Locale.ROOT), ol);
+                        }
+                    }
+                }
+            }
+        }
+
+        List<UniCode> allUniCodes = uniCodeRepository.findAll();
+        List<EligibilityResultDto.MatchedUniCodeDto> matchedList = new ArrayList<>();
+
+        int highChance = 0;
+        int targetChance = 0;
+        int reachChance = 0;
+
+        for (UniCode uc : allUniCodes) {
+            String uCode = uc.getCode() != null ? uc.getCode().trim() : "";
+            String courseName = uc.getCourseName() != null ? uc.getCourseName().trim() : "";
+            String uniName = uc.getUniversityName() != null ? uc.getUniversityName().trim() : "";
+            String courseCodePrefix = extractCourseCode(uCode);
+
+            // Find cutoff for this uni_code and district
+            Cutoff cutoff = cutoffsByUniCode.get(uCode.toUpperCase(Locale.ROOT));
+            BigDecimal cutoffValue = null;
+            if (cutoff != null) {
+                cutoffValue = cutoff.getDistrictCutoff(normalizedDistrict);
+            }
+
+            // Cross-reference course metadata: ID -> Code -> Name
+            Course courseMeta = null;
+            if (uc.getCourseId() != null) {
+                courseMeta = courseById.get(uc.getCourseId());
+            }
+            if (courseMeta == null && !courseCodePrefix.isBlank()) {
+                courseMeta = courseByCode.get(courseCodePrefix.toUpperCase(Locale.ROOT));
+            }
+            if (courseMeta == null) {
+                courseMeta = courseByName.get(normalizeKey(courseName));
+            }
+
+            String courseStream = courseMeta != null && courseMeta.getStreamName() != null ? courseMeta.getStreamName() : "";
+            String minimumEligibility = courseMeta != null && courseMeta.getMinimumEligibility() != null ? courseMeta.getMinimumEligibility() : "";
+
+            // Check A/L subject and stream compatibility against course's minimum eligibility
+            SubjectMatchResult subjectCheck = checkSubjectCompatibility(
+                    result.getStream(),
+                    List.of(result.getSubject1() != null ? result.getSubject1() : "",
+                            result.getSubject2() != null ? result.getSubject2() : "",
+                            result.getSubject3() != null ? result.getSubject3() : ""),
+                    courseStream,
+                    courseName,
+                    courseCodePrefix,
+                    minimumEligibility
+            );
+
+            // Exclude courses that are incompatible with the student's entered stream and subjects
+            if (!subjectCheck.isCompatible()) {
+                continue;
+            }
+
+            // Check O/L requirements
+            OlRequirement olReq = olReqsByUniCode.get(uCode.toUpperCase(Locale.ROOT));
+            if (olReq == null && !courseCodePrefix.isBlank()) {
+                olReq = olReqsByUniCode.get(courseCodePrefix.toUpperCase(Locale.ROOT));
+            }
+            if (olReq == null) {
+                olReq = olReqsByCourse.get(normalizeKey(courseName));
+            }
+            if (olReq == null && courseMeta != null) {
+                if (courseMeta.getCode() != null) {
+                    olReq = olReqsByUniCode.get(courseMeta.getCode().trim().toUpperCase(Locale.ROOT));
+                }
+                if (olReq == null && courseMeta.getName() != null) {
+                    olReq = olReqsByCourse.get(normalizeKey(courseMeta.getName()));
+                }
+            }
+            if (olReq == null) {
+                String normCourse = normalizeKey(courseName);
+                for (Map.Entry<String, OlRequirement> entry : olReqsByCourse.entrySet()) {
+                    if (normCourse.contains(entry.getKey()) || entry.getKey().contains(normCourse)) {
+                        olReq = entry.getValue();
+                        break;
+                    }
+                }
+            }
+
+            boolean olMet = true;
+            List<String> olFailures = new ArrayList<>();
+            List<String> olSummaryParts = new ArrayList<>();
+
+            if (olReq != null) {
+                if (olReq.getMathematics() != null && !olReq.getMathematics().isBlank()) {
+                    String reqGrade = olReq.getMathematics().trim().toUpperCase(Locale.ROOT);
+                    olSummaryParts.add("Maths " + reqGrade);
+                    if (result.getOlMathematics() == null || isGradeLower(result.getOlMathematics(), reqGrade)) {
+                        olMet = false;
+                        olFailures.add("O/L Maths grade " + reqGrade + " required (obtained: " + (result.getOlMathematics() != null ? result.getOlMathematics() : "None") + ")");
+                    }
+                }
+                if (olReq.getEnglish() != null && !olReq.getEnglish().isBlank()) {
+                    String reqGrade = olReq.getEnglish().trim().toUpperCase(Locale.ROOT);
+                    olSummaryParts.add("English " + reqGrade);
+                    if (result.getOlEnglish() == null || isGradeLower(result.getOlEnglish(), reqGrade)) {
+                        olMet = false;
+                        olFailures.add("O/L English grade " + reqGrade + " required (obtained: " + (result.getOlEnglish() != null ? result.getOlEnglish() : "None") + ")");
+                    }
+                }
+                if (olReq.getScience() != null && !olReq.getScience().isBlank()) {
+                    String reqGrade = olReq.getScience().trim().toUpperCase(Locale.ROOT);
+                    olSummaryParts.add("Science " + reqGrade);
+                    if (result.getOlScience() == null || isGradeLower(result.getOlScience(), reqGrade)) {
+                        olMet = false;
+                        olFailures.add("O/L Science grade " + reqGrade + " required (obtained: " + (result.getOlScience() != null ? result.getOlScience() : "None") + ")");
+                    }
+                }
+                if (olReq.getSinhalaLanguage() != null && !olReq.getSinhalaLanguage().isBlank()) {
+                    String reqGrade = olReq.getSinhalaLanguage().replaceAll("[^A-Za-z]", "").toUpperCase(Locale.ROOT);
+                    olSummaryParts.add("Sinhala " + reqGrade);
+                    if (result.getOlLanguage() == null || isGradeLower(result.getOlLanguage(), reqGrade)) {
+                        olMet = false;
+                        olFailures.add("O/L Sinhala grade " + reqGrade + " required (obtained: " + (result.getOlLanguage() != null ? result.getOlLanguage() : "None") + ")");
+                    }
+                }
+                if (olReq.getTamilLanguage() != null && !olReq.getTamilLanguage().isBlank()) {
+                    String reqGrade = olReq.getTamilLanguage().replaceAll("[^A-Za-z]", "").toUpperCase(Locale.ROOT);
+                    olSummaryParts.add("Tamil " + reqGrade);
+                    if (result.getOlLanguage() == null || isGradeLower(result.getOlLanguage(), reqGrade)) {
+                        olMet = false;
+                        olFailures.add("O/L Tamil grade " + reqGrade + " required (obtained: " + (result.getOlLanguage() != null ? result.getOlLanguage() : "None") + ")");
+                    }
+                }
+            }
+
+            String olSummary = olSummaryParts.isEmpty() ? null : "Need " + String.join(", ", olSummaryParts);
+
+            // Exact cutoff Z-score check: NO +- 0.005 / 0.05 bonus manipulation
+            BigDecimal diff = null;
+            String chanceCategory = "HIGH_CHANCE";
+
+            if (cutoffValue != null) {
+                diff = studentZ.subtract(cutoffValue).setScale(4, RoundingMode.HALF_UP);
+
+                if (!subjectCheck.isCompatible() || !olMet || hasFailedAl || attemptExceeded || cgtFailed) {
+                    chanceCategory = "NOT_ELIGIBLE";
+                    reachChance++;
+                } else if (studentZ.compareTo(cutoffValue) >= 0) {
+                    if (diff.compareTo(HIGH_CHANCE_THRESHOLD) >= 0) {
+                        chanceCategory = "HIGH_CHANCE";
+                        highChance++;
+                    } else {
+                        chanceCategory = "TARGET_CHANCE";
+                        targetChance++;
+                    }
+                } else {
+                    chanceCategory = "NOT_ELIGIBLE";
+                    reachChance++;
+                }
+            } else {
+                if (!subjectCheck.isCompatible() || !olMet || hasFailedAl || attemptExceeded || cgtFailed) {
+                    chanceCategory = "NOT_ELIGIBLE";
+                    reachChance++;
+                } else {
+                    chanceCategory = "HIGH_CHANCE";
+                    highChance++;
+                }
+            }
+
+            boolean hasAptitude = Boolean.TRUE.equals(uc.getAptitudeTest());
+
+            // Strict eligibility evaluation
+            String eligibilityStatus;
+            String ineligibilityNote = null;
+
+            if (attemptExceeded) {
+                eligibilityStatus = "NOT_ELIGIBLE";
+                ineligibilityNote = "Maximum attempts (3) exceeded";
+            } else if (hasFailedAl) {
+                eligibilityStatus = "NOT_ELIGIBLE";
+                ineligibilityNote = "Minimum 3 'S' passes in G.C.E. (A/L) required";
+            } else if (cgtFailed) {
+                eligibilityStatus = "NOT_ELIGIBLE";
+                ineligibilityNote = "Common General Test score (" + result.getCgtMarks() + ") below 30% minimum";
+            } else if (!subjectCheck.isCompatible()) {
+                eligibilityStatus = "NOT_ELIGIBLE";
+                ineligibilityNote = subjectCheck.note();
+            } else if (!olMet) {
+                eligibilityStatus = "NOT_ELIGIBLE";
+                ineligibilityNote = !olFailures.isEmpty() ? String.join("; ", olFailures) : "O/L minimum requirements not met";
+            } else if (cutoffValue != null && studentZ.compareTo(cutoffValue) < 0) {
+                // Strict Z-score cutoff requirement: Candidate must meet or exceed cutoff
+                eligibilityStatus = "NOT_ELIGIBLE";
+                ineligibilityNote = String.format("Z-score (%.4f) below cutoff (%.4f)", studentZ.doubleValue(), cutoffValue.doubleValue());
+            } else if (hasAptitude) {
+                // Aptitude test degree: Candidate meets minimum eligibility, O/L, and Z-score cutoff!
+                eligibilityStatus = "NEEDS_REVIEW";
+            } else {
+                // Non-aptitude degree: Candidate meets minimum eligibility, O/L, and Z-score cutoff!
+                eligibilityStatus = "ELIGIBLE";
+            }
+
+            String duration = uc.getDuration() != null ? uc.getDuration() : (courseMeta != null && courseMeta.getDurationYears() != null ? courseMeta.getDurationYears() + " Years" : "4 Years");
+            Integer intake = uc.getIntake() != null ? uc.getIntake() : (courseMeta != null ? courseMeta.getTotalIntake() : null);
+
+            String prereqNote;
+            if (ineligibilityNote != null) {
+                prereqNote = ineligibilityNote;
+            } else if (hasAptitude) {
+                prereqNote = "Minimum Eligibility met • Mandatory Aptitude Test required";
+            } else {
+                prereqNote = "Minimum Eligibility met";
+            }
+
+            EligibilityResultDto.MatchedUniCodeDto item = EligibilityResultDto.MatchedUniCodeDto.builder()
+                    .uniCode(uCode)
+                    .courseCode(courseCodePrefix)
+                    .courseName(courseName)
+                    .degreeProgram(uc.getDegreeProgram() != null ? uc.getDegreeProgram() : courseName)
+                    .universityName(uniName)
+                    .stream(courseMeta != null && courseMeta.getStreamName() != null ? courseMeta.getStreamName() : result.getStream())
+                    .mediumOfInstruction("English / Bilingual")
+                    .district(rawDistrict)
+                    .academicYear(academicYear)
+                    .cutoffZScore(cutoffValue)
+                    .studentZScore(studentZ)
+                    .zScoreDifference(diff)
+                    .chanceCategory(chanceCategory)
+                    .eligibilityStatus(eligibilityStatus)
+                    .selectionMethod(cutoffValue != null ? "MERIT_AND_DISTRICT" : "ALL_ISLAND_MERIT_ONLY")
+                    .hasAptitudeTest(hasAptitude)
+                    .prerequisitesMet(prereqNote)
+                    .olRequirementsMet(olMet)
+                    .olRequirementsSummary(olSummary)
+                    .proposedIntake(intake)
+                    .disadvantagedQuotaApplied(false)
+                    .durationYears(duration)
+                    .durationLabel(duration)
+                    .facultyOrSelection(uniName)
+                    .alPrerequisitesSummary(minimumEligibility.isBlank() ? null : minimumEligibility)
+                    .alMinimumGrade("3 S passes in approved A/L subjects")
+                    .aptitudeTestNotes(hasAptitude ? "Requires passing the official University Aptitude Test" : null)
+                    .build();
+
+            matchedList.add(item);
+        }
+
+        // Sort: HIGH_CHANCE first, then TARGET_CHANCE, then REACH_CHANCE
+        matchedList.sort(
+                Comparator.comparingInt((EligibilityResultDto.MatchedUniCodeDto m) -> chanceRank(m.getChanceCategory()))
+                        .thenComparing(EligibilityResultDto.MatchedUniCodeDto::getZScoreDifference, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(EligibilityResultDto.MatchedUniCodeDto::getCourseName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+        );
+
+        boolean overallEligible = !attemptExceeded && !hasFailedAl && !cgtFailed;
+        String ineligibilityReason = null;
+        if (attemptExceeded) {
+            ineligibilityReason = "Maximum number of attempts (3) for state university admissions exceeded.";
+        } else if (hasFailedAl) {
+            ineligibilityReason = "Minimum 3 'S' passes in G.C.E. (A/L) required for university admission.";
+        } else if (cgtFailed) {
+            ineligibilityReason = "Common General Test score (" + result.getCgtMarks() + ") is below the mandatory minimum of 30 marks required by the UGC.";
+        }
+
+        String summaryMessage = String.format(
+                "Evaluated %d university degree programmes for district %s (Z-Score: %.4f). Found %d high chance and %d target matches.",
+                matchedList.size(), rawDistrict, studentZ.doubleValue(), highChance, targetChance
+        );
+
+        return EligibilityResultDto.builder()
+                .isEligible(overallEligible)
+                .ineligibilityReason(ineligibilityReason)
+                .district(rawDistrict)
+                .studentDistrict(rawDistrict)
+                .stream(result.getStream())
+                .studentStream(result.getStream())
+                .studentZScore(studentZ)
+                .attemptNumber(attempt)
+                .isDisadvantagedDistrict(false)
+                .totalEligibleUniCodes(matchedList.size())
+                .totalEligibleCourses(matchedList.size())
+                .highChanceCount(highChance)
+                .moderateChanceCount(targetChance)
+                .targetChanceCount(targetChance)
+                .reachChanceCount(reachChance)
+                .academicYear(academicYear)
+                .eligibleUniCodes(matchedList)
+                .eligibleCourses(matchedList)
+                .summaryMessage(summaryMessage)
+                .build();
+    }
+
+    private static int chanceRank(String chance) {
+        if ("HIGH_CHANCE".equalsIgnoreCase(chance)) return 1;
+        if ("TARGET_CHANCE".equalsIgnoreCase(chance)) return 2;
+        if ("REACH_CHANCE".equalsIgnoreCase(chance)) return 3;
+        return 4; // NOT_ELIGIBLE
+    }
+
+    private record SubjectMatchResult(boolean isCompatible, String note) {}
+
+    private SubjectMatchResult checkSubjectCompatibility(
+            String studentStream,
+            List<String> studentSubjects,
+            String courseStream,
+            String courseName,
+            String courseCodePrefix,
+            String courseMinimumEligibility
+    ) {
+        String cStream = courseStream != null ? courseStream.trim().toLowerCase(Locale.ROOT) : "";
+        String cName = courseName != null ? courseName.trim().toLowerCase(Locale.ROOT) : "";
+        String sStream = studentStream != null ? studentStream.trim().toLowerCase(Locale.ROOT) : "";
+        String code = courseCodePrefix != null ? courseCodePrefix.trim() : "";
+        String cPrereq = courseMinimumEligibility != null ? courseMinimumEligibility.trim().toLowerCase(Locale.ROOT) : "";
+
+        // If no subjects entered, allow
+        if (studentSubjects == null || studentSubjects.stream().allMatch(String::isBlank)) {
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        List<String> subjs = studentSubjects.stream()
+                .filter(Objects::nonNull)
+                .map(s -> s.trim().toLowerCase(Locale.ROOT))
+                .toList();
+
+        boolean hasBio = subjs.stream().anyMatch(s -> s.contains("bio") || s.contains("agricultural science"));
+        boolean hasChem = subjs.stream().anyMatch(s -> s.contains("chem"));
+        boolean hasPhys = subjs.stream().anyMatch(s -> s.contains("phys"));
+        boolean hasMath = subjs.stream().anyMatch(s -> s.contains("math"));
+        boolean hasEt = subjs.stream().anyMatch(s -> s.contains("engineering tech") || s.contains("et"));
+        boolean hasBst = subjs.stream().anyMatch(s -> s.contains("biosystems") || s.contains("bio-systems") || s.contains("bst"));
+        boolean hasSft = subjs.stream().anyMatch(s -> s.contains("science for tech") || s.contains("sft"));
+        boolean hasCommerceSubj = subjs.stream().anyMatch(s -> s.contains("account") || s.contains("business") || s.contains("econ") || s.contains("statistic"));
+
+        // Direct Minimum Eligibility Text Inspection (connecting student's entered subjects)
+        if (!cPrereq.isBlank()) {
+            if ((cPrereq.contains("engineering technology") || cPrereq.contains("(et)")) && !hasEt) {
+                return new SubjectMatchResult(false, "Requires Engineering Technology (ET) in G.C.E. (A/L)");
+            }
+            if ((cPrereq.contains("science for technology") || cPrereq.contains("(sft)")) && !hasSft) {
+                return new SubjectMatchResult(false, "Requires Science for Technology (SFT) in G.C.E. (A/L)");
+            }
+            if ((cPrereq.contains("biosystems technology") || cPrereq.contains("(bst)")) && !hasBst) {
+                return new SubjectMatchResult(false, "Requires Biosystems Technology (BST) in G.C.E. (A/L)");
+            }
+            if (cPrereq.contains("combined mathematics") && !hasMath) {
+                return new SubjectMatchResult(false, "Requires Combined Mathematics in G.C.E. (A/L)");
+            }
+            if (cPrereq.contains("physics") && !hasPhys && !cPrereq.contains("or physics")) {
+                return new SubjectMatchResult(false, "Requires Physics in G.C.E. (A/L)");
+            }
+            if (cPrereq.contains("chemistry") && !hasChem && !cPrereq.contains("or chemistry")) {
+                return new SubjectMatchResult(false, "Requires Chemistry in G.C.E. (A/L)");
+            }
+            if (cPrereq.contains("biology") && !hasBio && !cPrereq.contains("or biology")) {
+                return new SubjectMatchResult(false, "Requires Biology in G.C.E. (A/L)");
+            }
+        }
+
+        // 1. Medicine (001), Dental Surgery (002), Veterinary Science (003)
+        if ("001".equals(code) || "002".equals(code) || "003".equals(code)
+                || cName.contains("medicine") || cName.contains("dental") || cName.contains("veterinary")) {
+            if (!hasBio || !hasChem) {
+                return new SubjectMatchResult(false, "Requires Biology and Chemistry (Biological Science stream)");
+            }
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        // 2. Engineering (008, 009, 010)
+        if ("008".equals(code) || "009".equals(code) || "010".equals(code)
+                || (cName.contains("engineering") && !cName.contains("technology") && !cName.contains("software") && !cName.contains("facilities") && !cName.contains("green"))) {
+            if (!hasMath || !hasPhys) {
+                return new SubjectMatchResult(false, "Requires Combined Mathematics and Physics (Physical Science stream)");
+            }
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        // 3. Biochemistry & Molecular Biology (058)
+        if ("058".equals(code) || cName.contains("biochemistry") || cName.contains("molecular biology")) {
+            if (!hasBio || !hasChem) {
+                return new SubjectMatchResult(false, "Requires Biology and Chemistry (Biological Science stream)");
+            }
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        // 4. Allied Health: Nursing (037), Pharmacy (051), MLT (052), Radiography (053), Physiotherapy (054), Speech & Hearing (083)
+        if ("037".equals(code) || "051".equals(code) || "052".equals(code) || "053".equals(code) || "054".equals(code) || "083".equals(code)
+                || cName.contains("nursing") || cName.contains("pharmacy") || cName.contains("medical laboratory")
+                || cName.contains("radiography") || cName.contains("physiotherapy") || cName.contains("speech & hearing")) {
+            if (!hasBio && !sStream.contains("biological")) {
+                return new SubjectMatchResult(false, "Requires Biology in G.C.E. (A/L) (Biological Science stream)");
+            }
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        // 5. Biological Science (014), Agriculture (007), Food Science (035, 036), Animal Science (084), Fisheries (087)
+        if ("014".equals(code) || "007".equals(code) || "035".equals(code) || "036".equals(code) || "084".equals(code) || "087".equals(code)
+                || cStream.contains("biological science") || cStream.contains("agriculture") || cStream.contains("indigenous medicine")) {
+            if (!hasBio && !sStream.contains("biological")) {
+                return new SubjectMatchResult(false, "Requires Biology / Agricultural Science (Biological Science stream)");
+            }
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        // 6. Physical Science (013), Surveying Science (015), Computer Science (012, 099)
+        if ("013".equals(code) || "015".equals(code) || "012".equals(code) || "099".equals(code)
+                || cStream.contains("physical science") || cName.contains("physical science") || cName.contains("surveying")) {
+            if (!hasMath && !sStream.contains("physical")) {
+                return new SubjectMatchResult(false, "Requires Combined Mathematics (Physical Science stream)");
+            }
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        // 7. Engineering Technology (080, 081)
+        if ("080".equals(code) || "081".equals(code)
+                || cStream.contains("engineering technology") || (cName.contains("engineering technology") && !cName.contains("management"))) {
+            if (!hasEt && !sStream.contains("technology")) {
+                return new SubjectMatchResult(false, "Requires Engineering Technology (ET) and Science for Technology (SFT)");
+            }
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        // 8. Biosystems Technology (082)
+        if ("082".equals(code) || cStream.contains("biosystems technology") || cName.contains("biosystems")) {
+            if (!hasBst && !sStream.contains("technology")) {
+                return new SubjectMatchResult(false, "Requires Biosystems Technology (BST) and Science for Technology (SFT)");
+            }
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        // 9. Core Commerce / Management degrees (016, 017, 018)
+        if ("016".equals(code) || "017".equals(code) || "018".equals(code)
+                || cStream.contains("commerce") || cName.contains("accountancy") || cName.contains("finance")) {
+            if (!hasCommerceSubj && !sStream.contains("commerce")) {
+                return new SubjectMatchResult(false, "Requires Commerce stream subjects (Accounting/Business/Economics)");
+            }
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        // 10. Arts (019, 020)
+        if (("019".equals(code) || "020".equals(code) || cStream.contains("arts"))
+                && !cName.contains("information") && !cName.contains("design") && !cName.contains("architecture")) {
+            if (!sStream.contains("arts") && !sStream.contains("other")) {
+                return new SubjectMatchResult(false, "Requires Arts stream subjects");
+            }
+            return new SubjectMatchResult(true, "Minimum Eligibility met");
+        }
+
+        // 11. Open / All-Island Degrees (Law 025, Architecture 023, Design 024, MIT 027, ICT 038, IS 096, Facilities Mgt 056, Sports Science 074, Translation 098, Software Eng 114, Green Tech 095)
+        return new SubjectMatchResult(true, "Minimum Eligibility met");
+    }
+
+    private static boolean isGradeF(String grade) {
+        return grade != null && "F".equalsIgnoreCase(grade.trim());
+    }
+
+    private static boolean isGradeLower(String studentGrade, String requiredGrade) {
+        if (studentGrade == null || requiredGrade == null || requiredGrade.isBlank()) return false;
+        int sVal = gradeValue(studentGrade.trim().toUpperCase(Locale.ROOT));
+        int rVal = gradeValue(requiredGrade.trim().toUpperCase(Locale.ROOT));
+        return sVal < rVal;
+    }
+
+    private static int gradeValue(String grade) {
+        return switch (grade) {
+            case "A" -> 4;
+            case "B" -> 3;
+            case "C" -> 2;
+            case "S" -> 1;
+            default -> 0;
+        };
+    }
+
+    private static String extractCourseCode(String uniCode) {
+        if (uniCode == null || uniCode.length() < 3) return uniCode;
+        StringBuilder sb = new StringBuilder();
+        for (char ch : uniCode.toCharArray()) {
+            if (Character.isDigit(ch)) sb.append(ch);
+            else break;
+        }
+        return sb.length() > 0 ? sb.toString() : uniCode;
+    }
+
+    private static String normalizeKey(String str) {
+        if (str == null) return "";
+        return str.trim().toUpperCase(Locale.ROOT)
+                .replaceAll("[^A-Z0-9]", "");
+    }
+}
