@@ -13,7 +13,6 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/user")
 @RequiredArgsConstructor
-@CrossOrigin(origins = {"http://localhost:3000", "http://localhost:5173"}, allowCredentials = "true")
 @Slf4j
 public class UserController {
 
@@ -21,21 +20,18 @@ public class UserController {
 
     @GetMapping("/preference")
     public ResponseEntity<UserLanguageDto> getUserPreference(
-            @RequestParam(required = false) String email,
-            @RequestHeader(value = "X-User-Email", required = false) String headerEmail
+            java.security.Principal principal
     ) {
-        String effectiveEmail = (email != null && !email.isBlank()) ? email : headerEmail;
+        String effectiveEmail = principal.getName();
         return ResponseEntity.ok(userService.getUserPreference(effectiveEmail));
     }
 
     @PutMapping("/language")
     public ResponseEntity<UserLanguageDto> updateUserLanguage(
             @Valid @RequestBody UserLanguageDto request,
-            @RequestHeader(value = "X-User-Email", required = false) String headerEmail
+            java.security.Principal principal
     ) {
-        String effectiveEmail = (request.getEmail() != null && !request.getEmail().isBlank())
-                ? request.getEmail()
-                : headerEmail;
+        String effectiveEmail = principal.getName();
         UserLanguageDto updated = userService.updateUserLanguage(effectiveEmail, request.getPreferredLanguage());
         return ResponseEntity.ok(updated);
     }
