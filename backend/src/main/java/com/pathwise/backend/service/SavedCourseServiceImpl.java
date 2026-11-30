@@ -93,11 +93,15 @@ public class SavedCourseServiceImpl implements SavedCourseService {
         List<SavedCourse> anonCourses = savedCourseRepository.findByAnonymousIdOrderBySavedAtDesc(anonymousId);
         int merged = 0;
         for (SavedCourse sc : anonCourses) {
+            if (sc.getUserEmail() != null) continue;
             Optional<SavedCourse> userExisting = savedCourseRepository.findByUserEmailAndUniCode(userEmail, sc.getUniCode());
             if (userExisting.isEmpty()) {
                 sc.setUserEmail(userEmail);
+                sc.setAnonymousId(null);
                 savedCourseRepository.save(sc);
                 merged++;
+            } else {
+                savedCourseRepository.delete(sc);
             }
         }
         return merged;
