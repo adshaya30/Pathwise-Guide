@@ -63,7 +63,7 @@ public class GeminiExtractionServiceTest {
                 .findFirst()
                 .orElse(null);
         assertNotNull(uniItem);
-        assertEquals("010M", uniItem.get("code"));
+        assertEquals("010G", uniItem.get("code"));
         assertEquals("Engineering (TM) - Textile & Apparel Engineering", uniItem.get("courseName"));
         assertEquals("University of Moratuwa", uniItem.get("universityName"));
         assertEquals(98, uniItem.get("intake"));
@@ -111,7 +111,7 @@ public class GeminiExtractionServiceTest {
                 .orElse(null);
         assertNotNull(archUni);
         assertEquals(true, archUni.get("aptitudeTest"));
-        assertEquals("035M", archUni.get("code"));
+        assertEquals("035G", archUni.get("code"));
         assertEquals("05 years", archUni.get("duration"));
 
         // Check Arts multi-university
@@ -159,7 +159,7 @@ public class GeminiExtractionServiceTest {
                 .orElse(null);
         assertNotNull(colomboMed, "Should extract Colombo Medicine");
         assertEquals(224, colomboMed.get("intake"));
-        assertEquals("001C", colomboMed.get("code"));
+        assertEquals("001A", colomboMed.get("code"));
 
         Map<String, Object> colomboBio = items.stream()
                 .filter(i -> "University of Colombo".equals(i.get("universityName")) && "Biological Science".equals(i.get("courseName")))
@@ -167,7 +167,7 @@ public class GeminiExtractionServiceTest {
                 .orElse(null);
         assertNotNull(colomboBio, "Should extract Colombo Biological Science");
         assertEquals(155, colomboBio.get("intake"));
-        assertEquals("006C", colomboBio.get("code"));
+        assertEquals("006A", colomboBio.get("code"));
 
         Map<String, Object> colomboPhys = items.stream()
                 .filter(i -> "University of Colombo".equals(i.get("universityName")) && "Physical Science".equals(i.get("courseName")))
@@ -175,7 +175,7 @@ public class GeminiExtractionServiceTest {
                 .orElse(null);
         assertNotNull(colomboPhys, "Should extract Colombo Physical Science");
         assertEquals(300, colomboPhys.get("intake"));
-        assertEquals("009C", colomboPhys.get("code"));
+        assertEquals("009A", colomboPhys.get("code"));
 
         // Verify University of Sri Jayewardenepura items
         Map<String, Object> sjpMed = items.stream()
@@ -184,7 +184,7 @@ public class GeminiExtractionServiceTest {
                 .orElse(null);
         assertNotNull(sjpMed, "Should extract USJ Medicine");
         assertEquals(194, sjpMed.get("intake"));
-        assertEquals("001J", sjpMed.get("code"));
+        assertEquals("001C", sjpMed.get("code"));
 
         // Verify University of Peradeniya items
         Map<String, Object> peraMed = items.stream()
@@ -193,6 +193,6 @@ public class GeminiExtractionServiceTest {
                 .orElse(null);
         assertNotNull(peraMed, "Should extract Peradeniya Medicine");
         assertEquals(238, peraMed.get("intake"));
-        assertEquals("001P", peraMed.get("code"));
+        assertEquals("001B", peraMed.get("code"));
     }
 }

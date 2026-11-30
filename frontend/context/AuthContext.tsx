@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { authApiService, type UserDto, type AuthResponseDto } from '@/services/authApiService';
 import { queryClient } from '@/lib/queryClient';
 import { notify } from '@/lib/notifications';
@@ -25,23 +25,19 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const DEFAULT_AUTH_USER: UserDto = {
-  id: 'admin-user',
-  email: '2003adshaya@gmail.com',
-  fullName: 'Adshaya (Administrator)',
-  role: 'ADMIN',
-  emailVerified: true,
-  accountLocked: false,
-};
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<UserDto | null>(() => {
-    return authApiService.getStoredUser();
-  });
-  const [isLoading, setIsLoading] = useState(false);
-
-  const isAuthenticated = Boolean(user && authApiService.getStoredToken());
-  const isAdmin = Boolean(user?.role === 'ADMIN' || user?.email?.toLowerCase() === '2003adshaya@gmail.com');
+  const [user, setUser] = useState<UserDto | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    authApiService.refreshToken().then(data => {
+      if (active) setUser(data?.user ?? null);
+    }).finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
+  }, []);
+  const isAuthenticated = Boolean(user);
+  const isAdmin = Boolean(isAuthenticated && user?.role === 'ADMIN');
   const sessionWarning = false;
   const sessionExpired = false;
   const warningSecondsLeft = 120;
@@ -73,21 +69,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         description: `Welcome back, ${data.user.fullName || data.user.email}!`,
       });
       return data;
-    } catch (err: any) {
-      // If backend is offline or project deleted, log in with default admin user
-      const mockAuth: AuthResponseDto = {
-        accessToken: 'mock-access-token',
-        refreshToken: 'mock-refresh-token',
-        tokenType: 'Bearer',
-        expiresIn: 86400,
-        user: { ...DEFAULT_AUTH_USER, email: email || DEFAULT_AUTH_USER.email },
-      };
-      authApiService.saveAuth(mockAuth);
-      setUser(mockAuth.user);
-      notify.info('Signed in (Local Mode)', {
-        description: `Active session for ${mockAuth.user.email}`,
-      });
-      return mockAuth;
     } finally {
       setIsLoading(false);
     }
@@ -101,20 +82,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         description: 'Welcome to PathWise! Please verify your email.',
       });
       return data;
-    } catch (err: any) {
-      const mockAuth: AuthResponseDto = {
-        accessToken: 'mock-access-token',
-        refreshToken: 'mock-refresh-token',
-        tokenType: 'Bearer',
-        expiresIn: 86400,
-        user: { ...DEFAULT_AUTH_USER, email },
-      };
-      authApiService.saveAuth(mockAuth);
-      setUser(mockAuth.user);
-      notify.info('Account created (Local Mode)', {
-        description: `Registered demo session for ${email}`,
-      });
-      return mockAuth;
     } finally {
       setIsLoading(false);
     }
@@ -125,23 +92,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const data = await authApiService.verifyOtp(email, otp, type);
       queryClient.clear();
-      setUser(data.user);
+      setUser(null);
       notify.success('Verification successful', {
         description: 'Your account has been verified.',
       });
       return data;
-    } catch {
-      const mockAuth: AuthResponseDto = {
-        accessToken: 'mock-access-token',
-        refreshToken: 'mock-refresh-token',
-        tokenType: 'Bearer',
-        expiresIn: 86400,
-        user: { ...DEFAULT_AUTH_USER, email },
-      };
-      authApiService.saveAuth(mockAuth);
-      setUser(mockAuth.user);
-      notify.info('Code verified (Local Mode)');
-      return mockAuth;
     } finally {
       setIsLoading(false);
     }
@@ -154,11 +109,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         description: 'Please check your email inbox for the new code.',
       });
       return msg;
-    } catch {
-      notify.info('Verification code resent', {
-        description: 'A new code has been dispatched to your email.',
-      });
-      return 'OTP sent successfully (offline mode).';
+    } catch (error) {
+      throw error;
     }
   };
 
@@ -169,11 +121,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         description: 'Check your email inbox for reset instructions.',
       });
       return res;
-    } catch {
-      notify.info('Password reset instructions sent', {
-        description: 'If an account exists for this email, reset instructions were dispatched.',
-      });
-      return 'Password reset link sent (offline mode).';
+    } catch (error) {
+      throw error;
     }
   };
 
@@ -184,11 +133,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         description: 'You can now sign in with your new password.',
       });
       return res;
-    } catch {
-      notify.success('Password updated successfully', {
-        description: 'Your password has been reset. You can now sign in.',
-      });
-      return 'Password reset successful (offline mode).';
+    } catch (error) {
+      throw error;
     }
   };
 
