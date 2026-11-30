@@ -17,16 +17,8 @@ public class UserService {
     private final TranslationService translationService;
 
     public UserLanguageDto getUserPreference(String email) {
-        String userEmail = (email != null && !email.isBlank()) ? email.trim().toLowerCase() : "2003adshaya@gmail.com";
-        User user = userRepository.findByEmail(userEmail).orElseGet(() -> {
-            User newUser = User.builder()
-                    .email(userEmail)
-                    .fullName("Student User")
-                    .role("USER")
-                    .preferredLanguage("en")
-                    .build();
-            return userRepository.save(newUser);
-        });
+        String userEmail = java.util.Objects.requireNonNull(email).trim().toLowerCase(java.util.Locale.ROOT);
+        User user = userRepository.findByEmail(userEmail).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED));
 
         return UserLanguageDto.builder()
                 .email(user.getEmail())
@@ -36,16 +28,10 @@ public class UserService {
 
     @Transactional
     public UserLanguageDto updateUserLanguage(String email, String language) {
-        String userEmail = (email != null && !email.isBlank()) ? email.trim().toLowerCase() : "2003adshaya@gmail.com";
+        String userEmail = java.util.Objects.requireNonNull(email).trim().toLowerCase(java.util.Locale.ROOT);
         String validLanguage = translationService.sanitizeLanguage(language);
 
-        User user = userRepository.findByEmail(userEmail).orElseGet(() -> {
-            return User.builder()
-                    .email(userEmail)
-                    .fullName("Student User")
-                    .role("USER")
-                    .build();
-        });
+        User user = userRepository.findByEmail(userEmail).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED));
 
         user.setPreferredLanguage(validLanguage);
         User saved = userRepository.save(user);
