@@ -92,7 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const data = await authApiService.verifyOtp(email, otp, type);
       queryClient.clear();
-      setUser(data.user);
+      setUser(null);
       notify.success('Verification successful', {
         description: 'Your account has been verified.',
       });
