@@ -51,8 +51,8 @@ async function post<T>(path: string, body: object): Promise<ApiResponse<T>> {
   return result;
 }
 export const authApiService = {
-  async login(email: string, password: string, rememberMe = false): Promise<AuthResponseDto> {
-    const result = await post<AuthResponseDto>('/login', {email,password,rememberMe});
+  async login(email: string, password: string, rememberMe = false, otp?: string): Promise<AuthResponseDto> {
+    const result = await post<AuthResponseDto>('/login', {email,password,rememberMe,otp});
     if (!result.data?.user) throw new AuthenticationError();
     this.saveAuth(result.data); return result.data;
   },
