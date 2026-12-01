@@ -140,7 +140,7 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgot(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
-        users.findByEmail(email).filter(u -> u.isEmailVerified() && !u.isAccountLocked() && u.getPasswordHash() != null)
+        users.findByEmail(email).filter(u -> !u.isAccountLocked() && (u.isEmailVerified() || (u.getPasswordHash() == null && "USER".equals(u.getRole()))))
             .ifPresent(u -> challenges.issue(u.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.PASSWORD_RESET));
         return ResponseEntity.ok(Map.of("success", true, "message", "If eligible, password reset instructions will be sent."));
     }
@@ -153,9 +153,10 @@ public class AuthController {
         if (password.length() < 15 || password.length() > 128)
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Password must contain 15 to 128 characters"));
         var user = users.findByEmail(email).orElse(null);
-        if (user == null || !user.isEmailVerified() || user.isAccountLocked() ||
+        if (user == null || user.isAccountLocked() || (!user.isEmailVerified() && !(user.getPasswordHash() == null && "USER".equals(user.getRole()))) ||
             !challenges.consume(user.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.PASSWORD_RESET, body.get("otp"))) return invalid();
         user.setPasswordHash(passwords.encode(password));
+        user.setEmailVerified(true);
         users.save(user);
         sessionRepository.findByPrincipalName(email).keySet().forEach(sessionRepository::deleteById);
         return ResponseEntity.ok(Map.of("success", true, "message", "Password updated. Please sign in."));
