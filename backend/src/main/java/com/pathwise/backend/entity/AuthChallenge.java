@@ -29,5 +29,5 @@ public class AuthChallenge {
     private Instant consumedAt;
     @Version
     private long version;
-    public enum Purpose { EMAIL_VERIFICATION, PASSWORD_RESET }
+    public enum Purpose { EMAIL_VERIFICATION, PASSWORD_RESET, ADMIN_LOGIN }
 }
