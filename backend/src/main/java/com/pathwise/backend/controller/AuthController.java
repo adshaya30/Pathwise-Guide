@@ -19,13 +19,15 @@ import java.util.Locale;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final UserRepository users;
+    private final com.pathwise.backend.service.GuestMigrationService guestMigration;
     private final org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository;
     private final com.pathwise.backend.service.AuthChallengeService challenges;
     private final UserDetailsService details;
     private final PasswordEncoder passwords;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges, org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository) {
+    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges, org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository, com.pathwise.backend.service.GuestMigrationService guestMigration) {
+        this.guestMigration = guestMigration;
         this.sessionRepository = sessionRepository;
         this.challenges = challenges;
         this.users = users;
@@ -57,10 +59,11 @@ public class AuthController {
             }
             var old = request.getSession(false);
             String guestId = old == null || old.getAttribute("SPRING_SECURITY_CONTEXT") != null ? null : (String) old.getAttribute("pathwiseGuestId");
+            guestMigration.migrate(email, guestId);
             if (old != null) old.invalidate();
             var fresh = request.getSession(true);
             fresh.setMaxInactiveInterval(1800);
-            if (guestId != null) fresh.setAttribute("pathwiseGuestId", guestId);
+            
             var context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user.getUsername(), null, user.getAuthorities()));
             SecurityContextHolder.setContext(context);
@@ -95,6 +98,7 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("success", true, "message", "Logged out"));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
@@ -110,6 +114,7 @@ public class AuthController {
             "data", Map.of("user", Map.of("id", user.getId().toString(), "email", email, "role", "USER", "emailVerified", false, "accountLocked", false))));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PostMapping("/verify-otp")
     public ResponseEntity<?> verify(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
