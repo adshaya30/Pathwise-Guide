@@ -46,6 +46,15 @@ public class AuthController {
         try {
             var user = details.loadUserByUsername(email);
             if (!passwords.matches(password, user.getPassword())) return invalid();
+            if (user.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
+                var account = users.findByEmail(email).orElseThrow();
+                String otp = body.get("otp");
+                if (otp == null || otp.isBlank()) {
+                    challenges.issue(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN);
+                    return ResponseEntity.status(428).body(Map.of("success", false, "message", "ADMIN_OTP_REQUIRED"));
+                }
+                if (!challenges.consume(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN, otp)) return invalid();
+            }
             var old = request.getSession(false);
             String guestId = old == null || old.getAttribute("SPRING_SECURITY_CONTEXT") != null ? null : (String) old.getAttribute("pathwiseGuestId");
             if (old != null) old.invalidate();
