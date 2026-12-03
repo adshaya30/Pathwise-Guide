@@ -39,4 +39,18 @@ class SecurityAuthorizationTest {
         MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build()
             .perform(get("/api/user/preference")).andExpect(status().isUnauthorized());
     }
+    @Test
+    void studentCannotIndexHandbook() throws Exception {
+        MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build()
+            .perform(post("/api/advisor/index/00000000-0000-0000-0000-000000000001")
+                .with(user("student@example.test").roles("USER")).with(csrf()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void guestChatRequiresCsrf() throws Exception {
+        MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build()
+            .perform(post("/api/chat/message").contentType("application/json").content("{}"))
+            .andExpect(status().isForbidden());
+    }
 }
