@@ -15,7 +15,6 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/advisor")
 @RequiredArgsConstructor
-@CrossOrigin
 public class AdvisorController {
 
     private final HybridAdvisorService hybridAdvisorService;
