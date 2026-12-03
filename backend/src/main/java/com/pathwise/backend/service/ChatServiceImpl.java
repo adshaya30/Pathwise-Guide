@@ -150,7 +150,7 @@ public class ChatServiceImpl implements ChatService {
     @Transactional(readOnly = true)
     public List<ChatMessageDto> getSessionHistory(String sessionId, String userEmail, String anonymousId) {
         if (sessionId == null || sessionId.isBlank()) return List.of();
-        List<ChatMessage> list = chatMessageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId);
+        List<ChatMessage> list = userEmail != null ? chatMessageRepository.findBySessionIdAndUserEmailOrderByCreatedAtAsc(sessionId, userEmail) : anonymousId != null ? chatMessageRepository.findBySessionIdAndAnonymousIdAndUserEmailIsNullOrderByCreatedAtAsc(sessionId, anonymousId) : List.of();
         DateTimeFormatter dtf = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
         return list.stream()
                 .map(m -> ChatMessageDto.builder()
@@ -167,7 +167,8 @@ public class ChatServiceImpl implements ChatService {
     @Transactional
     public void clearSession(String sessionId, String userEmail, String anonymousId) {
         if (sessionId != null && !sessionId.isBlank()) {
-            chatMessageRepository.deleteBySessionId(sessionId);
+            if (userEmail != null) chatMessageRepository.deleteBySessionIdAndUserEmail(sessionId, userEmail);
+            else if (anonymousId != null) chatMessageRepository.deleteBySessionIdAndAnonymousIdAndUserEmailIsNull(sessionId, anonymousId);
         }
     }
 }
