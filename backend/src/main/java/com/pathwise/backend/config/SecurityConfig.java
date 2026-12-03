@@ -29,7 +29,7 @@ public class SecurityConfig {
             .logout(logout -> logout.disable())
             .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/admin/**", "/api/advisor/index/**", "/api/advisor/stats").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/health", "/api/health/**", "/api/courses/**",
                     "/api/universities/**", "/api/academic/**", "/api/after-al/cutoffs",
                     "/api/after-al/filters", "/api/auth/csrf").permitAll()
@@ -41,6 +41,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/saved-courses", "/api/after-al/results", "/api/after-al/cutoffs/filters", "/api/after-al/eligible-courses", "/api/after-al/universities", "/api/after-al/courses/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/saved-courses", "/api/after-al/results", "/api/after-al/evaluate", "/api/after-al/compare").permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/saved-courses/*").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/advisor/chat", "/api/chat/message", "/api/chat/stream").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/chat/history/*").permitAll()
+                .requestMatchers(HttpMethod.DELETE, "/api/chat/session/*").permitAll()
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint((req, res, ex) -> res.sendError(401))
