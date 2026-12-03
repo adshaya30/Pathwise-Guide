@@ -1,4 +1,5 @@
 'use client';
+import { useTranslation } from 'react-i18next';
 
 import React, { useState } from 'react';
 import { Mail, ArrowLeft, Loader2, KeyRound } from 'lucide-react';
@@ -8,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
 export function ForgotPasswordPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { forgotPassword, isLoading } = useAuth();
   const toast = useToast();
@@ -20,11 +22,11 @@ export function ForgotPasswordPage() {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!email.trim()) {
-      setEmailError('Email address is required');
+      setEmailError(t('authUi.k19'));
       return;
     }
     if (!emailRegex.test(email.trim())) {
-      setEmailError('Please enter a valid email address');
+      setEmailError(t('authUi.k20'));
       return;
     }
 
@@ -50,7 +52,7 @@ export function ForgotPasswordPage() {
         className="absolute top-6 left-6 flex items-center gap-2 text-secondary hover:text-text-main text-sm font-medium transition-colors"
       >
         <ArrowLeft size={16} />
-        Back to Login
+        {t('authUi.k1')}
       </Link>
 
       <div className="w-full max-w-[460px] flex flex-col">
@@ -60,7 +62,7 @@ export function ForgotPasswordPage() {
 
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-main mb-2 tracking-tight font-heading">
-            Forgot password?
+            {t('authUi.k9')}
           </h1>
           <p className="text-secondary text-[15px]">
             No worries, enter your account email and we'll send you a 6-digit recovery code.
@@ -69,7 +71,7 @@ export function ForgotPasswordPage() {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
           <InputField
-            label="Email address"
+            label={t('authUi.k5')}
             type="email"
             required
             value={email}
@@ -90,10 +92,10 @@ export function ForgotPasswordPage() {
             {isLoading ? (
               <>
                 <Loader2 size={18} className="animate-spin" />
-                <span>Sending code...</span>
+                <span>{t('authUi.k35')}</span>
               </>
             ) : (
-              'Send Recovery Code'
+              t('authUi.k34')
             )}
           </button>
         </form>
@@ -102,7 +104,7 @@ export function ForgotPasswordPage() {
           <p className="text-sm text-secondary">
             Remembered your password?{' '}
             <Link to="/login" className="text-deep-blue font-semibold hover:underline">
-              Log in
+              {t('authUi.k10')}
             </Link>
           </p>
         </div>
