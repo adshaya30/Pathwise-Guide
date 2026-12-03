@@ -175,7 +175,8 @@ public class GeminiExtractionServiceTest {
                 .orElse(null);
         assertNotNull(colomboPhys, "Should extract Colombo Physical Science");
         assertEquals(300, colomboPhys.get("intake"));
-        assertEquals("009A", colomboPhys.get("code"));
+        // UGC Admissions Handbook 2025/2026, printed page 143: Physical Science, Colombo.
+        assertEquals("013A", colomboPhys.get("code"));
 
         // Verify University of Sri Jayewardenepura items
         Map<String, Object> sjpMed = items.stream()

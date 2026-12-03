@@ -24,13 +24,14 @@ export interface ApiResponse<T> {
 }
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8088/api';
-const AUTH_API_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || `${API_BASE_URL}/auth`;
+const configuredAuthUrl = (process.env.NEXT_PUBLIC_AUTH_API_URL || `${API_BASE_URL}/auth`).replace(/\/+$/, '');
+const AUTH_API_URL = configuredAuthUrl.replace(/^(https?:\/\/[^/]+)\/auth$/, '$1/api/auth');
 let currentUser: UserDto | null = null;
 export class AuthenticationError extends Error {
   readonly status = 401;
   constructor() { super('Your session has expired. Please log in again.'); }
 }
-async function sessionFetch(input: RequestInfo | URL, options: RequestInit = {}) {
+export async function sessionFetch(input: RequestInfo | URL, options: RequestInit = {}) {
   const headers = new Headers(options.headers);
   const method = (options.method || 'GET').toUpperCase();
   if (!['GET','HEAD','OPTIONS'].includes(method)) {
@@ -51,8 +52,8 @@ async function post<T>(path: string, body: object): Promise<ApiResponse<T>> {
   return result;
 }
 export const authApiService = {
-  async login(email: string, password: string, rememberMe = false): Promise<AuthResponseDto> {
-    const result = await post<AuthResponseDto>('/login', {email,password,rememberMe});
+  async login(email: string, password: string, rememberMe = false, otp?: string): Promise<AuthResponseDto> {
+    const result = await post<AuthResponseDto>('/login', {email,password,rememberMe,otp});
     if (!result.data?.user) throw new AuthenticationError();
     this.saveAuth(result.data); return result.data;
   },

@@ -14,7 +14,7 @@ interface AuthContextType {
   sessionExpired: boolean;
   warningSecondsLeft: number;
   extendSession: () => void;
-  login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthResponseDto>;
+  login: (email: string, password: string, rememberMe?: boolean, otp?: string) => Promise<AuthResponseDto>;
   register: (email: string, password: string) => Promise<AuthResponseDto>;
   verifyOtp: (email: string, otp: string, type?: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET') => Promise<AuthResponseDto>;
   resendOtp: (email: string, type?: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET') => Promise<string>;
@@ -59,10 +59,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // no-op
   }, []);
 
-  const login = async (email: string, password: string, rememberMe = false): Promise<AuthResponseDto> => {
+  const login = async (email: string, password: string, rememberMe = false, otp?: string): Promise<AuthResponseDto> => {
     setIsLoading(true);
     try {
-      const data = await authApiService.login(email, password, rememberMe);
+      const data = await authApiService.login(email, password, rememberMe, otp);
       queryClient.clear();
       setUser(data.user);
       notify.success('Signed in successfully', {

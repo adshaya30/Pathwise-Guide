@@ -12,7 +12,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/saved-courses")
-@CrossOrigin(origins = {"http://localhost:3000", "http://localhost:5173"}, allowCredentials = "true")
 @RequiredArgsConstructor
 @Slf4j
 public class SavedCourseController {
@@ -21,49 +20,51 @@ public class SavedCourseController {
 
     @GetMapping
     public ResponseEntity<List<SavedCourseDto>> getSavedCourses(
-            @RequestHeader(value = "X-Anonymous-Id", required = false) String anonymousIdHeader,
-            @RequestParam(value = "anonymousId", required = false) String anonymousIdParam
+            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
     ) {
-        String anonymousId = (anonymousIdParam != null && !anonymousIdParam.isBlank())
-                ? anonymousIdParam
-                : anonymousIdHeader;
-        return ResponseEntity.ok(savedCourseService.getSavedCourses(null, anonymousId));
+        String anonymousId = principal == null ? guestId(servletRequest) : null;
+        return ResponseEntity.ok(savedCourseService.getSavedCourses(principal == null ? null : principal.getName(), anonymousId));
     }
 
     @PostMapping
     public ResponseEntity<SavedCourseDto> saveCourse(
             @RequestBody Map<String, String> body,
-            @RequestHeader(value = "X-Anonymous-Id", required = false) String anonymousIdHeader
+            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
     ) {
-        String anonymousId = (anonymousIdHeader != null && !anonymousIdHeader.isBlank())
-                ? anonymousIdHeader
-                : body.get("anonymousId");
+        String anonymousId = principal == null ? guestId(servletRequest) : null;
         String uniCode = body.get("uniCode");
-        return ResponseEntity.ok(savedCourseService.saveCourse(null, anonymousId, uniCode));
+        return ResponseEntity.ok(savedCourseService.saveCourse(principal == null ? null : principal.getName(), anonymousId, uniCode));
     }
 
     @DeleteMapping("/{uniCode}")
     public ResponseEntity<Void> removeCourse(
             @PathVariable String uniCode,
-            @RequestHeader(value = "X-Anonymous-Id", required = false) String anonymousIdHeader,
-            @RequestParam(value = "anonymousId", required = false) String anonymousIdParam
+            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
     ) {
-        String anonymousId = (anonymousIdParam != null && !anonymousIdParam.isBlank())
-                ? anonymousIdParam
-                : anonymousIdHeader;
-        savedCourseService.removeCourse(null, anonymousId, uniCode);
+        String anonymousId = principal == null ? guestId(servletRequest) : null;
+        savedCourseService.removeCourse(principal == null ? null : principal.getName(), anonymousId, uniCode);
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/merge")
     public ResponseEntity<Map<String, Object>> merge(
             @RequestBody Map<String, String> body,
-            @RequestHeader(value = "X-Anonymous-Id", required = false) String anonymousIdHeader
+            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
     ) {
-        String anonymousId = (body.get("anonymousId") != null && !body.get("anonymousId").isBlank())
-                ? body.get("anonymousId")
-                : anonymousIdHeader;
-        int merged = savedCourseService.mergeAnonymousToUser(body.get("userEmail"), anonymousId);
+        String anonymousId = principal == null ? guestId(servletRequest) : null;
+        if (principal == null) return ResponseEntity.status(401).build();
+        int merged = savedCourseService.mergeAnonymousToUser(principal.getName(), guestId(servletRequest));
         return ResponseEntity.ok(Map.of("merged", merged));
+    }
+    private String guestId(jakarta.servlet.http.HttpServletRequest request) {
+        var session = request.getSession(true);
+        synchronized (session) {
+            String id = (String) session.getAttribute("pathwiseGuestId");
+            if (id == null) {
+                id = java.util.UUID.randomUUID().toString();
+                session.setAttribute("pathwiseGuestId", id);
+            }
+            return id;
+        }
     }
 }

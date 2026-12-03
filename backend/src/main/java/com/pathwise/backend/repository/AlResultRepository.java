@@ -10,5 +10,5 @@ import java.util.UUID;
 @Repository
 public interface AlResultRepository extends JpaRepository<AlResult, UUID> {
     Optional<AlResult> findTopByUserEmailOrderByUpdatedAtDesc(String userEmail);
-    Optional<AlResult> findTopByAnonymousIdOrderByUpdatedAtDesc(String anonymousId);
+    Optional<AlResult> findTopByAnonymousIdAndUserEmailIsNullOrderByUpdatedAtDesc(String anonymousId);
 }

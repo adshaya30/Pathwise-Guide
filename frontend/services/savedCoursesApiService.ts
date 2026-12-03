@@ -1,4 +1,4 @@
-import { authApiService } from './authApiService';
+import { authApiService, sessionFetch } from './authApiService';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8088/api';
 const REQUEST_TIMEOUT_MS = 10000;
@@ -34,7 +34,7 @@ const getHeaders = (): Record<string, string> => {
 const fetchWithTimeout = (url: string, options: RequestInit = {}, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Response> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+  return sessionFetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
 };
 
 export const savedCoursesApiService = {

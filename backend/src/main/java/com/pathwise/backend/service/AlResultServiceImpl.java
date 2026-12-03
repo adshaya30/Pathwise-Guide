@@ -42,20 +42,20 @@ public class AlResultServiceImpl implements AlResultService {
     @Override
     @Transactional
     public AlResultResponseDto saveResults(AlResultRequestDto dto, String userEmail, String anonymousId) {
-        log.info("Saving After A/L results: user={}, anon={}, district={}, stream={}",
-                userEmail, anonymousId, dto.getDistrict(), dto.getStream());
+        log.debug("Saving After A/L results");
 
         Optional<AlResult> existingOpt = Optional.empty();
         if (userEmail != null && !userEmail.isBlank()) {
             existingOpt = alResultRepository.findTopByUserEmailOrderByUpdatedAtDesc(userEmail);
         } else if (anonymousId != null && !anonymousId.isBlank()) {
-            existingOpt = alResultRepository.findTopByAnonymousIdOrderByUpdatedAtDesc(anonymousId);
+            existingOpt = alResultRepository.findTopByAnonymousIdAndUserEmailIsNullOrderByUpdatedAtDesc(anonymousId);
         }
 
         AlResult entity = existingOpt.orElseGet(AlResult::new);
 
         if (userEmail != null && !userEmail.isBlank()) {
             entity.setUserEmail(userEmail);
+            entity.setAnonymousId(null);
         } else if (anonymousId != null && !anonymousId.isBlank()) {
             entity.setAnonymousId(anonymousId);
         }
@@ -101,8 +101,8 @@ public class AlResultServiceImpl implements AlResultService {
         if (userEmail != null && !userEmail.isBlank()) {
             resultOpt = alResultRepository.findTopByUserEmailOrderByUpdatedAtDesc(userEmail);
         }
-        if (resultOpt.isEmpty() && anonymousId != null && !anonymousId.isBlank()) {
-            resultOpt = alResultRepository.findTopByAnonymousIdOrderByUpdatedAtDesc(anonymousId);
+        if (resultOpt.isEmpty() && userEmail == null && anonymousId != null && !anonymousId.isBlank()) {
+            resultOpt = alResultRepository.findTopByAnonymousIdAndUserEmailIsNullOrderByUpdatedAtDesc(anonymousId);
         }
 
         if (resultOpt.isEmpty()) {
@@ -129,8 +129,8 @@ public class AlResultServiceImpl implements AlResultService {
         if (userEmail != null && !userEmail.isBlank()) {
             resultOpt = alResultRepository.findTopByUserEmailOrderByUpdatedAtDesc(userEmail);
         }
-        if (resultOpt.isEmpty() && anonymousId != null && !anonymousId.isBlank()) {
-            resultOpt = alResultRepository.findTopByAnonymousIdOrderByUpdatedAtDesc(anonymousId);
+        if (resultOpt.isEmpty() && userEmail == null && anonymousId != null && !anonymousId.isBlank()) {
+            resultOpt = alResultRepository.findTopByAnonymousIdAndUserEmailIsNullOrderByUpdatedAtDesc(anonymousId);
         }
 
         if (resultOpt.isEmpty()) {

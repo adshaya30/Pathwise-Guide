@@ -19,12 +19,16 @@ import java.util.Locale;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final UserRepository users;
+    private final com.pathwise.backend.service.GuestMigrationService guestMigration;
+    private final org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository;
     private final com.pathwise.backend.service.AuthChallengeService challenges;
     private final UserDetailsService details;
     private final PasswordEncoder passwords;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges) {
+    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges, org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository, com.pathwise.backend.service.GuestMigrationService guestMigration) {
+        this.guestMigration = guestMigration;
+        this.sessionRepository = sessionRepository;
         this.challenges = challenges;
         this.users = users;
         this.details = details;
@@ -44,11 +48,24 @@ public class AuthController {
         try {
             var user = details.loadUserByUsername(email);
             if (!passwords.matches(password, user.getPassword())) return invalid();
+            if (user.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
+                var account = users.findByEmail(email).orElseThrow();
+                String otp = body.get("otp");
+                if (otp == null || otp.isBlank()) {
+                    challenges.issue(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN);
+                    return ResponseEntity.status(428).body(Map.of("success", false, "message", "ADMIN_OTP_REQUIRED"));
+                }
+                if (!challenges.consume(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN, otp)) return invalid();
+            }
             var old = request.getSession(false);
+            String guestId = old == null || old.getAttribute("SPRING_SECURITY_CONTEXT") != null ? null : (String) old.getAttribute("pathwiseGuestId");
+            guestMigration.migrate(email, guestId);
             if (old != null) old.invalidate();
-            request.getSession(true).setMaxInactiveInterval(1800);
+            var fresh = request.getSession(true);
+            fresh.setMaxInactiveInterval(1800);
+            
             var context = SecurityContextHolder.createEmptyContext();
-            context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
+            context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user.getUsername(), null, user.getAuthorities()));
             SecurityContextHolder.setContext(context);
             sessions.saveContext(context, request, response);
             return me();
@@ -81,6 +98,7 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("success", true, "message", "Logged out"));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
@@ -96,6 +114,7 @@ public class AuthController {
             "data", Map.of("user", Map.of("id", user.getId().toString(), "email", email, "role", "USER", "emailVerified", false, "accountLocked", false))));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PostMapping("/verify-otp")
     public ResponseEntity<?> verify(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
@@ -121,11 +140,12 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgot(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
-        users.findByEmail(email).filter(u -> u.isEmailVerified() && !u.isAccountLocked() && u.getPasswordHash() != null)
+        users.findByEmail(email).filter(u -> !u.isAccountLocked() && (u.isEmailVerified() || (u.getPasswordHash() == null && "USER".equals(u.getRole()))))
             .ifPresent(u -> challenges.issue(u.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.PASSWORD_RESET));
         return ResponseEntity.ok(Map.of("success", true, "message", "If eligible, password reset instructions will be sent."));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PostMapping("/reset-password")
     public ResponseEntity<?> reset(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
@@ -133,10 +153,12 @@ public class AuthController {
         if (password.length() < 15 || password.length() > 128)
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Password must contain 15 to 128 characters"));
         var user = users.findByEmail(email).orElse(null);
-        if (user == null || !user.isEmailVerified() || user.isAccountLocked() ||
+        if (user == null || user.isAccountLocked() || (!user.isEmailVerified() && !(user.getPasswordHash() == null && "USER".equals(user.getRole()))) ||
             !challenges.consume(user.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.PASSWORD_RESET, body.get("otp"))) return invalid();
         user.setPasswordHash(passwords.encode(password));
+        user.setEmailVerified(true);
         users.save(user);
+        sessionRepository.findByPrincipalName(email).keySet().forEach(sessionRepository::deleteById);
         return ResponseEntity.ok(Map.of("success", true, "message", "Password updated. Please sign in."));
     }
 

@@ -26,6 +26,8 @@ export function LoginPage() {
 
   const [email, setEmail] = useState(() => (typeof window !== 'undefined' ? localStorage.getItem('pathwise_remembered_email') || '' : ''));
   const [password, setPassword] = useState('');
+  const [otpRequired, setOtpRequired] = useState(false);
+  const [otp, setOtp] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
@@ -49,11 +51,11 @@ export function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate() || (otpRequired && !/^[0-9]{6}$/.test(otp))) return;
 
     try {
       setFieldErrors({});
-      const authData = await login(email, password, rememberMe);
+      const authData = await login(email, password, rememberMe, otpRequired ? otp : undefined);
       if (typeof window !== 'undefined') {
         localStorage.setItem('pathwise_has_registered', 'true');
       }
@@ -61,7 +63,7 @@ export function LoginPage() {
       toast.success('Logged in successfully!');
 
       // Check role & redirect to Admin dashboard, intended fromPath, or User's stage page
-      if (authData.user.role === 'ADMIN' || authData.user.email.toLowerCase() === '2003adshaya@gmail.com') {
+      if (authData.user.role === 'ADMIN') {
         navigate(typeof fromPath === 'string' && fromPath.startsWith('/admin/') ? fromPath : '/admin/documents');
       } else if (fromPath) {
         navigate(fromPath);
@@ -75,7 +77,10 @@ export function LoginPage() {
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Incorrect email or password. Please try again.';
-      if (msg.toLowerCase().includes('locked')) {
+      if (msg === 'ADMIN_OTP_REQUIRED') {
+        setOtpRequired(true);
+        toast.info('Enter the verification code sent to your email.');
+      } else if (msg.toLowerCase().includes('locked')) {
         toast.error(msg, 6000);
         setFieldErrors({ password: msg });
       } else if (msg.toLowerCase().includes('attempts remaining') || msg.toLowerCase().includes('attempt remaining')) {
@@ -156,6 +161,7 @@ export function LoginPage() {
             error={fieldErrors.password}
           />
 
+          {otpRequired && <InputField label="Administrator verification code" type="text" required value={otp} onChange={e => setOtp(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} placeholder="6-digit code" />}
           {/* Remember me & Forgot password */}
           <div className="flex items-center justify-between mt-1 text-sm">
             <label className="flex items-center gap-2.5 cursor-pointer select-none">

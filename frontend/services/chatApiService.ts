@@ -1,4 +1,4 @@
-import { authApiService } from './authApiService';
+import { authApiService, sessionFetch } from './authApiService';
 
 export interface ChatMessageData {
   id?: string;
@@ -55,7 +55,7 @@ const getHeaders = (): Record<string, string> => {
 export const chatApiService = {
   sendMessage: async (payload: ChatRequestPayload): Promise<ChatResponsePayload> => {
     const anonymousId = getAnonymousId();
-    const response = await fetch(`${API_BASE_URL}/chat/message`, {
+    const response = await sessionFetch(`${API_BASE_URL}/chat/message`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({
@@ -79,7 +79,7 @@ export const chatApiService = {
   ): Promise<void> => {
     try {
       const anonymousId = getAnonymousId();
-      const response = await fetch(`${API_BASE_URL}/chat/stream`, {
+      const response = await sessionFetch(`${API_BASE_URL}/chat/stream`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify({
@@ -130,7 +130,7 @@ export const chatApiService = {
   },
 
   getSessionHistory: async (sessionId: string): Promise<ChatMessageData[]> => {
-    const response = await fetch(`${API_BASE_URL}/chat/history/${encodeURIComponent(sessionId)}`, {
+    const response = await sessionFetch(`${API_BASE_URL}/chat/history/${encodeURIComponent(sessionId)}`, {
       method: 'GET',
       headers: getHeaders(),
     });
@@ -143,7 +143,7 @@ export const chatApiService = {
   },
 
   clearSession: async (sessionId: string): Promise<void> => {
-    const response = await fetch(`${API_BASE_URL}/chat/session/${encodeURIComponent(sessionId)}`, {
+    const response = await sessionFetch(`${API_BASE_URL}/chat/session/${encodeURIComponent(sessionId)}`, {
       method: 'DELETE',
       headers: getHeaders(),
     });

@@ -16,7 +16,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/chat")
-@CrossOrigin(origins = {"http://localhost:3000", "http://localhost:5173"}, allowCredentials = "true")
 @RequiredArgsConstructor
 @Slf4j
 public class ChatController {
@@ -26,42 +25,49 @@ public class ChatController {
     @PostMapping("/message")
     public ResponseEntity<ChatResponseDto> sendMessage(
             @RequestBody ChatRequestDto request,
-            @RequestHeader(value = "X-Anonymous-Id", required = false) String anonymousIdHeader
+            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
     ) {
-        if (request.getAnonymousId() == null || request.getAnonymousId().isBlank()) {
-            request.setAnonymousId(anonymousIdHeader);
-        }
-        return ResponseEntity.ok(chatService.sendMessage(request, null));
+        request.setAnonymousId(principal == null ? guestId(servletRequest) : null);
+        return ResponseEntity.ok(chatService.sendMessage(request, principal == null ? null : principal.getName()));
     }
 
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamMessage(
             @RequestBody ChatRequestDto request,
-            @RequestHeader(value = "X-Anonymous-Id", required = false) String anonymousIdHeader
+            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
     ) {
-        if (request.getAnonymousId() == null || request.getAnonymousId().isBlank()) {
-            request.setAnonymousId(anonymousIdHeader);
-        }
-        return chatService.streamMessage(request, null);
+        request.setAnonymousId(principal == null ? guestId(servletRequest) : null);
+        return chatService.streamMessage(request, principal == null ? null : principal.getName());
     }
 
     @GetMapping("/history/{sessionId}")
     public ResponseEntity<List<ChatMessageDto>> getHistory(
             @PathVariable String sessionId,
-            @RequestHeader(value = "X-Anonymous-Id", required = false) String anonymousIdHeader
+            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(chatService.getSessionHistory(sessionId, null, anonymousIdHeader));
+        return ResponseEntity.ok(chatService.getSessionHistory(sessionId, principal == null ? null : principal.getName(), principal == null ? guestId(servletRequest) : null));
     }
 
     @DeleteMapping("/session/{sessionId}")
     public ResponseEntity<Map<String, Object>> clearSession(
             @PathVariable String sessionId,
-            @RequestHeader(value = "X-Anonymous-Id", required = false) String anonymousIdHeader
+            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
     ) {
-        chatService.clearSession(sessionId, null, anonymousIdHeader);
+        chatService.clearSession(sessionId, principal == null ? null : principal.getName(), principal == null ? guestId(servletRequest) : null);
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "message", "Chat session cleared successfully"
         ));
+    }
+    private String guestId(jakarta.servlet.http.HttpServletRequest request) {
+        var session = request.getSession(true);
+        synchronized (session) {
+            String id = (String) session.getAttribute("pathwiseGuestId");
+            if (id == null) {
+                id = java.util.UUID.randomUUID().toString();
+                session.setAttribute("pathwiseGuestId", id);
+            }
+            return id;
+        }
     }
 }

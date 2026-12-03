@@ -26,7 +26,7 @@ public class SavedCourseServiceImpl implements SavedCourseService {
         if (userEmail != null && !userEmail.isBlank()) {
             list = savedCourseRepository.findByUserEmailOrderBySavedAtDesc(userEmail);
         } else if (anonymousId != null && !anonymousId.isBlank()) {
-            list = savedCourseRepository.findByAnonymousIdOrderBySavedAtDesc(anonymousId);
+            list = savedCourseRepository.findByAnonymousIdAndUserEmailIsNullOrderBySavedAtDesc(anonymousId);
         } else {
             return List.of();
         }
@@ -52,7 +52,7 @@ public class SavedCourseServiceImpl implements SavedCourseService {
         if (userEmail != null && !userEmail.isBlank()) {
             existing = savedCourseRepository.findByUserEmailAndUniCode(userEmail, code);
         } else {
-            existing = savedCourseRepository.findByAnonymousIdAndUniCode(anonymousId, code);
+            existing = savedCourseRepository.findByAnonymousIdAndUniCodeAndUserEmailIsNull(anonymousId, code);
         }
 
         SavedCourse entity;
@@ -82,7 +82,7 @@ public class SavedCourseServiceImpl implements SavedCourseService {
         if (userEmail != null && !userEmail.isBlank()) {
             savedCourseRepository.deleteByUserEmailAndUniCode(userEmail, code);
         } else if (anonymousId != null && !anonymousId.isBlank()) {
-            savedCourseRepository.deleteByAnonymousIdAndUniCode(anonymousId, code);
+            savedCourseRepository.deleteByAnonymousIdAndUniCodeAndUserEmailIsNull(anonymousId, code);
         }
     }
 
@@ -90,14 +90,18 @@ public class SavedCourseServiceImpl implements SavedCourseService {
     @Transactional
     public int mergeAnonymousToUser(String userEmail, String anonymousId) {
         if (userEmail == null || anonymousId == null) return 0;
-        List<SavedCourse> anonCourses = savedCourseRepository.findByAnonymousIdOrderBySavedAtDesc(anonymousId);
+        List<SavedCourse> anonCourses = savedCourseRepository.findByAnonymousIdAndUserEmailIsNullOrderBySavedAtDesc(anonymousId);
         int merged = 0;
         for (SavedCourse sc : anonCourses) {
+            if (sc.getUserEmail() != null) continue;
             Optional<SavedCourse> userExisting = savedCourseRepository.findByUserEmailAndUniCode(userEmail, sc.getUniCode());
             if (userExisting.isEmpty()) {
                 sc.setUserEmail(userEmail);
+                sc.setAnonymousId(null);
                 savedCourseRepository.save(sc);
                 merged++;
+            } else {
+                savedCourseRepository.delete(sc);
             }
         }
         return merged;
