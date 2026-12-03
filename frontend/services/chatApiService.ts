@@ -27,7 +27,7 @@ export interface ChatResponsePayload {
   timestamp?: string;
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8088/api';
+import { API_BASE_URL } from '@/lib/apiConfig';
 
 const getAnonymousId = (): string => {
   let anonId = (typeof window !== "undefined" ? localStorage.getItem('pathwise_anon_id') : null);

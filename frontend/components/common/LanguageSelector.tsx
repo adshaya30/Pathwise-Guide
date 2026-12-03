@@ -6,7 +6,7 @@ import { Globe, ChevronDown, Check } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '@/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8088/api';
+import { API_BASE_URL } from '@/lib/apiConfig';
 
 interface LanguageSelectorProps {
   className?: string;

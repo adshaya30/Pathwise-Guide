@@ -19,7 +19,7 @@ import {
   Subject,
 } from '@/types/admin';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8088/api';
+import { API_BASE_URL as API_BASE } from '@/lib/apiConfig';
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await sessionFetch(`${API_BASE}${url}`, {
