@@ -102,7 +102,7 @@ export interface AlResultResponse {
   eligibilitySummary?: EligibilitySummary;
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8088/api';
+import { API_BASE_URL } from '@/lib/apiConfig';
 
 // In-memory TTL cache for published cutoff marks so switching filters / re-selecting
 // the same year on the Z-Score Info page never triggers a redundant fetch.
