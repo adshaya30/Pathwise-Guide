@@ -1,3 +1,4 @@
+import { sessionFetch } from './authApiService';
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8088/api';
 
 export interface AdvisorChatRequest {
@@ -25,7 +26,7 @@ export interface RagStats {
 }
 
 export async function askAdvisor(req: AdvisorChatRequest): Promise<AdvisorChatResponse> {
-  const res = await fetch(`${API_BASE}/advisor/chat`, {
+  const res = await sessionFetch(`${API_BASE}/advisor/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(req),
@@ -40,7 +41,7 @@ export async function askAdvisor(req: AdvisorChatRequest): Promise<AdvisorChatRe
 }
 
 export async function getRagStats(): Promise<RagStats> {
-  const res = await fetch(`${API_BASE}/advisor/stats`);
+  const res = await sessionFetch(`${API_BASE}/advisor/stats`);
   if (!res.ok) {
     throw new Error('Failed to fetch RAG stats');
   }
@@ -48,7 +49,7 @@ export async function getRagStats(): Promise<RagStats> {
 }
 
 export async function indexDocumentForRag(documentId: string): Promise<any> {
-  const res = await fetch(`${API_BASE}/advisor/index/${documentId}`, {
+  const res = await sessionFetch(`${API_BASE}/advisor/index/${documentId}`, {
     method: 'POST',
   });
   if (!res.ok) {
