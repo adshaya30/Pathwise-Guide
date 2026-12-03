@@ -24,7 +24,8 @@ export interface ApiResponse<T> {
 }
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8088/api';
-const AUTH_API_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || `${API_BASE_URL}/auth`;
+const configuredAuthUrl = (process.env.NEXT_PUBLIC_AUTH_API_URL || `${API_BASE_URL}/auth`).replace(/\/+$/, '');
+const AUTH_API_URL = configuredAuthUrl.replace(/^(https?:\/\/[^/]+)\/auth$/, '$1/api/auth');
 let currentUser: UserDto | null = null;
 export class AuthenticationError extends Error {
   readonly status = 401;
