@@ -1,23 +1,10 @@
+import { sessionFetch } from './authApiService';
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
   'http://localhost:8088/api';
 
-const getHeaders = (): HeadersInit => {
-  const headers: HeadersInit = {
-    'Content-Type': 'application/json',
-  };
-  if (typeof window !== 'undefined') {
-    const token =
-      localStorage.getItem('pathwise_token') ||
-      localStorage.getItem('auth_token') ||
-      sessionStorage.getItem('auth_token');
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-  }
-  return headers;
-};
+const getHeaders = (): HeadersInit => ({ 'Content-Type': 'application/json' });
 
 // ==========================================
 // Academic UGC Handbook Entities (Backend Live)
@@ -303,7 +290,7 @@ export const afterOlApiService = {
    */
   async getAcademicCourses(): Promise<AcademicCourseDto[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/academic/courses`, {
+      const res = await sessionFetch(`${API_BASE_URL}/academic/courses`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -323,7 +310,7 @@ export const afterOlApiService = {
    */
   async getAcademicUniCodes(): Promise<AcademicUniCodeDto[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/academic/uni-codes`, {
+      const res = await sessionFetch(`${API_BASE_URL}/academic/uni-codes`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -343,7 +330,7 @@ export const afterOlApiService = {
    */
   async getAcademicStreams(): Promise<AcademicStreamDto[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/academic/streams`, {
+      const res = await sessionFetch(`${API_BASE_URL}/academic/streams`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -363,7 +350,7 @@ export const afterOlApiService = {
    */
   async getAcademicOlRequirements(): Promise<AcademicOlRequirementDto[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/academic/ol-requirements`, {
+      const res = await sessionFetch(`${API_BASE_URL}/academic/ol-requirements`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -383,7 +370,7 @@ export const afterOlApiService = {
    */
   async getAcademicSubjects(): Promise<AcademicSubjectDto[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/streams/subjects`, {
+      const res = await sessionFetch(`${API_BASE_URL}/admin/streams/subjects`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -411,7 +398,7 @@ export const afterOlApiService = {
       if (streams && streams.length > 0) {
         return streams.map((s) => s.name);
       }
-      const res = await fetch(`${API_BASE_URL}/after-ol/streams`, {
+      const res = await sessionFetch(`${API_BASE_URL}/after-ol/streams`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -429,7 +416,7 @@ export const afterOlApiService = {
    */
   async getStreamStructure(stream: string): Promise<AfterOlCourseStructureDto[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/after-ol/stream/${encodeURIComponent(stream)}/structure`, {
+      const res = await sessionFetch(`${API_BASE_URL}/after-ol/stream/${encodeURIComponent(stream)}/structure`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -449,7 +436,7 @@ export const afterOlApiService = {
     stream: string,
     subjects: Record<string, string>
   ): Promise<AfterOlEvaluationDto[]> {
-    const res = await fetch(`${API_BASE_URL}/after-ol/validate`, {
+    const res = await sessionFetch(`${API_BASE_URL}/after-ol/validate`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({ stream, subjects }),
@@ -466,7 +453,7 @@ export const afterOlApiService = {
    */
   async getSubjects(): Promise<AfterOlSubjectDto[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/after-ol/subjects`, {
+      const res = await sessionFetch(`${API_BASE_URL}/after-ol/subjects`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -488,7 +475,7 @@ export const afterOlApiService = {
       if (subjects && subjects.length > 0) {
         subjects.forEach((s) => params.append('subjects', s));
       }
-      const res = await fetch(`${API_BASE_URL}/after-ol/degrees?${params.toString()}`, {
+      const res = await sessionFetch(`${API_BASE_URL}/after-ol/degrees?${params.toString()}`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -507,7 +494,7 @@ export const afterOlApiService = {
   async getAllDegrees(stream: string): Promise<AfterOlDegreeMatchDto[]> {
     try {
       const params = new URLSearchParams({ stream });
-      const res = await fetch(`${API_BASE_URL}/after-ol/degrees/all?${params.toString()}`, {
+      const res = await sessionFetch(`${API_BASE_URL}/after-ol/degrees/all?${params.toString()}`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -526,7 +513,7 @@ export const afterOlApiService = {
   async getCareers(stream?: string): Promise<AfterOlCareerDto[]> {
     try {
       const params = stream ? `?stream=${encodeURIComponent(stream)}` : '';
-      const res = await fetch(`${API_BASE_URL}/after-ol/careers${params}`, {
+      const res = await sessionFetch(`${API_BASE_URL}/after-ol/careers${params}`, {
         method: 'GET',
         headers: getHeaders(),
       });
@@ -551,7 +538,7 @@ export const afterOlApiService = {
       if (stream) params.set('stream', stream);
       if (course) params.set('course', course);
       const queryString = params.toString() ? `?${params.toString()}` : '';
-      const res = await fetch(`${API_BASE_URL}/after-ol/universities${queryString}`, {
+      const res = await sessionFetch(`${API_BASE_URL}/after-ol/universities${queryString}`, {
         method: 'GET',
         headers: getHeaders(),
       });
