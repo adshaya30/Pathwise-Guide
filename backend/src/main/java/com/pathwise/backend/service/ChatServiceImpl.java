@@ -45,7 +45,7 @@ public class ChatServiceImpl implements ChatService {
                 .sender("USER")
                 .content(userMsg)
                 .build();
-        chatMessageRepository.save(userEntity);
+        if (userEmail != null) chatMessageRepository.save(userEntity);
 
         Double studentZ = null;
         if (request.getZScore() != null) {
@@ -85,7 +85,7 @@ public class ChatServiceImpl implements ChatService {
                 .content(reply)
                 .statusBadge(statusBadge)
                 .build();
-        chatMessageRepository.save(aiEntity);
+        if (userEmail != null) chatMessageRepository.save(aiEntity);
 
         return ChatResponseDto.builder()
                 .sessionId(sessionId)

@@ -28,7 +28,7 @@ public class ChatController {
             java.security.Principal principal
     ) {
         request.setAnonymousId(null);
-        return ResponseEntity.ok(chatService.sendMessage(request, principal.getName()));
+        return ResponseEntity.ok(chatService.sendMessage(request, principal == null ? null : principal.getName()));
     }
 
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -37,7 +37,7 @@ public class ChatController {
             java.security.Principal principal
     ) {
         request.setAnonymousId(null);
-        return chatService.streamMessage(request, principal.getName());
+        return chatService.streamMessage(request, principal == null ? null : principal.getName());
     }
 
     @GetMapping("/history/{sessionId}")
@@ -45,7 +45,7 @@ public class ChatController {
             @PathVariable String sessionId,
             java.security.Principal principal
     ) {
-        return ResponseEntity.ok(chatService.getSessionHistory(sessionId, principal.getName(), null));
+        return ResponseEntity.ok(chatService.getSessionHistory(sessionId, principal == null ? null : principal.getName(), null));
     }
 
     @DeleteMapping("/session/{sessionId}")
@@ -53,7 +53,7 @@ public class ChatController {
             @PathVariable String sessionId,
             java.security.Principal principal
     ) {
-        chatService.clearSession(sessionId, principal.getName(), null);
+        chatService.clearSession(sessionId, principal == null ? null : principal.getName(), null);
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "message", "Chat session cleared successfully"
