@@ -10,5 +10,8 @@ import java.util.UUID;
 @Repository
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, UUID> {
     List<ChatMessage> findBySessionIdOrderByCreatedAtAsc(String sessionId);
-    void deleteBySessionId(String sessionId);
+    List<ChatMessage> findBySessionIdAndUserEmailOrderByCreatedAtAsc(String sessionId, String userEmail);
+    List<ChatMessage> findBySessionIdAndAnonymousIdAndUserEmailIsNullOrderByCreatedAtAsc(String sessionId, String anonymousId);
+    void deleteBySessionIdAndUserEmail(String sessionId, String userEmail);
+    void deleteBySessionIdAndAnonymousIdAndUserEmailIsNull(String sessionId, String anonymousId);
 }
