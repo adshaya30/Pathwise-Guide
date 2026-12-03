@@ -26,7 +26,7 @@ public void addCorsMappings(CorsRegistry registry) {
             .allowedOrigins(
                 "http://localhost:3000",
                 "http://127.0.0.1:3000",
-                "https://YOUR-VERCEL-DOMAIN.vercel.app"
+                "https://pathwise-guide.vercel.app"
             )
             .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
             .allowedHeaders("*")
