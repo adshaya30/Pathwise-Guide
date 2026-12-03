@@ -1,4 +1,5 @@
 'use client';
+import { useTranslation } from 'react-i18next';
 
 import React, { useState, useEffect } from 'react';
 import { User, Mail, Lock, ArrowLeft, AlignLeft, CheckCircle2, Check, Loader2, Compass, ShieldCheck, RotateCcw } from 'lucide-react';
@@ -17,6 +18,7 @@ interface FieldErrors {
 }
 
 export function RegisterPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { verifyOtp, resendOtp } = useAuth();
@@ -69,14 +71,14 @@ export function RegisterPage() {
 
     // Email check
     if (!email.trim()) {
-      errors.email = 'Email address is required';
+      errors.email = t('authUi.k19');
     } else if (!emailRegex.test(email.trim())) {
-      errors.email = 'Please enter a valid email address';
+      errors.email = t('authUi.k20');
     }
 
     // Password check
     if (!password) {
-      errors.password = 'Password is required';
+      errors.password = t('authUi.k21');
     } else if (password.length < 8) {
       errors.password = 'Password must be at least 8 characters long';
     }
@@ -85,7 +87,7 @@ export function RegisterPage() {
     if (!confirmPassword) {
       errors.confirmPassword = 'Confirm password is required';
     } else if (password !== confirmPassword) {
-      errors.confirmPassword = 'Passwords do not match';
+      errors.confirmPassword = t('authUi.k40');
     }
 
     setFieldErrors(errors);
@@ -243,7 +245,7 @@ export function RegisterPage() {
         className="absolute top-6 left-6 flex items-center gap-2 text-secondary hover:text-text-main text-sm font-medium transition-colors"
       >
         <ArrowLeft size={16} />
-        Back to Home
+        {t('authUi.k0')}
       </Link>
 
       <div className="w-full max-w-[460px] flex flex-col">
@@ -275,21 +277,21 @@ export function RegisterPage() {
           <>
             <div className="mb-8">
               <h1 className="text-3xl md:text-[2rem] font-bold text-text-main mb-2 tracking-tight font-heading">
-                Create your account
+                {t('authUi.k26')}
               </h1>
               <p className="text-secondary text-[15px]">
                 Already using PathWise?{' '}
                 <Link to={loginLink} className="text-deep-blue font-semibold hover:underline">
-                  Log in
+                  {t('authUi.k10')}
                 </Link>
               </p>
             </div>
 
             <form onSubmit={handleStep1Submit} className="flex flex-col gap-4" noValidate>
               <InputField
-                label="Full Name"
+                label={t('authUi.k27')}
                 type="text"
-                placeholder="Full name"
+                placeholder={t('authUi.k28')}
                 value={fullName}
                 onChange={(e) => {
                   setFullName(e.target.value);
@@ -301,7 +303,7 @@ export function RegisterPage() {
               />
 
               <InputField
-                label="Email Address"
+                label={t('authUi.k6')}
                 type="email"
                 placeholder="you@example.com"
                 value={email}
@@ -316,7 +318,7 @@ export function RegisterPage() {
 
               <div className="flex flex-col gap-1.5">
                 <InputField
-                  label="Password"
+                  label={t('authUi.k7')}
                   type="password"
                   placeholder="Create a strong password"
                   value={password}
@@ -333,7 +335,7 @@ export function RegisterPage() {
               </div>
 
               <InputField
-                label="Confirm Password"
+                label={t('authUi.k29')}
                 type="password"
                 placeholder="Repeat your password"
                 value={confirmPassword}
@@ -355,10 +357,10 @@ export function RegisterPage() {
                 {isLoading ? (
                   <>
                     <Loader2 size={18} className="animate-spin" />
-                    <span>Creating Account...</span>
+                    <span>{t('authUi.k43')}</span>
                   </>
                 ) : (
-                  <span>Continue</span>
+                  <span>{t('authUi.k30')}</span>
                 )}
               </button>
             </form>
@@ -376,7 +378,7 @@ export function RegisterPage() {
 
             <button
               type="button"
-              onClick={() => toast.info('Google authentication coming soon!')}
+              onClick={() => toast.info(t('authUi.k25'))}
               className="w-full py-3 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-text-main font-semibold rounded-xl shadow-xs transition-all flex items-center justify-center gap-3 text-sm cursor-pointer"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -397,7 +399,7 @@ export function RegisterPage() {
                   d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                 />
               </svg>
-              <span>Continue with Google</span>
+              <span>{t('authUi.k13')}</span>
             </button>
 
             <p className="text-center text-xs text-secondary mt-6 leading-relaxed">
@@ -422,7 +424,7 @@ export function RegisterPage() {
             </div>
 
             <h1 className="text-2xl md:text-[1.75rem] font-bold text-text-main mb-2 tracking-tight text-center font-heading">
-              Verify your email
+              {t('authUi.k31')}
             </h1>
             <p className="text-secondary text-sm text-center mb-6 max-w-sm">
               We sent a 6-digit verification code to{' '}
@@ -478,7 +480,7 @@ export function RegisterPage() {
                   <span>Verifying Code...</span>
                 </>
               ) : (
-                <span>Verify & Continue</span>
+                <span>{t('authUi.k44')}</span>
               )}
             </button>
 
@@ -492,7 +494,7 @@ export function RegisterPage() {
                   className="text-deep-blue font-semibold hover:underline flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <RotateCcw size={14} />
-                  Resend Code
+                  {t('authUi.k32')}
                 </button>
               ) : (
                 <span className="text-slate-500 font-normal">
@@ -644,7 +646,7 @@ export function RegisterPage() {
               type="submit"
               className="w-full py-3.5 px-4 bg-deep-blue hover:bg-[#153860] text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all active:scale-[0.99] text-[15px] cursor-pointer"
             >
-              Continue
+              {t('authUi.k30')}
             </button>
 
             <button
@@ -703,7 +705,7 @@ export function RegisterPage() {
               type="submit"
               className="w-full py-3.5 px-4 bg-teal hover:bg-[#0f766e] text-white font-semibold rounded-xl shadow-md shadow-teal/20 transition-all active:scale-[0.99] text-[15px] cursor-pointer"
             >
-              Go to my dashboard
+              {t('authUi.k45')}
             </button>
 
             <button

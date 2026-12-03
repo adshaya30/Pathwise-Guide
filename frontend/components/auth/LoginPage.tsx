@@ -1,4 +1,5 @@
 'use client';
+import { useTranslation } from 'react-i18next';
 
 import React, { useState } from 'react';
 import { Mail, Lock, ArrowLeft, Loader2 } from 'lucide-react';
@@ -13,6 +14,7 @@ interface FieldErrors {
 }
 
 export function LoginPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { login, isLoading } = useAuth();
@@ -36,13 +38,13 @@ export function LoginPage() {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!email.trim()) {
-      errors.email = 'Email address is required';
+      errors.email = t('authUi.k19');
     } else if (!emailRegex.test(email.trim())) {
-      errors.email = 'Please enter a valid email address';
+      errors.email = t('authUi.k20');
     }
 
     if (!password) {
-      errors.password = 'Password is required';
+      errors.password = t('authUi.k21');
     }
 
     setFieldErrors(errors);
@@ -60,7 +62,7 @@ export function LoginPage() {
         localStorage.setItem('pathwise_has_registered', 'true');
       }
 
-      toast.success('Logged in successfully!');
+      toast.success(t('authUi.k22'));
 
       // Check role & redirect to Admin dashboard, intended fromPath, or User's stage page
       if (authData.user.role === 'ADMIN') {
@@ -76,17 +78,17 @@ export function LoginPage() {
         }
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Incorrect email or password. Please try again.';
+      const msg = err instanceof Error ? err.message : t('authUi.k24');
       if (msg === 'ADMIN_OTP_REQUIRED') {
         setOtpRequired(true);
-        toast.info('Enter the verification code sent to your email.');
+        toast.info(t('authUi.k23'));
       } else if (msg.toLowerCase().includes('locked')) {
         toast.error(msg, 6000);
         setFieldErrors({ password: msg });
       } else if (msg.toLowerCase().includes('attempts remaining') || msg.toLowerCase().includes('attempt remaining')) {
         setFieldErrors({ password: msg });
       } else if (msg.toLowerCase().includes('password') || msg.toLowerCase().includes('credentials')) {
-        setFieldErrors({ password: 'Incorrect email or password. Please try again.' });
+        setFieldErrors({ password: t('authUi.k24') });
       } else if (msg.toLowerCase().includes('not found') || msg.toLowerCase().includes('sign up first')) {
         setFieldErrors({ email: 'No account found with this email. Please sign up.' });
       } else {
@@ -105,26 +107,26 @@ export function LoginPage() {
         className="absolute top-6 left-6 flex items-center gap-2 text-secondary hover:text-text-main text-sm font-medium transition-colors"
       >
         <ArrowLeft size={16} />
-        Back to Home
+        {t('authUi.k0')}
       </Link>
 
       <div className="w-full max-w-[460px] flex flex-col">
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl md:text-[2rem] font-bold text-text-main mb-2 tracking-tight font-heading">
-            Welcome back
+            {t('authUi.k2')}
           </h1>
           <p className="text-secondary text-[15px]">
-            New to PathWise?{' '}
+            {t('authUi.k3')}{' '}
             <Link to={registerLink} className="text-deep-blue font-semibold hover:underline">
-              Create an account
+              {t('authUi.k4')}
             </Link>
           </p>
         </div>
 
         {isSessionExpired && (
           <div role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-            Your session has expired. Please log in again.
+            {t('authUi.k16')}
           </div>
         )}
 
@@ -132,7 +134,7 @@ export function LoginPage() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
           {/* Email Address */}
           <InputField
-            label="Email address"
+            label={t('authUi.k5')}
             type="email"
             required
             value={email}
@@ -147,7 +149,7 @@ export function LoginPage() {
 
           {/* Password */}
           <InputField
-            label="Password"
+            label={t('authUi.k7')}
             required
             type="password"
             value={password}
@@ -161,7 +163,7 @@ export function LoginPage() {
             error={fieldErrors.password}
           />
 
-          {otpRequired && <InputField label="Administrator verification code" type="text" required value={otp} onChange={e => setOtp(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} placeholder="6-digit code" />}
+          {otpRequired && <InputField label={t('authUi.k17')} type="text" required value={otp} onChange={e => setOtp(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} placeholder={t('authUi.k18')} />}
           {/* Remember me & Forgot password */}
           <div className="flex items-center justify-between mt-1 text-sm">
             <label className="flex items-center gap-2.5 cursor-pointer select-none">
@@ -171,10 +173,10 @@ export function LoginPage() {
                 onChange={(e) => setRememberMe(e.target.checked)}
                 className="w-4 h-4 rounded border-slate-300 text-deep-blue focus:ring-deep-blue/20"
               />
-              <span className="text-secondary font-medium">Remember me</span>
+              <span className="text-secondary font-medium">{t('authUi.k8')}</span>
             </label>
             <Link to="/forgot-password" className="text-deep-blue font-semibold hover:underline">
-              Forgot password?
+              {t('authUi.k9')}
             </Link>
           </div>
 
@@ -187,10 +189,10 @@ export function LoginPage() {
             {isLoading ? (
               <>
                 <Loader2 size={18} className="animate-spin" />
-                <span>Logging in...</span>
+                <span>{t('authUi.k11')}</span>
               </>
             ) : (
-              'Log in'
+              t('authUi.k10')
             )}
           </button>
         </form>
@@ -199,7 +201,7 @@ export function LoginPage() {
         <div className="relative flex items-center justify-center my-7">
           <div className="border-t border-slate-200 w-full"></div>
           <span className="bg-bg-main px-3 text-xs text-slate-400 font-medium whitespace-nowrap">
-            or continue with
+            {t('authUi.k12')}
           </span>
           <div className="border-t border-slate-200 w-full"></div>
         </div>
@@ -207,7 +209,7 @@ export function LoginPage() {
         {/* Google Login Button */}
         <button
           type="button"
-          onClick={() => toast.info('Google authentication coming soon!')}
+          onClick={() => toast.info(t('authUi.k25'))}
           className="w-full py-3 px-4 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-text-main font-semibold text-sm flex items-center justify-center gap-3 transition-colors shadow-xs cursor-pointer"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -228,15 +230,15 @@ export function LoginPage() {
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
             />
           </svg>
-          <span>Continue with Google</span>
+          <span>{t('authUi.k13')}</span>
         </button>
 
         {/* Bottom Footer Link */}
         <div className="text-center mt-7">
           <p className="text-sm text-secondary">
-            Don't have an account?{' '}
+            {t('authUi.k14')}{' '}
             <Link to={registerLink} className="text-deep-blue font-semibold hover:underline">
-              Sign up for free
+              {t('authUi.k15')}
             </Link>
           </p>
         </div>

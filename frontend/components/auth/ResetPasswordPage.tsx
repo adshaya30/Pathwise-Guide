@@ -1,4 +1,5 @@
 'use client';
+import { useTranslation } from 'react-i18next';
 
 import React, { useState, useEffect } from 'react';
 import { Lock, ArrowLeft, Loader2, CheckCircle2, RotateCcw } from 'lucide-react';
@@ -16,6 +17,7 @@ interface FieldErrors {
 }
 
 export function ResetPasswordPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { resetPassword, resendOtp, isLoading } = useAuth();
@@ -66,9 +68,9 @@ export function ResetPasswordPage() {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!email.trim()) {
-      errors.email = 'Email address is required';
+      errors.email = t('authUi.k19');
     } else if (!emailRegex.test(email.trim())) {
-      errors.email = 'Please enter a valid email address';
+      errors.email = t('authUi.k20');
     }
 
     if (!otp.trim()) {
@@ -86,7 +88,7 @@ export function ResetPasswordPage() {
     if (!confirmPassword) {
       errors.confirmPassword = 'Confirm password is required';
     } else if (newPassword !== confirmPassword) {
-      errors.confirmPassword = 'Passwords do not match';
+      errors.confirmPassword = t('authUi.k40');
     }
 
     setFieldErrors(errors);
@@ -101,7 +103,7 @@ export function ResetPasswordPage() {
       setFieldErrors({});
       await resetPassword(email, otp, newPassword);
       setIsSuccess(true);
-      toast.success('Password reset successfully!');
+      toast.success(t('authUi.k41'));
       setTimeout(() => {
         navigate('/login');
       }, 2500);
@@ -144,13 +146,13 @@ export function ResetPasswordPage() {
         className="absolute top-6 left-6 flex items-center gap-2 text-secondary hover:text-text-main text-sm font-medium transition-colors"
       >
         <ArrowLeft size={16} />
-        Back to Login
+        {t('authUi.k1')}
       </Link>
 
       <div className="w-full max-w-[460px] flex flex-col">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-main mb-2 tracking-tight font-heading">
-            Reset your password
+            {t('authUi.k36')}
           </h1>
           <p className="text-secondary text-[15px]">
             Enter the 6-digit recovery code sent to your email and your new password.
@@ -160,7 +162,7 @@ export function ResetPasswordPage() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
           {!emailFromState && (
             <InputField
-              label="Email address"
+              label={t('authUi.k5')}
               type="email"
               required
               value={email}
@@ -185,7 +187,7 @@ export function ResetPasswordPage() {
                   className="text-xs font-semibold text-deep-blue hover:underline inline-flex items-center gap-1 transition-colors cursor-pointer"
                 >
                   <RotateCcw size={12} className={isResending ? 'animate-spin' : ''} />
-                  Resend code
+                  {t('authUi.k33')}
                 </button>
               ) : (
                 <span className="text-xs text-slate-400 font-medium">
@@ -217,7 +219,7 @@ export function ResetPasswordPage() {
           {/* New Password */}
           <div className="flex flex-col">
             <InputField
-              label="New password"
+              label={t('authUi.k37')}
               required
               type="password"
               value={newPassword}
@@ -235,7 +237,7 @@ export function ResetPasswordPage() {
 
           {/* Confirm Password */}
           <InputField
-            label="Confirm new password"
+            label={t('authUi.k38')}
             required
             type="password"
             value={confirmPassword}
@@ -260,7 +262,7 @@ export function ResetPasswordPage() {
                 <span>Resetting password...</span>
               </>
             ) : (
-              'Reset Password'
+              t('authUi.k39')
             )}
           </button>
         </form>
@@ -274,7 +276,7 @@ export function ResetPasswordPage() {
               disabled={isResending}
               className="text-deep-blue font-semibold hover:underline inline-flex items-center gap-1 ml-1 cursor-pointer"
             >
-              <RotateCcw size={14} className={isResending ? 'animate-spin' : ''} /> Resend code
+              <RotateCcw size={14} className={isResending ? 'animate-spin' : ''} /> {t('authUi.k33')}
             </button>
           ) : (
             <span className="text-slate-500 font-medium ml-1">Resend in {countdown}s</span>

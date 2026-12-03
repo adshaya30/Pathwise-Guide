@@ -1,4 +1,5 @@
 'use client';
+import { useTranslation } from 'react-i18next';
 
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, ArrowLeft, Loader2, RotateCcw } from 'lucide-react';
@@ -6,6 +7,7 @@ import { Link, useNavigate, useLocation } from '@/lib/routerCompat';
 import { useAuth } from '@/context/AuthContext';
 
 export function OtpVerificationPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { verifyOtp, resendOtp, isLoading } = useAuth();
@@ -97,7 +99,7 @@ export function OtpVerificationPage() {
         className="absolute top-6 left-6 flex items-center gap-2 text-secondary hover:text-text-main text-sm font-medium transition-colors"
       >
         <ArrowLeft size={16} />
-        Back to Login
+        {t('authUi.k1')}
       </Link>
 
       <div className="w-full max-w-[460px] flex flex-col items-center">
@@ -107,7 +109,7 @@ export function OtpVerificationPage() {
         </div>
 
         <h1 className="text-3xl font-bold text-text-main mb-2 tracking-tight text-center font-heading">
-          Verify your email
+          {t('authUi.k31')}
         </h1>
         <p className="text-secondary text-sm text-center mb-8 max-w-sm">
           We sent a 6-digit security code to <strong className="text-text-main font-semibold">{email || 'your email'}</strong>.
@@ -162,10 +164,10 @@ export function OtpVerificationPage() {
             {isLoading ? (
               <>
                 <Loader2 size={18} className="animate-spin" />
-                <span>Verifying...</span>
+                <span>{t('authUi.k42')}</span>
               </>
             ) : (
-              'Verify & Continue'
+              t('authUi.k44')
             )}
           </button>
         </form>
@@ -177,7 +179,7 @@ export function OtpVerificationPage() {
               onClick={handleResend}
               className="text-deep-blue font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer"
             >
-              <RotateCcw size={14} /> Resend code
+              <RotateCcw size={14} /> {t('authUi.k33')}
             </button>
           ) : (
             <span className="text-slate-500 font-normal">
