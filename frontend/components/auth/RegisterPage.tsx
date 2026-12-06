@@ -79,8 +79,8 @@ export function RegisterPage() {
     // Password check
     if (!password) {
       errors.password = t('authUi.k21');
-    } else if (password.length < 8) {
-      errors.password = 'Password must be at least 8 characters long';
+    } else if (password.length < 8 || password.length > 128) {
+      errors.password = 'Password must contain 8 to 128 characters';
     }
 
     // Confirm password check

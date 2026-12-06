@@ -23,6 +23,8 @@ import {
   useStudentCatalog,
 } from '@/hooks/queries/useAfterAlQueries';
 
+import { useAuth } from '@/context/AuthContext';
+
 interface StudentEligibilityContextValue {
   result: AlResultResponse | null;
   eligibility: EligibilitySummary | null;
@@ -42,8 +44,9 @@ const EMPTY_COURSES: EvaluatedCourse[] = [];
 const EMPTY_UNIVERSITIES: UniversityGroup[] = [];
 
 export const StudentEligibilityProvider: FC<{ children: ReactNode }> = ({ children }) => {
-  const resultsQuery = useStudentLatestResults();
-  const result = resultsQuery.data ?? null;
+  const { isAuthenticated } = useAuth();
+  const resultsQuery = useStudentLatestResults(isAuthenticated);
+  const result = isAuthenticated ? resultsQuery.data ?? null : null;
 
   const hasValidResult = Boolean(
     result &&
@@ -59,7 +62,7 @@ export const StudentEligibilityProvider: FC<{ children: ReactNode }> = ({ childr
   const eligibility = hasValidResult && catalogQuery.data?.eligibility ? catalogQuery.data.eligibility : null;
 
   const isLoading =
-    (resultsQuery.isPending && !resultsQuery.data) ||
+    (isAuthenticated && resultsQuery.isPending && !resultsQuery.data) ||
     (hasValidResult && catalogQuery.isPending && !catalogQuery.data);
 
   const error = resultsQuery.error instanceof Error
@@ -69,11 +72,12 @@ export const StudentEligibilityProvider: FC<{ children: ReactNode }> = ({ childr
       : null;
 
   const refresh = useCallback(async () => {
+    if (!isAuthenticated) return;
     const res = await resultsQuery.refetch();
     if (res.data) {
       await catalogQuery.refetch();
     }
-  }, [resultsQuery, catalogQuery]);
+  }, [resultsQuery, catalogQuery, isAuthenticated]);
 
   const hasResult = Boolean(result && result.zScore !== undefined && result.zScore !== null);
   const studentZ = hasResult ? Number(result!.zScore) : 0;

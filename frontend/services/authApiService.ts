@@ -40,7 +40,9 @@ export async function sessionFetch(input: RequestInfo | URL, options: RequestIni
     headers.set(token.headerName, token.token);
   }
   headers.delete('Authorization');
-  return fetch(input, { ...options, headers, credentials: 'include' });
+  const response = await fetch(input, { ...options, headers, credentials: 'include', cache: 'no-store' });
+  if (response.status === 401 && currentUser && !String(input).includes('/auth/')) authApiService.expireSession();
+  return response;
 }
 async function post<T>(path: string, body: object): Promise<ApiResponse<T>> {
   const response = await sessionFetch(AUTH_API_URL + path, {
@@ -85,7 +87,7 @@ export const authApiService = {
     if (response.status === 401) { this.expireSession(); throw new AuthenticationError(); }
     return response;
   },
-  expireSession() { this.clearAuth(); },
+  expireSession() { this.clearAuth(); if (typeof window !== 'undefined') window.dispatchEvent(new Event('pathwise_session_expired')); },
   async logout() { await post('/logout',{}); this.clearAuth(); },
   saveAuth(data: AuthResponseDto) { this.clearAuth(); currentUser = data.user; },
   clearAuth() {

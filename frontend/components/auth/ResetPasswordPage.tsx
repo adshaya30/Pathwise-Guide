@@ -81,8 +81,8 @@ export function ResetPasswordPage() {
 
     if (!newPassword) {
       errors.newPassword = 'New password is required';
-    } else if (newPassword.length < 8) {
-      errors.newPassword = 'Password must be at least 8 characters long';
+    } else if (newPassword.length < 8 || newPassword.length > 128) {
+      errors.newPassword = 'Password must contain 8 to 128 characters';
     }
 
     if (!confirmPassword) {
