@@ -6,6 +6,8 @@ import { Globe, ChevronDown, Check } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '@/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { useAuth } from '@/context/AuthContext';
+import { sessionFetch } from '@/services/authApiService';
 import { API_BASE_URL } from '@/lib/apiConfig';
 
 interface LanguageSelectorProps {
@@ -20,6 +22,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   themeColor = 'blue',
 }) => {
   const { i18n } = useTranslation();
+  const { isAuthenticated } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -46,11 +49,12 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
 
   // Sync user preference on mount from backend if available
   useEffect(() => {
+    if (!isAuthenticated) return;
     let isMounted = true;
     async function syncBackendLanguage() {
       try {
         const local = localStorage.getItem('pathwise_language');
-        const res = await fetch(`${API_BASE_URL}/user/preference`);
+        const res = await sessionFetch(`${API_BASE_URL}/user/preference`);
         if (res.ok) {
           const data = await res.json();
           if (data && data.preferredLanguage && isMounted) {
@@ -69,7 +73,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [i18n]);
+  }, [i18n, isAuthenticated]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -108,9 +112,10 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
       window.dispatchEvent(new CustomEvent('pathwise_language_changed', { detail: { language: code } }));
     }
 
+    if (!isAuthenticated) return;
     // 5. Asynchronously persist to backend user preference
     try {
-      await fetch(`${API_BASE_URL}/user/language`, {
+      await sessionFetch(`${API_BASE_URL}/user/language`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

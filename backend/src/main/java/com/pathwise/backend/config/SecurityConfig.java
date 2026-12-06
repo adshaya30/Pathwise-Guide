@@ -29,6 +29,7 @@ public class SecurityConfig {
             .logout(logout -> logout.disable())
             .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
             .authorizeHttpRequests(auth -> auth
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/admin/**", "/api/advisor/index/**", "/api/advisor/stats").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/health", "/api/health/**", "/api/after-al/cutoffs", "/api/after-al/cutoffs/filters",
                     "/api/after-al/filters", "/api/auth/csrf").permitAll()
