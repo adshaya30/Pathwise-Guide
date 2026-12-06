@@ -53,4 +53,13 @@ class SecurityAuthorizationTest {
             .perform(post("/api/chat/message").contentType("application/json").content("{}"))
             .andExpect(status().isForbidden());
     }
+    @Test
+    void anonymousPersonalEndpointsRequireLogin() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        for (String path : new String[]{"/api/saved-courses", "/api/after-al/results", "/api/chat/history/test"}) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(get("/api/courses")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/universities")).andExpect(status().isUnauthorized());
+    }
 }

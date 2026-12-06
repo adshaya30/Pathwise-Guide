@@ -19,15 +19,13 @@ import java.util.Locale;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final UserRepository users;
-    private final com.pathwise.backend.service.GuestMigrationService guestMigration;
     private final org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository;
     private final com.pathwise.backend.service.AuthChallengeService challenges;
     private final UserDetailsService details;
     private final PasswordEncoder passwords;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges, org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository, com.pathwise.backend.service.GuestMigrationService guestMigration) {
-        this.guestMigration = guestMigration;
+    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges, org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository) {
         this.sessionRepository = sessionRepository;
         this.challenges = challenges;
         this.users = users;
@@ -58,8 +56,6 @@ public class AuthController {
                 if (!challenges.consume(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN, otp)) return invalid();
             }
             var old = request.getSession(false);
-            String guestId = old == null || old.getAttribute("SPRING_SECURITY_CONTEXT") != null ? null : (String) old.getAttribute("pathwiseGuestId");
-            guestMigration.migrate(email, guestId);
             if (old != null) old.invalidate();
             var fresh = request.getSession(true);
             fresh.setMaxInactiveInterval(1800);

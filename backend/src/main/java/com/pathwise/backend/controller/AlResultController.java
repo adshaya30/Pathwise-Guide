@@ -22,19 +22,17 @@ public class AlResultController {
     @PostMapping("/results")
     public ResponseEntity<AlResultResponseDto> saveResults(
             @RequestBody AlResultRequestDto requestDto,
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        String anonymousId = principal == null ? guestId(servletRequest) : null;
-        AlResultResponseDto response = alResultService.saveResults(requestDto, principal == null ? null : principal.getName(), anonymousId);
+        AlResultResponseDto response = alResultService.saveResults(requestDto, principal.getName(), null);
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/results")
     public ResponseEntity<AlResultResponseDto> getLatestResults(
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        String anonymousId = principal == null ? guestId(servletRequest) : null;
-        AlResultResponseDto response = alResultService.getLatestResults(principal == null ? null : principal.getName(), anonymousId);
+        AlResultResponseDto response = alResultService.getLatestResults(principal.getName(), null);
         if (response == null) {
             return ResponseEntity.noContent().build();
         }
@@ -43,10 +41,9 @@ public class AlResultController {
 
     @PostMapping("/evaluate")
     public ResponseEntity<EligibilityResultDto> evaluateLatest(
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        String anonymousId = principal == null ? guestId(servletRequest) : null;
-        return ResponseEntity.ok(alResultService.evaluateLatestEligibility(principal == null ? null : principal.getName(), anonymousId));
+        return ResponseEntity.ok(alResultService.evaluateLatestEligibility(principal.getName(), null));
     }
 
     @GetMapping("/cutoffs")
@@ -72,11 +69,10 @@ public class AlResultController {
             @RequestParam(value = "search", required = false) String search,
             @RequestParam(value = "language", required = false) String language,
             @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage,
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        String anonymousId = principal == null ? guestId(servletRequest) : null;
         String lang = (language != null && !language.isBlank()) ? language : acceptLanguage;
-        AfterAlCatalogResponseDto response = alResultService.getEligibleCourses(principal == null ? null : principal.getName(), anonymousId, filter, search);
+        AfterAlCatalogResponseDto response = alResultService.getEligibleCourses(principal.getName(), null, filter, search);
         if (response != null && response.getCourses() != null) {
             translationService.translateCourseViews(response.getCourses(), lang);
         }
@@ -89,11 +85,10 @@ public class AlResultController {
             @RequestParam(value = "search", required = false) String search,
             @RequestParam(value = "language", required = false) String language,
             @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage,
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        String anonymousId = principal == null ? guestId(servletRequest) : null;
         String lang = (language != null && !language.isBlank()) ? language : acceptLanguage;
-        AfterAlUniversitiesResponseDto response = alResultService.getUniversities(principal == null ? null : principal.getName(), anonymousId, filter, search);
+        AfterAlUniversitiesResponseDto response = alResultService.getUniversities(principal.getName(), null, filter, search);
         if (response != null && response.getUniversities() != null) {
             translationService.translateUniversityGroups(response.getUniversities(), lang);
         }
@@ -105,11 +100,10 @@ public class AlResultController {
             @RequestBody CompareCoursesRequestDto request,
             @RequestParam(value = "language", required = false) String language,
             @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage,
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        String anonymousId = principal == null ? guestId(servletRequest) : null;
         String lang = (language != null && !language.isBlank()) ? language : acceptLanguage;
-        AfterAlCatalogResponseDto response = alResultService.compareCourses(principal == null ? null : principal.getName(), anonymousId, request.getUniCodes());
+        AfterAlCatalogResponseDto response = alResultService.compareCourses(principal.getName(), null, request.getUniCodes());
         if (response != null && response.getCourses() != null) {
             translationService.translateCourseViews(response.getCourses(), lang);
         }
@@ -121,25 +115,13 @@ public class AlResultController {
             @PathVariable String uniCode,
             @RequestParam(value = "language", required = false) String language,
             @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage,
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        String anonymousId = principal == null ? guestId(servletRequest) : null;
         String lang = (language != null && !language.isBlank()) ? language : acceptLanguage;
-        AfterAlCatalogResponseDto response = alResultService.getCourseDetail(principal == null ? null : principal.getName(), anonymousId, uniCode);
+        AfterAlCatalogResponseDto response = alResultService.getCourseDetail(principal.getName(), null, uniCode);
         if (response != null && response.getCourses() != null) {
             translationService.translateCourseViews(response.getCourses(), lang);
         }
         return ResponseEntity.ok(response);
-    }
-    private String guestId(jakarta.servlet.http.HttpServletRequest request) {
-        var session = request.getSession(true);
-        synchronized (session) {
-            String id = (String) session.getAttribute("pathwiseGuestId");
-            if (id == null) {
-                id = java.util.UUID.randomUUID().toString();
-                session.setAttribute("pathwiseGuestId", id);
-            }
-            return id;
-        }
     }
 }

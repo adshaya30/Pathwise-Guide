@@ -29,21 +29,17 @@ public class SecurityConfig {
             .logout(logout -> logout.disable())
             .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
             .authorizeHttpRequests(auth -> auth
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/admin/**", "/api/advisor/index/**", "/api/advisor/stats").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/health", "/api/health/**", "/api/courses/**",
-                    "/api/universities/**", "/api/academic/**", "/api/after-al/cutoffs",
+                .requestMatchers(HttpMethod.GET, "/api/health", "/api/health/**", "/api/after-al/cutoffs", "/api/after-al/cutoffs/filters",
                     "/api/after-al/filters", "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/verify-otp", "/api/auth/resend-otp", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                 .requestMatchers("/api/auth/**").denyAll()
-                .requestMatchers("/api/user/**", "/api/saved-courses/merge").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/saved-courses", "/api/after-al/results", "/api/after-al/cutoffs/filters", "/api/after-al/eligible-courses", "/api/after-al/universities", "/api/after-al/courses/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/saved-courses", "/api/after-al/results", "/api/after-al/evaluate", "/api/after-al/compare").permitAll()
-                .requestMatchers(HttpMethod.DELETE, "/api/saved-courses/*").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/advisor/chat", "/api/chat/message", "/api/chat/stream").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/chat/history/*").permitAll()
-                .requestMatchers(HttpMethod.DELETE, "/api/chat/session/*").permitAll()
+                .requestMatchers("/api/saved-courses/merge").denyAll()
+                .requestMatchers(HttpMethod.POST, "/api/chat/message", "/api/chat/stream", "/api/advisor/chat").permitAll()
+                .requestMatchers("/api/courses/**", "/api/universities/**", "/api/academic/**", "/api/user/**", "/api/saved-courses/**", "/api/chat/**", "/api/advisor/chat", "/api/after-al/**").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint((req, res, ex) -> res.sendError(401))

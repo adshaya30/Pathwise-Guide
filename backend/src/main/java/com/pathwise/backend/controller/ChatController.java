@@ -25,49 +25,38 @@ public class ChatController {
     @PostMapping("/message")
     public ResponseEntity<ChatResponseDto> sendMessage(
             @RequestBody ChatRequestDto request,
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        request.setAnonymousId(principal == null ? guestId(servletRequest) : null);
+        request.setAnonymousId(null);
         return ResponseEntity.ok(chatService.sendMessage(request, principal == null ? null : principal.getName()));
     }
 
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamMessage(
             @RequestBody ChatRequestDto request,
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        request.setAnonymousId(principal == null ? guestId(servletRequest) : null);
+        request.setAnonymousId(null);
         return chatService.streamMessage(request, principal == null ? null : principal.getName());
     }
 
     @GetMapping("/history/{sessionId}")
     public ResponseEntity<List<ChatMessageDto>> getHistory(
             @PathVariable String sessionId,
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        return ResponseEntity.ok(chatService.getSessionHistory(sessionId, principal == null ? null : principal.getName(), principal == null ? guestId(servletRequest) : null));
+        return ResponseEntity.ok(chatService.getSessionHistory(sessionId, principal == null ? null : principal.getName(), null));
     }
 
     @DeleteMapping("/session/{sessionId}")
     public ResponseEntity<Map<String, Object>> clearSession(
             @PathVariable String sessionId,
-            java.security.Principal principal, jakarta.servlet.http.HttpServletRequest servletRequest
+            java.security.Principal principal
     ) {
-        chatService.clearSession(sessionId, principal == null ? null : principal.getName(), principal == null ? guestId(servletRequest) : null);
+        chatService.clearSession(sessionId, principal == null ? null : principal.getName(), null);
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "message", "Chat session cleared successfully"
         ));
-    }
-    private String guestId(jakarta.servlet.http.HttpServletRequest request) {
-        var session = request.getSession(true);
-        synchronized (session) {
-            String id = (String) session.getAttribute("pathwiseGuestId");
-            if (id == null) {
-                id = java.util.UUID.randomUUID().toString();
-                session.setAttribute("pathwiseGuestId", id);
-            }
-            return id;
-        }
     }
 }
