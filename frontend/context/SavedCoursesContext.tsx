@@ -97,7 +97,8 @@ const SavedCoursesProviderInner: FC<{ children: ReactNode }> = ({ children }) =>
 
   const toggle = useCallback(
     async (uniCode: string) => {
-      if (!uniCode || !user) return;
+      if (!user) throw new Error('Please sign in to save courses');
+      if (!uniCode) return;
       const cleanCode = uniCode.trim();
       const matchingCodes = savedCodes.filter(
         (code) =>
@@ -110,7 +111,7 @@ const SavedCoursesProviderInner: FC<{ children: ReactNode }> = ({ children }) =>
         ? savedCodes.filter((code) => !matchingCodes.includes(code))
         : [...savedCodes, cleanCode];
 
-      // Optimistic update in cache and persistent local storage
+      // Optimistic update in account-scoped cache
       queryClient.setQueryData<string[]>(key, next);
 
       try {

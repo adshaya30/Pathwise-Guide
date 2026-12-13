@@ -13,6 +13,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 class SecurityAuthorizationTest {
     @Autowired WebApplicationContext context;
+    @Autowired com.pathwise.backend.repository.UserRepository users;
+
+    @org.junit.jupiter.api.BeforeEach
+    void seedStudent() {
+        var student = users.findByEmail("student@example.test").orElseGet(() ->
+            com.pathwise.backend.entity.User.builder().email("student@example.test").build());
+        student.setRole("USER");
+        student.setEmailVerified(true);
+        student.setAccountLocked(false);
+        student.setPasswordHash("test-only-placeholder");
+        users.save(student);
+    }
+
+    @Test
+    void deletedAccountSessionIsRejected() throws Exception {
+        MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build()
+            .perform(get("/api/user/preference").with(user("missing@example.test").roles("USER")))
+            .andExpect(status().isUnauthorized());
+    }
 
     @Test
     void guestCannotReadAdminDocuments() throws Exception {

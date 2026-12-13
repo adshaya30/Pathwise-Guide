@@ -274,6 +274,8 @@ export const afterAlApiService = {
     }
 
     const data = (await response.json()) as CutoffItem[];
+    for (const [key, value] of cutoffMarksCache) if (value.expiresAt <= Date.now()) cutoffMarksCache.delete(key);
+    if (cutoffMarksCache.size >= 100) { const oldest = cutoffMarksCache.keys().next().value; if (oldest !== undefined) cutoffMarksCache.delete(oldest); }
     cutoffMarksCache.set(cacheKey, { data, expiresAt: Date.now() + CUTOFF_CACHE_TTL_MS });
     return data;
   },

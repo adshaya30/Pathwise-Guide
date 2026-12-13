@@ -40,7 +40,9 @@ export async function sessionFetch(input: RequestInfo | URL, options: RequestIni
     headers.set(token.headerName, token.token);
   }
   headers.delete('Authorization');
-  return fetch(input, { ...options, headers, credentials: 'include' });
+  const response = await fetch(input, { ...options, headers, credentials: 'include' });
+  if (response.status === 401 && currentUser && !String(input).includes('/auth/login')) authApiService.expireSession();
+  return response;
 }
 async function post<T>(path: string, body: object): Promise<ApiResponse<T>> {
   const response = await sessionFetch(AUTH_API_URL + path, {
