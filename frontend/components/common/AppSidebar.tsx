@@ -283,7 +283,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
 
 
-  const userDisplayName = user?.fullName || 'Nimal Perera';
+  const userDisplayName = user?.fullName || 'Student';
 
   const userInitials =
 
@@ -297,7 +297,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
       .substring(0, 2)
 
-      .toUpperCase() || 'NP';
+      .toUpperCase() || 'PW';
 
 
 
@@ -307,7 +307,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
       className={`flex flex-col h-full bg-white text-slate-700 select-none border-r border-slate-200 transition-all duration-300 ease-in-out ${
 
-        collapsed ? 'w-20' : 'w-max min-w-[230px] max-w-[320px]'
+        collapsed ? 'w-20' : 'w-64 max-w-full'
 
       }`}
 
@@ -570,7 +570,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                     <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2.5'} min-w-0`}>
 
                       <Icon className="w-4.5 h-4.5 flex-shrink-0" />
-                      {!collapsed && <span className="whitespace-nowrap">{getNavLabel(item.name)}</span>}
+                      {!collapsed && <span className="min-w-0 break-words leading-snug">{getNavLabel(item.name)}</span>}
 
                     </div>
 
@@ -732,7 +732,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                           >
 
                             {SubIcon && <SubIcon className="w-3.5 h-3.5 flex-shrink-0" />}
-                            <span className="whitespace-nowrap">{getNavLabel(subItem.name)}</span>
+                            <span className="min-w-0 break-words leading-snug">{getNavLabel(subItem.name)}</span>
 
                           </NavLink>
 
@@ -864,7 +864,9 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                         : 'gap-3.5 px-4 py-2.5'
                     } ${
                       isActive
-                        ? themeColor === 'admin'
+                        ? themeColor === 'teal'
+                          ? 'bg-[#0D645B] text-white shadow-sm'
+                          : themeColor === 'admin'
                           ? 'bg-[#2563eb] text-white shadow-md shadow-blue-600/20'
                           : 'bg-[#1b497d] text-white shadow-md'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
@@ -904,7 +906,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
       {/* Desktop Sidebar */}
 
-      <aside className="group hidden md:flex md:flex-shrink-0">
+      <aside className="group hidden lg:flex lg:flex-shrink-0">
 
         {renderContent(isCollapsed)}
 
@@ -916,7 +918,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
       {isMobileOpen && (
 
-        <div className="fixed inset-0 z-50 md:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex">
 
           <div
 

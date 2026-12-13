@@ -11,7 +11,7 @@ export function Header() {
       <div className="max-w-7xl mx-auto px-2 sm:px-6 min-h-16 py-2 flex items-center justify-between">
         {/* Left: Brand */}
         <div className="flex items-center">
-          <Link to="/" className="text-xl font-bold text-text-main font-heading">
+          <Link to="/" className="text-lg sm:text-xl font-bold text-text-main font-heading">
             PathWise
           </Link>
         </div>

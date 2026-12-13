@@ -46,6 +46,8 @@ export const AppHeader: FC<AppHeaderProps> = ({
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const accent = themeColor === 'teal' ? 'text-[#0D645B] bg-[#E6F5F2] border-[#B3E5DC]' : themeColor === 'admin' ? 'text-[#2563eb] bg-blue-50 border-blue-200' : 'text-[#1b497d] bg-[#e8edf4] border-[#1b497d]/20';
+  const focus = themeColor === 'teal' ? 'focus:ring-teal-500/20 focus:border-teal-600' : themeColor === 'admin' ? 'focus:ring-blue-500/20 focus:border-blue-500' : 'focus:ring-[#1b497d]/20 focus:border-[#1b497d]';
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -114,7 +116,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
         ) : onMenuClick ? (
           <button
             onClick={onMenuClick}
-            className="md:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 focus:outline-none cursor-pointer"
+            className="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 focus:outline-none cursor-pointer"
             aria-label="Open menu"
           >
             <Menu className="w-5 h-5" />
@@ -132,7 +134,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
 
       {/* Optional Center Search Bar */}
       {showSearch && (
-        <div className="flex-1 max-w-2xl hidden sm:block">
+        <div className="flex-1 max-w-2xl hidden lg:block">
           <div className="relative">
             <Search className="w-4.5 h-4.5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
@@ -140,7 +142,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
               value={searchQuery}
               onChange={(e) => handleSearch(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
+              className={`w-full pl-10 pr-4 py-2.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${focus} transition-all shadow-2xs`}
             />
           </div>
         </div>
@@ -149,7 +151,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
       {/* Right Actions, Badge, Notifications & User Menu */}
       <div className="flex items-center gap-1 sm:gap-3 shrink-0">
         {academicCycle && (
-          <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200/80">
+          <span className={`hidden lg:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${accent}`}>
             {academicCycle}
           </span>
         )}
@@ -174,7 +176,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
             <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-100 p-4 z-30 animate-in fade-in zoom-in-95 duration-150">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <span className="text-xs font-bold text-slate-900 uppercase">Alerts</span>
-                <span className="text-[10px] bg-[#e8edf4] text-[#1b497d] px-1.5 py-0.5 rounded-full font-bold">New Cutoffs</span>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${accent}`}>New Cutoffs</span>
               </div>
               <div className="py-3 text-xs text-slate-600">
                 <div className="font-semibold text-slate-800">UGC Cutoffs 2026 Updated</div>
