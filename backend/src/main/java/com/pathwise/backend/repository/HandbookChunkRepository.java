@@ -98,7 +98,7 @@ public class HandbookChunkRepository {
             return Collections.emptyList();
         }
 
-        String[] terms = query.toLowerCase(Locale.ROOT).replaceAll("[^\\\p{L}\\\p{M}\\\p{N} ]", " ").split("\\s+");
+        String[] terms = query.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N} ]", " ").split("\\s+");
         List<String> validTerms = Arrays.stream(terms)
                 .filter(t -> t.length() >= 3)
                 .filter(t -> !List.of("the", "and", "for", "what", "are", "how", "can", "with", "from", "this", "that").contains(t))
