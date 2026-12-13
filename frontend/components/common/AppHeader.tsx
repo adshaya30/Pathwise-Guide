@@ -87,19 +87,19 @@ export const AppHeader: FC<AppHeaderProps> = ({
     }
   };
 
-  const userDisplayName = user?.fullName || 'Nimal Perera';
-  const emailDisplay = user?.email || 'user@pathwise.lk';
+  const userDisplayName = user?.fullName || 'Student';
+  const emailDisplay = user?.email || '';
   const initials = userDisplayName
     .split(' ')
     .map((n) => n[0])
     .join('')
     .substring(0, 2)
-    .toUpperCase() || 'NP';
+    .toUpperCase() || 'PW';
 
   return (
-    <header className="bg-white border-b border-slate-200/80 px-6 md:px-8 h-[74px] flex items-center justify-between sticky top-0 z-20 gap-6 flex-shrink-0">
+    <header className="bg-white border-b border-slate-200/80 px-2 sm:px-4 md:px-8 min-h-[64px] py-2 flex items-center justify-between sticky top-0 z-20 gap-2 md:gap-6 flex-shrink-0">
       {/* Title & Mobile Toggle / Back Button */}
-      <div className="flex items-center gap-3.5 min-w-[200px]">
+      <div className="flex items-center gap-1 sm:gap-3.5 min-w-0 flex-1">
         {backHref || onBack ? (
           <button
             type="button"
@@ -122,7 +122,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
         ) : null}
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold text-slate-900 truncate font-heading">{title}</h1>
+            <h1 className="text-sm sm:text-xl font-bold text-slate-900 truncate font-heading">{title}</h1>
           </div>
           {subtitle && (
             <p className="text-xs text-slate-500 truncate hidden sm:block mt-0.5">{subtitle}</p>
@@ -147,7 +147,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
       )}
 
       {/* Right Actions, Badge, Notifications & User Menu */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1 sm:gap-3 shrink-0">
         {academicCycle && (
           <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200/80">
             {academicCycle}
@@ -160,7 +160,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
         <LanguageSelector themeColor={themeColor} />
 
         {/* Notification Bell */}
-        <div className="relative" ref={notificationRef}>
+        <div className="relative hidden sm:block" ref={notificationRef}>
           <button
             onClick={() => setShowNotifications(!showNotifications)}
             className="p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors relative cursor-pointer"

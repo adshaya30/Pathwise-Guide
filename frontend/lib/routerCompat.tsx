@@ -6,7 +6,7 @@ import { useRouter, usePathname, useSearchParams as useNextSearchParams } from '
 
 export function useNavigate() {
   const router = useRouter();
-  return (to: string | number, options?: { replace?: boolean; state?: unknown }) => {
+  return React.useCallback((to: string | number, options?: { replace?: boolean; state?: unknown }) => {
     if (typeof to === 'number') {
       if (typeof window !== 'undefined' && to === -1) {
         window.history.back();
@@ -18,7 +18,7 @@ export function useNavigate() {
     } else {
       router.push(to);
     }
-  };
+  }, [router]);
 }
 
 export function useLocation() {
