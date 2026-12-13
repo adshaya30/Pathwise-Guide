@@ -12,7 +12,7 @@ interface AuthGuardProps {
 
 export const AuthGuard: React.FC<AuthGuardProps> = ({ children, adminOnly = false }) => {
   const navigate = useNavigate();
-  const { isAuthenticated, isAdmin } = useAuth();
+  const { isAuthenticated, isAdmin, isLoading } = useAuth();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -20,12 +20,12 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children, adminOnly = fals
   }, []);
 
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || isLoading) return;
 
     if (!isAuthenticated) {
       const currentPath = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/';
       if (isUserRegistered()) {
-        navigate(`/login?redirect=${encodeURIComponent(currentPath)}`);
+        navigate(`/login?redirect=${encodeURIComponent(currentPath)}`, { replace: true });
       } else {
         navigate(`/register?redirect=${encodeURIComponent(currentPath)}`);
       }
@@ -35,9 +35,9 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children, adminOnly = fals
     if (adminOnly && !isAdmin) {
       navigate('/');
     }
-  }, [mounted, isAuthenticated, isAdmin, adminOnly, navigate]);
+  }, [mounted, isLoading, isAuthenticated, isAdmin, adminOnly, navigate]);
 
-  if (!mounted || !isAuthenticated || (adminOnly && !isAdmin)) {
+  if (!mounted || isLoading || !isAuthenticated || (adminOnly && !isAdmin)) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">

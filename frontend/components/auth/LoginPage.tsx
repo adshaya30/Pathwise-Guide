@@ -24,9 +24,11 @@ export function LoginPage() {
   const redirectQuery = searchParams.get('redirect');
   const isSessionExpired = searchParams.get('session') === 'expired';
   const navigationState = location.state as { from?: { pathname?: string } } | null;
-  const fromPath = navigationState?.from?.pathname || redirectQuery;
+  const requestedPath = navigationState?.from?.pathname || redirectQuery;
+  const fromPath = requestedPath && /^\/(after-al|after-ol|admin)(?:\/|\?|$)/.test(requestedPath) && !requestedPath.includes('\\') ? requestedPath : null;
 
-  const [email, setEmail] = useState(() => (typeof window !== 'undefined' ? localStorage.getItem('pathwise_remembered_email') || '' : ''));
+  const [email, setEmail] = useState('');
+  React.useEffect(() => { localStorage.removeItem('pathwise_remembered_email'); }, []);
   const [password, setPassword] = useState('');
   const [otpRequired, setOtpRequired] = useState(false);
   const [otp, setOtp] = useState('');
@@ -67,7 +69,7 @@ export function LoginPage() {
       // Check role & redirect to Admin dashboard, intended fromPath, or User's stage page
       if (authData.user.role === 'ADMIN') {
         navigate(typeof fromPath === 'string' && fromPath.startsWith('/admin/') ? fromPath : '/admin/documents');
-      } else if (fromPath) {
+      } else if (fromPath && !fromPath.startsWith('/admin')) {
         navigate(fromPath);
       } else {
         const savedStage = typeof window !== 'undefined' ? localStorage.getItem('pathwise_education_stage') : null;

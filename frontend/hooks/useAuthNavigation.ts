@@ -11,8 +11,7 @@ export function isUserRegistered(): boolean {
   return (
     localStorage.getItem('pathwise_has_registered') === 'true' ||
     Boolean(localStorage.getItem('pathwise_user')) ||
-    Boolean(localStorage.getItem('pathwise_token')) ||
-    Boolean(localStorage.getItem('pathwise_remembered_email'))
+    Boolean(localStorage.getItem('pathwise_token'))
   );
 }
 

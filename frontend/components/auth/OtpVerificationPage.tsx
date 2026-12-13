@@ -66,13 +66,8 @@ export function OtpVerificationPage() {
 
     try {
       setError(null);
-      const authData = await verifyOtp(email, fullOtp, 'EMAIL_VERIFICATION');
-
-      if (authData.user.role === 'ADMIN' || authData.user.email.toLowerCase() === '2003adshaya@gmail.com') {
-        navigate('/admin/documents');
-      } else {
-        navigate('/');
-      }
+      await verifyOtp(email, fullOtp, 'EMAIL_VERIFICATION');
+      navigate('/login', { replace: true });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid or expired verification code.');
     }

@@ -65,7 +65,7 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] overflow-hidden relative">
+    <div className="flex h-dvh bg-[#F8FAFC] overflow-hidden relative">
       {/* Reusable Sidebar (hidden when showSidebar is false) */}
       {showSidebar && (
         <AppSidebar
@@ -86,7 +86,7 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto overflow-x-hidden">
         <AppHeader
           onMenuClick={showSidebar ? () => setIsMobileOpen(true) : undefined}
           title={title}
@@ -102,7 +102,7 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({
           backLabel={backLabel}
           onBack={onBack}
         />
-        <main className={`flex-1 p-4 md:p-6 w-full mx-auto pb-20 ${maxWidthClass || 'max-w-[1550px]'}`}>
+        <main className={`flex-1 min-w-0 p-2 sm:p-4 md:p-6 w-full mx-auto pb-20 ${maxWidthClass || 'max-w-[1550px]'}`}>
           {children || <Outlet />}
         </main>
       </div>

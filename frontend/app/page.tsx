@@ -23,19 +23,19 @@ export default function LandingPage() {
         <div className="absolute -bottom-20 left-1/3 w-[30rem] h-[30rem] bg-amber/10 rounded-full blur-3xl"></div>
       </div>
       
-      <main className="flex-1 w-full max-w-6xl mx-auto px-6 flex flex-col relative z-10 py-16 md:py-24">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 flex flex-col relative z-10 py-10 sm:py-16 md:py-24">
         
         {/* Hero Section */}
         <section className="text-center w-full max-w-4xl mx-auto flex flex-col items-center mb-8 md:mb-12">
-          <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight mb-6 font-heading">
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight mb-6 font-heading">
             <span className="block text-deep-blue">{t('landing.heroTitle')}</span>
           </h1>
           
-          <p className="text-lg md:text-xl text-secondary leading-relaxed mb-10 max-w-3xl">
+          <p className="text-base sm:text-lg md:text-xl text-secondary leading-relaxed mb-10 max-w-3xl">
             {t('landing.heroSubtitle')}
           </p>
 
-          <div className="flex flex-wrap justify-center items-center gap-4 mb-6">
+          <div className="flex flex-wrap justify-center items-center gap-3 sm:gap-4 mb-6">
             <button
               type="button"
               onClick={() => navigateWithAuth('/after-ol')}

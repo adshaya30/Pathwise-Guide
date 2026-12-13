@@ -215,23 +215,8 @@ export function RegisterPage() {
       localStorage.setItem('pathwise_has_registered', 'true');
     }
     toast.success('Welcome to PathWise!');
-    const storedUser = authApiService.getStoredUser();
-    if (storedUser?.role === 'ADMIN' || storedUser?.email.toLowerCase() === '2003adshaya@gmail.com') {
-      navigate('/admin/documents');
-      return;
-    }
-    
-    // When user completes registration and chose Before A/L -> goes directly to Starting Point page ("/after-ol")
-    // When user chose After A/L -> goes directly to Results page ("/after-al/results")
-    if (educationStage === 'ol') {
-      navigate('/after-ol');
-    } else if (educationStage === 'al') {
-      navigate('/after-al/results');
-    } else if (redirectQuery) {
-      navigate(redirectQuery);
-    } else {
-      navigate('/after-ol');
-    }
+    const target = redirectQuery && /^\/(after-al|after-ol)(?:\/|\?|$)/.test(redirectQuery) && !redirectQuery.includes('\\') ? redirectQuery : educationStage === 'al' ? '/after-al/results' : '/after-ol';
+    navigate('/login?redirect=' + encodeURIComponent(target), { replace: true });
   };
 
   // Extract first name for personalized greeting

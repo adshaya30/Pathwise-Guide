@@ -61,13 +61,31 @@ public class AuthChallengeService {
         challenge.setConsumedAt(null);
         challenges.saveAndFlush(challenge);
         if (apiKey.isBlank() || from.isBlank()) throw new IllegalStateException("Email delivery not configured");
+        String heading = switch (purpose) {
+            case PASSWORD_RESET -> "Reset your password";
+            case ADMIN_LOGIN -> "Confirm your admin sign-in";
+            default -> "Verify your email address";
+        };
+        String html = """
+            <!doctype html><html lang="en"><body style="margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a">
+            <table role="presentation" width="100%%" cellspacing="0" cellpadding="16"><tr><td align="center">
+            <table role="presentation" width="100%%" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden" cellspacing="0" cellpadding="24">
+            <tr><td style="background:#1b497d;color:white;text-align:center"><h1 style="margin:0">PathWise</h1><p>Your future starts here.</p></td></tr>
+            <tr><td><h2>%s</h2><p>Enter this verification code in PathWise to continue.</p>
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:20px;text-align:center;border-radius:8px">
+            <p style="font-size:12px;color:#475569">YOUR VERIFICATION CODE</p><strong style="font-size:32px;letter-spacing:5px;color:#1b497d">%s</strong></div>
+            <p>This code expires in 5 minutes. Never share it with anyone.</p><p>If you did not request this code, you can ignore this email.</p><p>The PathWise Team</p></td></tr>
+            <tr><td style="background:#f8fafc;text-align:center;color:#64748b;font-size:12px">PathWise Guide | Educational Pathway Guidance</td></tr>
+            </table></td></tr></table></body></html>
+            """.formatted(heading, code);
         try {
             mail.post().uri("/v3/smtp/email")
                 .header("api-key", apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("sender", Map.of("name", "PathWise Guide", "email", from),
                     "to", List.of(Map.of("email", user.getEmail())),
-                    "subject", "PathWise verification code",
+                    "subject", "PathWise - " + heading,
+                    "htmlContent", html,
                     "textContent", "Your verification code is " + code + ". It expires in five minutes. Do not share it."))
                 .retrieve().toBodilessEntity();
         } catch (org.springframework.web.client.RestClientException ex) {
