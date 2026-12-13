@@ -3,10 +3,14 @@ package com.pathwise.backend.service;
 import com.pathwise.backend.entity.AuthChallenge;
 import com.pathwise.backend.repository.AuthChallengeRepository;
 import com.pathwise.backend.repository.UserRepository;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.web.client.RestClient;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.Map;
+import java.util.List;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,17 +24,20 @@ public class AuthChallengeService {
     private final AuthChallengeRepository challenges;
     private final UserRepository users;
     private final PasswordEncoder encoder;
-    private final ObjectProvider<JavaMailSender> mail;
+    private final RestClient mail;
+    @Value("${pathwise.auth.brevo-api-key:}") private String apiKey;
     private final SecureRandom random = new SecureRandom();
     @Value("${pathwise.auth.mail-from:}") private String from;
     @Value("${pathwise.auth.otp-pepper:}") private String pepper;
 
     public AuthChallengeService(AuthChallengeRepository challenges, UserRepository users,
-            PasswordEncoder encoder, ObjectProvider<JavaMailSender> mail) {
+            PasswordEncoder encoder) {
         this.challenges = challenges;
         this.users = users;
         this.encoder = encoder;
-        this.mail = mail;
+        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
+        factory.setReadTimeout(Duration.ofSeconds(10));
+        this.mail = RestClient.builder().requestFactory(factory).baseUrl("https://api.brevo.com").build();
     }
 
     private void requireSecret() {
@@ -53,14 +60,20 @@ public class AuthChallengeService {
         challenge.setFailedAttempts(0);
         challenge.setConsumedAt(null);
         challenges.saveAndFlush(challenge);
-        var sender = mail.getIfAvailable();
-        if (sender == null || from.isBlank()) throw new IllegalStateException("Email delivery not configured");
-        var message = new SimpleMailMessage();
-        message.setFrom(from);
-        message.setTo(user.getEmail());
-        message.setSubject("PathWise verification code");
-        message.setText("Your verification code is " + code + ". It expires in five minutes. Do not share it.");
-        sender.send(message);
+        if (apiKey.isBlank() || from.isBlank()) throw new IllegalStateException("Email delivery not configured");
+        try {
+            mail.post().uri("/v3/smtp/email")
+                .header("api-key", apiKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("sender", Map.of("name", "PathWise Guide", "email", from),
+                    "to", List.of(Map.of("email", user.getEmail())),
+                    "subject", "PathWise verification code",
+                    "textContent", "Your verification code is " + code + ". It expires in five minutes. Do not share it."))
+                .retrieve().toBodilessEntity();
+        } catch (org.springframework.web.client.RestClientException ex) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Email delivery temporarily unavailable");
+        }
         return true;
     }
 
