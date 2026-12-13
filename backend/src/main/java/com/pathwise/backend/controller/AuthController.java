@@ -19,6 +19,20 @@ import java.util.Locale;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final UserRepository users;
+    private record LoginWindow(long expires, int failures) {}
+    private final java.util.Map<String, LoginWindow> loginFailures = new java.util.HashMap<>();
+    private synchronized boolean loginAllowed(String email) {
+        long now = System.currentTimeMillis();
+        loginFailures.entrySet().removeIf(e -> e.getValue().expires() <= now);
+        var w = loginFailures.get(email);
+        return w == null ? loginFailures.size() < 10000 : w.failures() < 5;
+    }
+    private synchronized void failedLogin(String email) {
+        var w = loginFailures.get(email);
+        if (w == null && loginFailures.size() >= 10000) return;
+        loginFailures.put(email, new LoginWindow(w == null ? System.currentTimeMillis() + 600000 : w.expires(), w == null ? 1 : w.failures() + 1));
+    }
+    private synchronized void clearFailures(String email) { loginFailures.remove(email); }
     private final org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository;
     private final com.pathwise.backend.service.AuthChallengeService challenges;
     private final UserDetailsService details;
@@ -43,9 +57,10 @@ public class AuthController {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
         String password = body.getOrDefault("password", "");
         if (email.length() > 150 || password.isEmpty() || password.length() > 128) return invalid();
+        if (!loginAllowed(email)) return ResponseEntity.status(429).body(Map.of("success", false, "message", "Too many login attempts. Try again later."));
         try {
             var user = details.loadUserByUsername(email);
-            if (!passwords.matches(password, user.getPassword())) return invalid();
+            if (!passwords.matches(password, user.getPassword())) { failedLogin(email); return invalid(); }
             if (user.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
                 var account = users.findByEmail(email).orElseThrow();
                 String otp = body.get("otp");
@@ -55,6 +70,7 @@ public class AuthController {
                 }
                 if (!challenges.consume(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN, otp)) return invalid();
             }
+            clearFailures(email);
             var old = request.getSession(false);
             if (old != null) old.invalidate();
             var fresh = request.getSession(true);
@@ -66,6 +82,7 @@ public class AuthController {
             sessions.saveContext(context, request, response);
             return me();
         } catch (UsernameNotFoundException ex) {
+            failedLogin(email);
             return invalid();
         }
     }

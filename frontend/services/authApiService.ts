@@ -85,7 +85,7 @@ export const authApiService = {
     if (response.status === 401) { this.expireSession(); throw new AuthenticationError(); }
     return response;
   },
-  expireSession() { this.clearAuth(); },
+  expireSession() { this.clearAuth(); if (typeof window !== 'undefined') window.dispatchEvent(new Event('pathwise:session-expired')); },
   async logout() { await post('/logout',{}); this.clearAuth(); },
   saveAuth(data: AuthResponseDto) { this.clearAuth(); currentUser = data.user; },
   clearAuth() {
