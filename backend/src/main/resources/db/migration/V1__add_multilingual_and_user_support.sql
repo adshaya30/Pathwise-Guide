@@ -14,9 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_language VARCHAR(5) DEFAULT 'en';
 
-INSERT INTO users (email, full_name, role, preferred_language)
-VALUES ('2003adshaya@gmail.com', 'Adshaya (Administrator)', 'ADMIN', 'en')
-ON CONFLICT (email) DO UPDATE SET preferred_language = COALESCE(users.preferred_language, 'en');
+-- Administrator accounts are provisioned explicitly, never seeded.
 
 -- 2. Course Translations
 CREATE TABLE IF NOT EXISTS course_translations (

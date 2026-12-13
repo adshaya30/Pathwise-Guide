@@ -1,0 +1,19 @@
+-- Additive migration only; existing user records and roles are retained.
+CREATE TABLE IF NOT EXISTS users (
+ id UUID PRIMARY KEY, email VARCHAR(150) UNIQUE NOT NULL,
+ full_name VARCHAR(255), role VARCHAR(50) DEFAULT 'USER',
+ preferred_language VARCHAR(5) DEFAULT 'en',
+ created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS account_locked BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_language VARCHAR(5) DEFAULT 'en';
+CREATE TABLE IF NOT EXISTS auth_challenges (
+ id UUID PRIMARY KEY, user_id UUID NOT NULL, purpose VARCHAR(32) NOT NULL,
+ verifier_hash VARCHAR(255) NOT NULL, issued_at TIMESTAMPTZ NOT NULL,
+ expires_at TIMESTAMPTZ NOT NULL, failed_attempts INTEGER NOT NULL DEFAULT 0,
+ consumed_at TIMESTAMPTZ, version BIGINT NOT NULL DEFAULT 0,
+ UNIQUE(user_id,purpose)
+);

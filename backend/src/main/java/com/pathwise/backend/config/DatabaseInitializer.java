@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import javax.sql.DataSource;
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "pathwise.schema.legacy-init", havingValue = "true")
 @RequiredArgsConstructor
 @Slf4j
 public class DatabaseInitializer implements CommandLineRunner {
@@ -22,11 +23,11 @@ public class DatabaseInitializer implements CommandLineRunner {
             log.info("Executing schema.sql on Supabase PostgreSQL...");
             ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
             populator.addScript(new ClassPathResource("schema.sql"));
-            populator.setContinueOnError(true);
+            populator.setContinueOnError(false);
             populator.execute(dataSource);
             log.info("schema.sql executed successfully! Database schema and base structure are verified.");
         } catch (Exception e) {
-            log.warn("Notice during schema initialization: {}", e.getMessage());
+            throw new IllegalStateException("Legacy schema initialization failed", e);
         }
     }
 }
