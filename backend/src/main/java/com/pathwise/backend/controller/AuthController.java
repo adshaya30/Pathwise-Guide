@@ -99,8 +99,8 @@ public class AuthController {
     public ResponseEntity<?> register(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
         String password = body.getOrDefault("password", "");
-        if (email.length() > 150 || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+") || password.length() < 15 || password.length() > 128)
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Valid email and password of 15 to 128 characters required"));
+        if (email.length() > 150 || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+") || password.length() < 8 || password.length() > 128)
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Valid email and password of 8 to 128 characters required"));
         if (users.existsByEmail(email)) return ResponseEntity.status(409).body(Map.of("success", false, "message", "Unable to register this account"));
         var user = users.save(com.pathwise.backend.entity.User.builder().email(email)
             .fullName("PathWise Student").role("USER").preferredLanguage("en")
@@ -127,6 +127,7 @@ public class AuthController {
     @PostMapping("/resend-otp")
     public ResponseEntity<?> resend(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
+        if ("PASSWORD_RESET".equals(body.get("type"))) return forgot(body);
         if (!"EMAIL_VERIFICATION".equals(body.getOrDefault("type", "EMAIL_VERIFICATION"))) return invalid();
         users.findByEmail(email).filter(u -> !u.isEmailVerified() && !u.isAccountLocked() && u.getPasswordHash() != null)
             .ifPresent(u -> challenges.issue(u.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.EMAIL_VERIFICATION));
@@ -146,8 +147,8 @@ public class AuthController {
     public ResponseEntity<?> reset(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
         String password = body.getOrDefault("newPassword", "");
-        if (password.length() < 15 || password.length() > 128)
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Password must contain 15 to 128 characters"));
+        if (password.length() < 8 || password.length() > 128)
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Password must contain 8 to 128 characters"));
         var user = users.findByEmail(email).orElse(null);
         if (user == null || user.isAccountLocked() || (!user.isEmailVerified() && !(user.getPasswordHash() == null && "USER".equals(user.getRole()))) ||
             !challenges.consume(user.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.PASSWORD_RESET, body.get("otp"))) return invalid();
