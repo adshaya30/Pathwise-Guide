@@ -23,7 +23,6 @@ export interface AlResultPayload {
   olMathematics?: string;
   olScience?: string;
   olLanguage?: string;
-  anonymousId?: string;
 }
 
 export interface EligibleCourseItem {
@@ -79,7 +78,6 @@ export interface EligibilitySummary {
 export interface AlResultResponse {
   id: string;
   userEmail?: string;
-  anonymousId?: string;
   stream: string;
   examYear: string;
   district: string;
@@ -109,14 +107,6 @@ import { API_BASE_URL } from '@/lib/apiConfig';
 const CUTOFF_CACHE_TTL_MS = 5 * 60 * 1000;
 const cutoffMarksCache = new Map<string, { data: CutoffItem[]; expiresAt: number }>();
 
-const getAnonymousId = (): string => {
-  let anonId = (typeof window !== "undefined" ? localStorage.getItem('pathwise_anon_id') : null);
-  if (!anonId) {
-    anonId = 'anon_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
-    (typeof window !== "undefined" && localStorage.setItem('pathwise_anon_id', anonId));
-  }
-  return anonId;
-};
 
 const getLanguage = (): string => {
   if (typeof window !== 'undefined') {
@@ -132,7 +122,6 @@ const getLanguage = (): string => {
 const getHeaders = (): Record<string, string> => {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'X-Anonymous-Id': getAnonymousId(),
     'Accept-Language': getLanguage(),
   };
 
@@ -201,7 +190,6 @@ export const afterAlApiService = {
   async saveResults(data: AlResultPayload): Promise<AlResultResponse> {
     const payload = {
       ...data,
-      anonymousId: getAnonymousId(),
     };
 
     const response = await sessionFetch(`${API_BASE_URL}/after-al/results`, {
@@ -222,8 +210,7 @@ export const afterAlApiService = {
    * Fetch the active student's previously saved results
    */
   async getLatestResults(): Promise<AlResultResponse | null> {
-    const anonId = getAnonymousId();
-    const response = await sessionFetch(`${API_BASE_URL}/after-al/results?anonymousId=${encodeURIComponent(anonId)}`, {
+    const response = await sessionFetch(`${API_BASE_URL}/after-al/results`, {
       method: 'GET',
       headers: getHeaders(),
     });
@@ -243,8 +230,7 @@ export const afterAlApiService = {
    * Evaluate eligibility for degree courses
    */
   async evaluateEligibility(): Promise<EligibilitySummary> {
-    const anonId = getAnonymousId();
-    const response = await sessionFetch(`${API_BASE_URL}/after-al/evaluate?anonymousId=${encodeURIComponent(anonId)}`, {
+    const response = await sessionFetch(`${API_BASE_URL}/after-al/evaluate`, {
       method: 'POST',
       headers: getHeaders(),
     });
@@ -288,6 +274,8 @@ export const afterAlApiService = {
     }
 
     const data = (await response.json()) as CutoffItem[];
+    for (const [key, value] of cutoffMarksCache) if (value.expiresAt <= Date.now()) cutoffMarksCache.delete(key);
+    if (cutoffMarksCache.size >= 100) { const oldest = cutoffMarksCache.keys().next().value; if (oldest !== undefined) cutoffMarksCache.delete(oldest); }
     cutoffMarksCache.set(cacheKey, { data, expiresAt: Date.now() + CUTOFF_CACHE_TTL_MS });
     return data;
   },
@@ -321,8 +309,7 @@ export const afterAlApiService = {
     filter?: EligibleCourseFilter;
     search?: string;
   }): Promise<AfterAlCatalogResponse> {
-    const anonId = getAnonymousId();
-    const query = new URLSearchParams({ anonymousId: anonId, language: getLanguage() });
+    const query = new URLSearchParams({ language: getLanguage() });
     if (params?.filter) query.set('filter', params.filter);
     if (params?.search) query.set('search', params.search);
 
@@ -343,8 +330,7 @@ export const afterAlApiService = {
     filter?: EligibleCourseFilter;
     search?: string;
   }): Promise<AfterAlUniversitiesResponse> {
-    const anonId = getAnonymousId();
-    const query = new URLSearchParams({ anonymousId: anonId, language: getLanguage() });
+    const query = new URLSearchParams({ language: getLanguage() });
     if (params?.filter) query.set('filter', params.filter);
     if (params?.search) query.set('search', params.search);
 
@@ -362,8 +348,7 @@ export const afterAlApiService = {
   },
 
   async compareCourses(uniCodes: string[]): Promise<AfterAlCatalogResponse> {
-    const anonId = getAnonymousId();
-    const response = await sessionFetch(`${API_BASE_URL}/after-al/compare?anonymousId=${encodeURIComponent(anonId)}`, {
+    const response = await sessionFetch(`${API_BASE_URL}/after-al/compare`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({ uniCodes }),
@@ -378,9 +363,8 @@ export const afterAlApiService = {
   },
 
   async getCourseDetail(uniCode: string): Promise<AfterAlCatalogResponse> {
-    const anonId = getAnonymousId();
     const response = await sessionFetch(
-      `${API_BASE_URL}/after-al/courses/${encodeURIComponent(uniCode)}?anonymousId=${encodeURIComponent(anonId)}`,
+      `${API_BASE_URL}/after-al/courses/${encodeURIComponent(uniCode)}`,
       {
         method: 'GET',
         headers: getHeaders(),

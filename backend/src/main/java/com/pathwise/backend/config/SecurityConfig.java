@@ -24,7 +24,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, UserRepository users) throws Exception {
         http.cors(cors -> {})
             .logout(logout -> logout.disable())
             .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
@@ -44,6 +44,21 @@ public class SecurityConfig {
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint((req, res, ex) -> res.sendError(401))
                 .accessDeniedHandler((req, res, ex) -> res.sendError(403)));
+        http.addFilterBefore(new org.springframework.web.filter.OncePerRequestFilter() {
+            @Override protected void doFilterInternal(jakarta.servlet.http.HttpServletRequest req, jakarta.servlet.http.HttpServletResponse res, jakarta.servlet.FilterChain chain) throws jakarta.servlet.ServletException, java.io.IOException {
+                var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+                if (auth != null && auth.isAuthenticated() && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
+                    var account = users.findByEmail(auth.getName()).orElse(null);
+                    boolean admin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+                    if (account == null || account.isAccountLocked() || !account.isEmailVerified() || account.getPasswordHash() == null || admin != "ADMIN".equals(account.getRole())) {
+                        new org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler().logout(req, res, auth);
+                        res.sendError(401);
+                        return;
+                    }
+                }
+                chain.doFilter(req, res);
+            }
+        }, org.springframework.security.web.access.intercept.AuthorizationFilter.class);
         return http.build();
     }
 }

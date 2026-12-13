@@ -27,9 +27,11 @@ public class ChatServiceImpl implements ChatService {
     private final ChatMessageRepository chatMessageRepository;
     private final HybridAdvisorService advisorService;
     private final ObjectMapper objectMapper;
+    private final java.util.concurrent.ExecutorService streamExecutor = new java.util.concurrent.ThreadPoolExecutor(2, 4, 30, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.ArrayBlockingQueue<>(16), new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
+    @jakarta.annotation.PreDestroy
+    void stopStreams() { streamExecutor.shutdownNow(); }
 
     @Override
-    @Transactional
     public ChatResponseDto sendMessage(ChatRequestDto request, String userEmail) {
         String sessionId = (request.getSessionId() != null && !request.getSessionId().isBlank())
                 ? request.getSessionId().trim()
@@ -37,7 +39,10 @@ public class ChatServiceImpl implements ChatService {
 
         String userMsg = request.getMessage() != null ? request.getMessage().trim() : "";
 
-        // 1. Save user chat message
+        if (userMsg.isBlank() || userMsg.length() > 2000 || sessionId.length() > 128) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid chat message");
+        }
+        // 1. Prepare user chat message
         ChatMessage userEntity = ChatMessage.builder()
                 .sessionId(sessionId)
                 .userEmail(userEmail)
@@ -45,7 +50,7 @@ public class ChatServiceImpl implements ChatService {
                 .sender("USER")
                 .content(userMsg)
                 .build();
-        if (userEmail != null) chatMessageRepository.save(userEntity);
+
 
         Double studentZ = null;
         if (request.getZScore() != null) {
@@ -85,7 +90,7 @@ public class ChatServiceImpl implements ChatService {
                 .content(reply)
                 .statusBadge(statusBadge)
                 .build();
-        if (userEmail != null) chatMessageRepository.save(aiEntity);
+        if (userEmail != null) chatMessageRepository.saveAll(List.of(userEntity, aiEntity));
 
         return ChatResponseDto.builder()
                 .sessionId(sessionId)
@@ -105,6 +110,8 @@ public class ChatServiceImpl implements ChatService {
                 ? request.getSessionId().trim()
                 : UUID.randomUUID().toString();
 
+        request.setSessionId(sessionId);
+        try {
         CompletableFuture.runAsync(() -> {
             try {
                 ChatResponseDto response = sendMessage(request, userEmail);
@@ -123,7 +130,7 @@ public class ChatServiceImpl implements ChatService {
                         );
                         emitter.send(SseEmitter.event().data(objectMapper.writeValueAsString(delta)));
                         chunk.setLength(0);
-                        Thread.sleep(40);
+
                     }
                 }
 
@@ -141,7 +148,10 @@ public class ChatServiceImpl implements ChatService {
                 log.error("Streaming error: {}", e.getMessage(), e);
                 emitter.completeWithError(e);
             }
-        });
+        }, streamExecutor);
+        } catch (java.util.concurrent.RejectedExecutionException ex) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "AI service busy");
+        }
 
         return emitter;
     }

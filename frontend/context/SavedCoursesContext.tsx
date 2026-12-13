@@ -12,10 +12,9 @@ import {
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { savedCoursesApiService, type SavedCourse } from '@/services/savedCoursesApiService';
-import { authApiService } from '@/services/authApiService';
+import { useAuth } from '@/context/AuthContext';
 import { studentQueryKeys } from '@/lib/queryKeys';
 
-const LOCAL_STORAGE_KEY = 'pathwise_saved_courses';
 
 interface SavedCoursesContextValue {
   savedCodes: string[];
@@ -41,27 +40,6 @@ const defaultContextValue: SavedCoursesContextValue = {
   refresh: async () => {},
 };
 
-const loadLocal = (): string[] => {
-  try {
-    const raw = (typeof window !== "undefined" ? localStorage.getItem(LOCAL_STORAGE_KEY) : null);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as string[];
-    return Array.isArray(parsed) ? parsed.filter((code) => typeof code === 'string') : [];
-  } catch {
-    return [];
-  }
-};
-
-const saveLocal = (codes: string[]) => {
-  try {
-    (typeof window !== "undefined" && localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(codes)));
-  } catch {
-    // ignore quota / privacy-mode failures
-  }
-};
-
-const isLoggedIn = (): boolean => Boolean(authApiService.getAccessToken());
-
 export const SavedCoursesProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const [isMounted, setIsMounted] = useState(false);
 
@@ -82,38 +60,24 @@ export const SavedCoursesProvider: FC<{ children: ReactNode }> = ({ children }) 
 
 const SavedCoursesProviderInner: FC<{ children: ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const key = useMemo(() => [...studentQueryKeys.savedCourses(), user?.id ?? 'signed-out'], [user?.id]);
 
   const savedCoursesQuery = useQuery<string[]>({
-    queryKey: studentQueryKeys.savedCourses(),
-    queryFn: async (): Promise<string[]> => {
-      const localCodes = loadLocal();
-      if (isLoggedIn() && localCodes.length > 0) {
-        try {
-          await savedCoursesApiService.mergeAnonymousToUser();
-        } catch {
-          // merge is best-effort; continue to server fetch
-        }
-      }
-
-      const serverCourses = await savedCoursesApiService.getSavedCourses();
-      const serverCodes = serverCourses.map((c) => c.uniCode);
-      const merged = mergeUnique(serverCodes, localCodes);
-      saveLocal(merged);
-      return merged;
-    },
-    initialData: loadLocal,
-    initialDataUpdatedAt: 0,
+    queryKey: key,
+    enabled: Boolean(user),
+    queryFn: async () => (await savedCoursesApiService.getSavedCourses()).map(c => c.uniCode),
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
   });
 
-  const savedCodes = savedCoursesQuery.data ?? [];
+  const savedCodes = user ? savedCoursesQuery.data ?? [] : [];
   const isLoading = savedCoursesQuery.isPending && !savedCoursesQuery.data;
   const error = savedCoursesQuery.error instanceof Error ? savedCoursesQuery.error.message : null;
 
   const refresh = useCallback(async () => {
-    await savedCoursesQuery.refetch();
-  }, [savedCoursesQuery]);
+    if (user) await savedCoursesQuery.refetch();
+  }, [savedCoursesQuery, user]);
 
   const isSaved = useCallback(
     (uniCode: string) => {
@@ -133,6 +97,7 @@ const SavedCoursesProviderInner: FC<{ children: ReactNode }> = ({ children }) =>
 
   const toggle = useCallback(
     async (uniCode: string) => {
+      if (!user) throw new Error('Please sign in to save courses');
       if (!uniCode) return;
       const cleanCode = uniCode.trim();
       const matchingCodes = savedCodes.filter(
@@ -146,15 +111,14 @@ const SavedCoursesProviderInner: FC<{ children: ReactNode }> = ({ children }) =>
         ? savedCodes.filter((code) => !matchingCodes.includes(code))
         : [...savedCodes, cleanCode];
 
-      // Optimistic update in cache and persistent local storage
-      queryClient.setQueryData<string[]>(studentQueryKeys.savedCourses(), next);
-      saveLocal(next);
+      // Optimistic update in account-scoped cache
+      queryClient.setQueryData<string[]>(key, next);
 
       try {
         if (wasSaved) {
           await Promise.all(
             matchingCodes.map((code) =>
-              savedCoursesApiService.removeSavedCourse(code).catch(() => {})
+              savedCoursesApiService.removeSavedCourse(code)
             )
           );
         } else {
@@ -163,10 +127,12 @@ const SavedCoursesProviderInner: FC<{ children: ReactNode }> = ({ children }) =>
       } catch (toggleError) {
         console.error('Failed to toggle saved course:', toggleError);
         // Sync with server if mutation fails
-        void queryClient.invalidateQueries({ queryKey: studentQueryKeys.savedCourses() });
+        queryClient.setQueryData(key, savedCodes);
+        void queryClient.invalidateQueries({ queryKey: key });
+        throw toggleError;
       }
     },
-    [savedCodes, queryClient]
+    [savedCodes, queryClient, key, user]
   );
 
   const value = useMemo(
@@ -188,18 +154,6 @@ const SavedCoursesProviderInner: FC<{ children: ReactNode }> = ({ children }) =>
 
   return <SavedCoursesContext.Provider value={value}>{children}</SavedCoursesContext.Provider>;
 };
-
-function mergeUnique(left: string[], right: string[]): string[] {
-  const result = [...left];
-  const seen = new Set<string>(result);
-  for (const code of right) {
-    if (!seen.has(code)) {
-      result.push(code);
-      seen.add(code);
-    }
-  }
-  return result;
-}
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useSavedCourses(): SavedCoursesContextValue {

@@ -2,14 +2,18 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'fix/**']
   pull_request:
     branches: [main, develop]
+
+permissions:
+  contents: read
 
 jobs:
   backend:
     name: Backend (Spring Boot)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
 
     services:
       postgres:
@@ -49,7 +53,7 @@ jobs:
           DB_URL: jdbc:postgresql://localhost:5432/pathwise
           DB_USERNAME: postgres
           DB_PASSWORD: postgres_password
-        run: ./mvnw clean verify
+        run: mvn -B -ntp clean verify
 
       - name: Upload JAR artifact
         if: success()
@@ -61,7 +65,8 @@ jobs:
 
   frontend:
     name: Frontend (Next.js)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
 
     defaults:
       run:
@@ -84,7 +89,27 @@ jobs:
       - name: Authentication regression checks
         run: node --test tests/auth-context-security.test.cjs
 
+      - name: Install browser test runner
+        run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+
       - name: Build and typecheck frontend
         env:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8080/api
         run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Public UI smoke tests
+        run: npx playwright test --config=playwright.config.ts
+
+      - name: Upload browser report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-report
+          path: frontend/playwright-report
+          if-no-files-found: ignore
+
+      - name: Dependency vulnerability audit
+        run: npm audit --omit=dev --audit-level=high

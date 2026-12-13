@@ -39,7 +39,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isAuthenticated = Boolean(user);
   const isAdmin = Boolean(isAuthenticated && user?.role === 'ADMIN');
   const sessionWarning = false;
-  const sessionExpired = false;
+  const [sessionExpired, setSessionExpired] = useState(false);
+  useEffect(() => {
+    const expired = () => { setUser(null); queryClient.clear(); setSessionExpired(true); };
+    window.addEventListener('pathwise:session-expired', expired);
+    for (const key of ['pathwise_saved_courses','pathwise_anon_id','pathwise_remembered_email']) localStorage.removeItem(key);
+    return () => window.removeEventListener('pathwise:session-expired', expired);
+  }, []);
   const warningSecondsLeft = 120;
 
   const logout = useCallback(async () => {
@@ -64,6 +70,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const data = await authApiService.login(email, password, rememberMe, otp);
       queryClient.clear();
+      setSessionExpired(false);
       setUser(data.user);
       notify.success('Signed in successfully', {
         description: `Welcome back, ${data.user.fullName || data.user.email}!`,

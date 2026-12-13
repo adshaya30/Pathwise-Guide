@@ -1,0 +1,3 @@
+# AI performance changes
+
+AI endpoints share a 12 requests/minute per remote IP limit per instance. Reverse proxy IP aggregation must be tested before deployment; do not trust arbitrary forwarded headers. SSE workers are bounded to 4 threads and 16 queued requests. Questions are limited to 2000 characters, model output to 1536 tokens. Prompt guardrails are defense in depth, not proof of injection resistance. No personalized answer caching is introduced. Database pagination, embedding caching, multilingual retrieval evaluation and distributed rate limits remain pending. Validate citation accuracy against official handbook pages and benchmark before rollout.

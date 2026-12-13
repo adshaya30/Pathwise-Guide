@@ -65,7 +65,8 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   return (
-    <div className="flex h-dvh bg-[#F8FAFC] overflow-hidden relative">
+    <div data-portal-theme={themeColor} className="flex h-dvh bg-[#F8FAFC] overflow-hidden relative">
+      <a href="#portal-main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:p-3 focus:rounded-lg">Skip to main content</a>
       {/* Reusable Sidebar (hidden when showSidebar is false) */}
       {showSidebar && (
         <AppSidebar
@@ -102,7 +103,7 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({
           backLabel={backLabel}
           onBack={onBack}
         />
-        <main className={`flex-1 min-w-0 p-2 sm:p-4 md:p-6 w-full mx-auto pb-20 ${maxWidthClass || 'max-w-[1550px]'}`}>
+        <main id="portal-main" tabIndex={-1} className={`flex-1 min-w-0 p-3 sm:p-4 md:p-6 w-full mx-auto pb-20 ${maxWidthClass || 'max-w-[1550px]'}`}>
           {children || <Outlet />}
         </main>
       </div>

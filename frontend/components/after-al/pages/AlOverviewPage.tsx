@@ -274,7 +274,7 @@ export const AlOverviewPage: FC = () => {
                     key={stat.label}
                     className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#1b497d]/40 transition-all group flex flex-col justify-between"
                   >
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex flex-wrap gap-2 items-center justify-between mb-2">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{stat.label}</span>
                       <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-[#1b497d]/10 text-[#1b497d] group-hover:bg-[#1b497d] group-hover:text-white group-hover:scale-105 transition-all shadow-2xs">
                         <Icon className="w-5 h-5 stroke-[2.2]" />
@@ -293,7 +293,7 @@ export const AlOverviewPage: FC = () => {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left Column: My A/L Results Card */}
               <div className="lg:col-span-7 bg-white rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#1b497d]/40 transition-all space-y-5 group">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap gap-2 items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-xl bg-[#1b497d]/10 text-[#1b497d] flex items-center justify-center shadow-2xs group-hover:bg-[#1b497d] group-hover:text-white transition-colors">
                       <FileText className="w-5 h-5 stroke-[2.2]" />
@@ -322,7 +322,7 @@ export const AlOverviewPage: FC = () => {
                 {/* Subject Grade Rows */}
                 <div className="divide-y divide-slate-100">
                   {subjectsList.map((subj, i) => (
-                    <div key={i} className="py-3 flex items-center justify-between">
+                    <div key={i} className="py-3 flex flex-wrap gap-2 items-center justify-between">
                       <div className="text-sm font-semibold text-slate-800">
                         <span>{subj.name}</span>
                         {subj.isOptional && (
@@ -368,7 +368,7 @@ export const AlOverviewPage: FC = () => {
                 <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#1b497d]/40 transition-all space-y-4 group">
                   <div
                     onClick={() => navigate('/after-al/zscore')}
-                    className="flex items-center justify-between cursor-pointer"
+                    className="flex flex-wrap gap-2 items-center justify-between cursor-pointer"
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-11 h-11 rounded-xl bg-[#1b497d]/10 text-[#1b497d] flex items-center justify-center shadow-2xs group-hover:bg-[#1b497d] group-hover:text-white transition-colors">
@@ -390,7 +390,7 @@ export const AlOverviewPage: FC = () => {
                         <div
                           key={item.id}
                           onClick={() => navigate('/after-al/zscore')}
-                          className="flex items-center justify-between text-sm group/item cursor-pointer hover:bg-slate-50/80 p-2.5 -mx-2 rounded-xl transition-all"
+                          className="flex flex-wrap gap-2 items-center justify-between text-sm group/item cursor-pointer hover:bg-slate-50/80 p-2.5 -mx-2 rounded-xl transition-all"
                         >
                           <div className="text-slate-700 font-medium truncate pr-3 group-hover/item:text-[#1b497d] transition-colors">
                             <span className="font-bold text-slate-900">{item.degree}</span>
@@ -419,7 +419,7 @@ export const AlOverviewPage: FC = () => {
                 <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#1b497d]/40 transition-all space-y-4 group">
                   <div
                     onClick={() => navigate('/after-al/saved')}
-                    className="flex items-center justify-between cursor-pointer"
+                    className="flex flex-wrap gap-2 items-center justify-between cursor-pointer"
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-11 h-11 rounded-xl bg-[#1b497d]/10 text-[#1b497d] flex items-center justify-center shadow-2xs group-hover:bg-[#1b497d] group-hover:text-white transition-colors">
@@ -488,7 +488,7 @@ export const AlOverviewPage: FC = () => {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Eligibility Overview Card */}
               <div className="lg:col-span-7 bg-white rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#1b497d]/40 transition-all space-y-4 group">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap gap-2 items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-xl bg-[#1b497d]/10 text-[#1b497d] flex items-center justify-center shadow-2xs group-hover:bg-[#1b497d] group-hover:text-white transition-colors">
                       <CheckCircle2 className="w-5 h-5 stroke-[2.2]" />
@@ -610,7 +610,7 @@ export const AlOverviewPage: FC = () => {
 
             {/* Row 3: University Courses Card */}
             <div className="bg-white rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#1b497d]/40 transition-all space-y-5 group">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap gap-2 items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-xl bg-[#1b497d]/10 text-[#1b497d] flex items-center justify-center shadow-2xs group-hover:bg-[#1b497d] group-hover:text-white transition-colors">
                     <Building2 className="w-5 h-5 stroke-[2.2]" />
@@ -632,7 +632,7 @@ export const AlOverviewPage: FC = () => {
               </div>
 
               {topUniversities.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 sm:grid-cols-3 gap-4">
                   {topUniversities.map((uni) => (
                     <div
                       key={uni.id}

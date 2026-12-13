@@ -8,6 +8,7 @@ import {
   type FC,
   type ReactNode,
 } from 'react';
+import { useAuth } from '@/context/AuthContext';
 import type {
   AlResultResponse,
   EligibilitySummary,
@@ -42,8 +43,9 @@ const EMPTY_COURSES: EvaluatedCourse[] = [];
 const EMPTY_UNIVERSITIES: UniversityGroup[] = [];
 
 export const StudentEligibilityProvider: FC<{ children: ReactNode }> = ({ children }) => {
-  const resultsQuery = useStudentLatestResults();
-  const result = resultsQuery.data ?? null;
+  const { isAuthenticated } = useAuth();
+  const resultsQuery = useStudentLatestResults(isAuthenticated);
+  const result = isAuthenticated ? resultsQuery.data ?? null : null;
 
   const hasValidResult = Boolean(
     result &&
@@ -69,11 +71,12 @@ export const StudentEligibilityProvider: FC<{ children: ReactNode }> = ({ childr
       : null;
 
   const refresh = useCallback(async () => {
+    if (!isAuthenticated) return;
     const res = await resultsQuery.refetch();
     if (res.data) {
       await catalogQuery.refetch();
     }
-  }, [resultsQuery, catalogQuery]);
+  }, [resultsQuery, catalogQuery, isAuthenticated]);
 
   const hasResult = Boolean(result && result.zScore !== undefined && result.zScore !== null);
   const studentZ = hasResult ? Number(result!.zScore) : 0;
