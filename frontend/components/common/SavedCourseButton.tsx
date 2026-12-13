@@ -44,7 +44,7 @@ export const SavedCourseButton: FC<SavedCourseButtonProps> = ({ uniCode, size = 
     }
   };
 
-  const sizeClasses = size === 'sm' ? 'p-1.5' : 'p-2';
+  const sizeClasses = size === 'sm' ? 'p-2 min-w-9 min-h-9 justify-center' : 'p-2 min-w-10 min-h-10 justify-center';
   const iconClasses = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
 
   return (
@@ -53,12 +53,14 @@ export const SavedCourseButton: FC<SavedCourseButtonProps> = ({ uniCode, size = 
       onClick={handleClick}
       aria-label={saved ? 'Remove from saved courses' : 'Save course'}
       aria-pressed={saved}
-      className={`inline-flex items-center rounded-lg border transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1b497d]/30 ${
+      aria-busy={pending}
+      disabled={pending}
+      className={`inline-flex items-center rounded-lg border transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--portal-accent,#1b497d)]/30 ${
         sizeClasses
       } ${
         saved
-          ? 'bg-[#1b497d] border-[#1b497d] text-white shadow-sm'
-          : 'bg-white border-slate-200/80 text-slate-400 hover:text-[#1b497d] hover:border-[#1b497d]/40'
+          ? 'bg-[var(--portal-accent,#1b497d)] border-[var(--portal-accent,#1b497d)] text-white shadow-sm'
+          : 'bg-white border-slate-200/80 text-slate-400 hover:text-[var(--portal-accent,#1b497d)] hover:border-[var(--portal-accent,#1b497d)]'
       } ${pending ? 'opacity-60' : ''} ${className}`}
     >
       <Bookmark className={`${iconClasses} ${saved ? 'fill-current' : ''}`} />

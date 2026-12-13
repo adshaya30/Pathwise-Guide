@@ -51,7 +51,7 @@ export const AfterOlDashboardPage: FC = () => {
         </div>
 
         {/* Explore Path Stages Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 sm:grid-cols-3 gap-5">
           {/* Card 1: Goal */}
           <Link
             to="/after-ol/goal"
@@ -68,7 +68,7 @@ export const AfterOlDashboardPage: FC = () => {
                 Choose or update your desired career (Doctor, Engineer, Software Engineer, Architect, etc.).
               </p>
             </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#0D645B]">
+            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
               <span>Explore Goal</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
@@ -90,7 +90,7 @@ export const AfterOlDashboardPage: FC = () => {
                 See all recognized A/L stream routes that lead toward your destination.
               </p>
             </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#0D645B]">
+            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
               <span>View Stream Routes</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
@@ -112,7 +112,7 @@ export const AfterOlDashboardPage: FC = () => {
                 Check mandatory 3-subject rules, baskets, and prerequisite requirements.
               </p>
             </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#0D645B]">
+            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
               <span>Explore Subjects</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
@@ -134,7 +134,7 @@ export const AfterOlDashboardPage: FC = () => {
                 Compare UGC state degrees, diplomas, TVEC vocational NVQ paths, and professional qualifications.
               </p>
             </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#0D645B]">
+            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
               <span>Compare Courses</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
@@ -156,7 +156,7 @@ export const AfterOlDashboardPage: FC = () => {
                 Explore faculties and state universities offering courses matching your stream.
               </p>
             </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#0D645B]">
+            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
               <span>Explore Campuses</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
@@ -178,7 +178,7 @@ export const AfterOlDashboardPage: FC = () => {
                 Ask questions about subject combinations, O/L minimum requirements, and career possibilities.
               </p>
             </div>
-            <div className="mt-5 pt-3 border-t border-teal-100 flex items-center justify-between text-xs font-bold text-[#0D645B]">
+            <div className="mt-5 pt-3 border-t border-teal-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
               <span>Ask AI Advisor</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
@@ -191,7 +191,7 @@ export const AfterOlDashboardPage: FC = () => {
             <CheckCircle2 className="w-5 h-5 text-[#0D645B]" />
             <span>Sri Lankan O/L & A/L Selection Principles</span>
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-slate-600">
+          <div className="grid grid-cols-1 md:grid-cols-1 sm:grid-cols-3 gap-6 text-xs text-slate-600">
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
               <span className="font-bold text-slate-800 block mb-1">1. Keep Prerequisites In Mind</span>
               Certain degrees (e.g. Medicine, Engineering, Architecture) require specific high school subjects like Combined Maths, Chemistry, Physics, or Biology.

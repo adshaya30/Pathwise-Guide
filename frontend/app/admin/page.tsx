@@ -41,7 +41,7 @@ export default function AdminDashboardPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-2xl border border-red-200/90 bg-red-50/80 p-4 text-sm text-red-700 flex items-center justify-between shadow-xs"
+          className="rounded-2xl border border-red-200/90 bg-red-50/80 p-4 text-sm text-red-700 flex flex-wrap gap-3 items-center justify-between shadow-xs"
         >
           <div className="flex items-center gap-3">
             <AlertCircle className="w-5 h-5 text-red-500 shrink-0" />
@@ -75,7 +75,7 @@ export default function AdminDashboardPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3.5">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7 gap-3.5">
           {/* Total Uploaded */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between">
             <div className="flex items-center justify-between">
@@ -120,11 +120,11 @@ export default function AdminDashboardPage() {
               <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
                 Processing
               </span>
-              <div className="w-7 h-7 rounded-lg bg-blue-50 text-[#1b497d] flex items-center justify-center">
+              <div className="w-7 h-7 rounded-lg bg-blue-50 text-[#2563eb] flex items-center justify-center">
                 <Clock className="w-3.5 h-3.5" />
               </div>
             </div>
-            <p className="text-2xl md:text-3xl font-extrabold mt-3 text-[#1b497d] font-heading">
+            <p className="text-2xl md:text-3xl font-extrabold mt-3 text-[#2563eb] font-heading">
               {isLoading ? (
                 <span className="inline-block w-8 h-7 bg-blue-100 animate-pulse rounded" />
               ) : (
@@ -226,20 +226,20 @@ export default function AdminDashboardPage() {
             className="group p-6 bg-white border border-slate-200/80 rounded-2xl shadow-xs hover:shadow-xl hover:border-slate-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between cursor-pointer"
           >
             <div>
-              <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200/60 text-[#1b497d] flex items-center justify-center mb-4 shadow-2xs group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200/60 text-[#2563eb] flex items-center justify-center mb-4 shadow-2xs group-hover:scale-105 transition-transform">
                 <UploadCloud className="w-6 h-6 stroke-[2.2]" />
               </div>
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900 font-heading group-hover:text-[#1b497d] transition-colors">
+                <h3 className="text-base font-bold text-slate-900 font-heading group-hover:text-[#2563eb] transition-colors">
                   Upload Handbook
                 </h3>
-                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#1b497d] transition-colors" />
+                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#2563eb] transition-colors" />
               </div>
               <p className="text-xs text-slate-500 leading-relaxed mt-2 font-normal">
                 Upload UGC PDF handbooks for automated AI extraction.
               </p>
             </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-[#1b497d]">
+            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-[#2563eb]">
               <span>Manage Documents</span>
               <span>→</span>
             </div>
@@ -326,7 +326,7 @@ export default function AdminDashboardPage() {
       <section className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200/60 text-[#1b497d] flex items-center justify-center shadow-2xs">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200/60 text-[#2563eb] flex items-center justify-center shadow-2xs">
               <FileText className="w-4 h-4" />
             </div>
             <div>
@@ -338,7 +338,7 @@ export default function AdminDashboardPage() {
           </div>
           <Link
             href="/admin/documents"
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#1b497d] hover:text-[#153860] hover:underline transition-colors font-heading"
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#2563eb] hover:text-[#153860] hover:underline transition-colors font-heading"
           >
             <span>View All Documents</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -384,7 +384,7 @@ export default function AdminDashboardPage() {
                     <td className="px-6 py-4 text-right">
                       <Link
                         href={`/admin/documents/${doc.id}/pages`}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#1b497d] hover:text-[#153860] hover:underline transition-colors"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#2563eb] hover:text-[#153860] hover:underline transition-colors"
                       >
                         <span>Inspect Pages</span>
                         <ArrowUpRight className="w-3.5 h-3.5" />

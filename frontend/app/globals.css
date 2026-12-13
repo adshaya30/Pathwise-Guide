@@ -66,3 +66,18 @@ h1, h2, h3, h4, h5, h6 {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(156, 163, 175, 0.5);
 }
+
+/* Existing portal palettes, shared accessibility and responsive defaults. */
+[data-portal-theme="blue"] { --portal-accent: #1b497d; --portal-soft: #e8edf4; }
+[data-portal-theme="teal"] { --portal-accent: #0D645B; --portal-soft: #E6F5F2; }
+[data-portal-theme="admin"] { --portal-accent: #2563eb; --portal-soft: #eff6ff; }
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--portal-accent, #1b497d);
+  outline-offset: 3px;
+}
+[data-portal-theme] main { overflow-wrap: anywhere; }
+[data-portal-theme] main :where(input, select, textarea, img, video) { max-width: 100%; }
+:lang(ta), :lang(si) { letter-spacing: normal; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
