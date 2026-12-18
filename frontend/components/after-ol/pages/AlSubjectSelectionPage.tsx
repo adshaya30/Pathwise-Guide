@@ -39,6 +39,11 @@ const AlSubjectSelectionContent: FC = () => {
   const streamParam = searchParams.get('stream') || '';
   const courseCodeParam = searchParams.get('courseCode') || '';
   const goalParam = searchParams.get('goal') || '';
+  const [discoverMode] = useState(() =>
+    searchParams.get('explore') === '1' ||
+    (!courseCodeParam && !goalParam && (Boolean(streamParam) ||
+      (typeof window !== 'undefined' && localStorage.getItem('pathwise_ol_starting_point') === 'discover')))
+  );
 
   const { data: pathwayData, isPending } = useAllAfterOlPathwayData();
   const streams = pathwayData?.streams ?? [];
@@ -46,12 +51,12 @@ const AlSubjectSelectionContent: FC = () => {
   const allSubjects = pathwayData?.subjects ?? [];
   const loading = isPending && !pathwayData;
 
-  const [selectedStreamName, setSelectedStreamName] = useState<string>('');
+  const [selectedStreamName, setSelectedStreamName] = useState<string>(discoverMode ? streamParam : '');
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
 
   // Find target course: check URL search params first, then fall back to localStorage
   const targetCourse = useMemo(() => {
-    if (!courses.length) return null;
+    if (discoverMode || !courses.length) return null;
     let lookupCode = courseCodeParam || goalParam;
     if (!lookupCode && typeof window !== 'undefined') {
       lookupCode = localStorage.getItem('pathwise_ol_selected_course_code') || '';
@@ -72,7 +77,7 @@ const AlSubjectSelectionContent: FC = () => {
       courses.find((c) => c.code === '002') ||
       courses[0]
     );
-  }, [courses, courseCodeParam, goalParam]);
+  }, [courses, courseCodeParam, goalParam, discoverMode]);
 
   // Determine eligible streams for the selected course dynamically from database
   const pathwayStreams = useMemo<StreamPathway[]>(() => {
@@ -80,7 +85,9 @@ const AlSubjectSelectionContent: FC = () => {
 
     let matchingStreams: AcademicStreamDto[] = [];
 
-    if (targetCourse) {
+    if (discoverMode) {
+      matchingStreams = streams;
+    } else if (targetCourse) {
       const streamName = (targetCourse.streamName || '').toLowerCase();
       const text = (targetCourse.minimumEligibility || '').toLowerCase();
 
@@ -123,7 +130,7 @@ const AlSubjectSelectionContent: FC = () => {
       name: st.name,
       description: st.description || '',
     }));
-  }, [streams, targetCourse, streamParam]);
+  }, [streams, targetCourse, streamParam, discoverMode]);
 
   // Find current active stream record
   const currentStreamRecord = useMemo(() => {
@@ -133,10 +140,8 @@ const AlSubjectSelectionContent: FC = () => {
       streams.find(
         (st) =>
           st.name.toLowerCase() === target ||
-          st.code.toLowerCase() === target ||
-          st.name.toLowerCase().includes(target.replace(' stream', '')) ||
-          target.includes(st.name.toLowerCase())
-      ) || streams[0]
+          st.code.toLowerCase() === target
+      ) || null
     );
   }, [streams, selectedStreamName]);
 
@@ -160,6 +165,14 @@ const AlSubjectSelectionContent: FC = () => {
 
   // Parse target course eligibility for mandatory vs elective
   const eligibilityBreakdown = useMemo(() => {
+    if (discoverMode) {
+      return {
+        mandatorySubjects: [],
+        electiveSubjects: streamSubjectList,
+        notes: [],
+        rawEligibility: '',
+      };
+    }
     if (!targetCourse) {
       const streamName = (currentStreamRecord?.name || '').toLowerCase();
       if (streamName.includes('physical')) {
@@ -191,9 +204,10 @@ const AlSubjectSelectionContent: FC = () => {
     }
 
     return parseEligibilityForSubjects(targetCourse.minimumEligibility, streamSubjectList);
-  }, [targetCourse, currentStreamRecord, streamSubjectList]);
+  }, [targetCourse, currentStreamRecord, streamSubjectList, discoverMode]);
 
   const handleStreamChange = (streamName: string) => {
+    if (currentStreamRecord?.name === streamName) return;
     setSelectedStreamName(streamName);
     setSelectedSubjects([]);
     if (typeof window !== 'undefined') {
@@ -213,6 +227,10 @@ const AlSubjectSelectionContent: FC = () => {
 
   const handleToggleSubject = (subName: string) => {
     setSelectedSubjects((prev) => {
+      if (discoverMode) {
+        if (prev.includes(subName)) return prev.filter((subject) => subject !== subName);
+        return prev.length < 3 ? [...prev, subName] : prev;
+      }
       const exists = prev.some(
         (s) => s.toLowerCase() === subName.toLowerCase() || s.toLowerCase().includes(subName.toLowerCase())
       );
@@ -233,20 +251,25 @@ const AlSubjectSelectionContent: FC = () => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('pathwise_ol_selected_stream', streamName);
       localStorage.setItem('pathwise_ol_selected_subjects', JSON.stringify(selectedSubjects));
-      if (targetCourse) {
+      if (discoverMode) {
+        // This selection is a stream exploration rather than a saved career goal.
+        localStorage.removeItem('pathwise_ol_selected_course_code');
+        localStorage.removeItem('pathwise_ol_selected_course_name');
+      } else if (targetCourse) {
         localStorage.setItem('pathwise_ol_selected_course_code', targetCourse.code);
         localStorage.setItem('pathwise_ol_selected_course_name', targetCourse.name);
       }
     }
 
-    navigate(
-      `/before-al/course?stream=${encodeURIComponent(streamName)}&subjects=${encodeURIComponent(
-        selectedSubjects.join(',')
-      )}&courseCode=${targetCourse?.code || ''}`
-    );
+    const params = new URLSearchParams({ stream: streamName, subjects: selectedSubjects.join(',') });
+    if (discoverMode) params.set('explore', '1');
+    else params.set('courseCode', targetCourse?.code || '');
+    navigate(`/before-al/course?${params.toString()}`);
   };
 
   const careerTitle = targetCourse ? targetCourse.name : 'Law';
+  const activeStreamTitle = getStreamTranslation(currentStreamRecord?.name || selectedStreamName, t);
+  const hasSelectedStream = Boolean(currentStreamRecord);
 
   const electiveSubjects = streamSubjectList.filter(
     (sub) =>
@@ -257,8 +280,9 @@ const AlSubjectSelectionContent: FC = () => {
 
   return (
     <AfterOlLayout
-      title={t('afterOl.pathways.title', 'Possible Pathways')}
-      subtitle={t('afterOl.pathways.subtitleSelectStream', { career: getCourseTranslation(careerTitle, t), defaultValue: `Select an A/L stream to explore degree pathways and subject requirements for ${careerTitle}` })}
+      title={discoverMode ? t('nav.streamsAndSubjects', 'Streams & Subjects') : t('afterOl.pathways.title', 'Possible Pathways')}
+      startingPointOverride={discoverMode ? 'discover' : undefined}
+      subtitle={discoverMode ? undefined : t('afterOl.pathways.subtitleSelectStream', { career: getCourseTranslation(careerTitle, t), defaultValue: `Select an A/L stream to explore degree pathways and subject requirements for ${careerTitle}` })}
     >
       <div className="space-y-6 font-sans">
         {loading ? (
@@ -266,7 +290,7 @@ const AlSubjectSelectionContent: FC = () => {
             <div className="w-8 h-8 border-3 border-teal-600 border-t-transparent rounded-full animate-spin" />
             <span className="text-xs font-semibold text-slate-500">{t('afterOl.common.loadingStreams', 'Loading stream pathways...')}</span>
           </div>
-        ) : !selectedStreamName ? (
+        ) : !hasSelectedStream ? (
           /* Show the available streams before the student makes a selection. */
           <section className="space-y-3" aria-labelledby="stream-picker-heading">
             <h2 id="stream-picker-heading" className="px-1 text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -308,7 +332,7 @@ const AlSubjectSelectionContent: FC = () => {
 
               <div className="flex flex-col gap-2.5">
                 {pathwayStreams.map((stream) => {
-                  const isSelected = selectedStreamName.toLowerCase() === stream.name.toLowerCase();
+                  const isSelected = currentStreamRecord?.id === stream.id;
 
                   return (
                     <button
@@ -345,11 +369,11 @@ const AlSubjectSelectionContent: FC = () => {
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="px-2.5 py-0.5 rounded-full bg-teal-800 text-white font-mono text-[11px] font-bold">
-                      {getStreamTranslation(currentStreamRecord?.name || selectedStreamName, t)}
+                      {activeStreamTitle}
                     </span>
                   </div>
                   <h3 className="text-xl md:text-2xl font-extrabold text-slate-900 font-heading">
-                    {t('afterOl.pathways.subjectsFor', { career: getCourseTranslation(careerTitle, t), defaultValue: `Subjects for ${careerTitle}` })}
+                    {t('afterOl.pathways.subjectsFor', { career: discoverMode ? activeStreamTitle : getCourseTranslation(careerTitle, t), defaultValue: `Subjects for ${discoverMode ? activeStreamTitle : careerTitle}` })}
                   </h3>
                 </div>
 
@@ -386,10 +410,12 @@ const AlSubjectSelectionContent: FC = () => {
                       );
 
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={subName}
+                          aria-pressed={isSelected}
                           onClick={() => handleToggleSubject(subName)}
-                          className={`h-24 p-4 flex flex-col items-start justify-center rounded-2xl border transition-all cursor-pointer select-none ${
+                          className={`h-24 p-4 flex flex-col items-start justify-center text-left rounded-2xl border transition-all cursor-pointer select-none ${
                             isSelected
                               ? 'border-emerald-600 bg-emerald-50/50 ring-2 ring-emerald-500/20 shadow-xs'
                               : 'border-slate-200 bg-white hover:border-emerald-400'
@@ -398,10 +424,10 @@ const AlSubjectSelectionContent: FC = () => {
                           <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-mono text-[10px] font-bold inline-block mb-1.5">
                             {t('afterOl.pathways.mandatory', 'MANDATORY')}
                           </span>
-                          <h4 className="text-sm font-extrabold text-slate-900">
+                          <span className="text-sm font-extrabold text-slate-900">
                             {getSubjectTranslation(subName, t)}
-                          </h4>
-                        </div>
+                          </span>
+                        </button>
                       );
                     })}
                   </div>
@@ -416,19 +442,21 @@ const AlSubjectSelectionContent: FC = () => {
                       const isSelected = selectedSubjects.includes(subName);
 
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={subName}
+                          aria-pressed={isSelected}
                           onClick={() => handleToggleSubject(subName)}
-                          className={`h-24 p-4 flex flex-col items-start justify-center rounded-2xl border transition-all cursor-pointer select-none ${
+                          className={`h-24 p-4 flex flex-col items-start justify-center text-left rounded-2xl border transition-all cursor-pointer select-none ${
                             isSelected
                               ? 'border-[#0D645B] bg-teal-50/40 ring-2 ring-[#0D645B]/20 shadow-xs'
                               : 'border-slate-200 bg-white hover:border-slate-300'
                           }`}
                         >
-                          <h4 className="text-sm font-extrabold text-slate-900">
+                          <span className="text-sm font-extrabold text-slate-900">
                             {getSubjectTranslation(subName, t)}
-                          </h4>
-                        </div>
+                          </span>
+                        </button>
                       );
                     })}
                   </div>
@@ -439,25 +467,25 @@ const AlSubjectSelectionContent: FC = () => {
         )}
 
         {/* Bottom actions appear after a stream is selected. */}
-        {!loading && selectedStreamName && (
+        {!loading && hasSelectedStream && (
         <div className="pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div className="flex items-center gap-2">
-            <span className="font-medium">{t('afterOl.pathways.selectedGoal', 'Selected goal:')}</span>
+            <span className="font-medium">{discoverMode ? t('afterOl.pathways.selectStream', 'Select A/L Stream') : t('afterOl.pathways.selectedGoal', 'Selected goal:')}</span>
             <span className="font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg">
-              {getCourseTranslation(careerTitle, t)}
+              {discoverMode ? activeStreamTitle : getCourseTranslation(careerTitle, t)}
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <Link
+            {!discoverMode && <Link
               to="/before-al/career"
               className="inline-flex items-center gap-1.5 font-bold text-slate-600 hover:text-[#0D645B] transition-colors"
             >
               <Target className="w-3.5 h-3.5" />
               <span>{t('afterOl.pathways.chooseDifferentGoal', 'Choose a different career goal')}</span>
-            </Link>
+            </Link>}
 
-            {selectedStreamName && (
+            {hasSelectedStream && (
               <button
                 type="button"
                 onClick={handleProceedToCourses}
