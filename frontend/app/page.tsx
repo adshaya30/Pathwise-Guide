@@ -1,6 +1,7 @@
 'use client';
 
 import { Header } from '@/components/landing/Header';
+import { PwaInstallButton } from '@/components/common/PwaInstall';
 import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
 import { JourneySection } from '@/components/landing/JourneySection';
 import { AISection } from '@/components/landing/AISection';
@@ -52,6 +53,8 @@ export default function LandingPage() {
             </button>
           </div>
           
+          <PwaInstallButton />
+
           <p className="text-sm text-secondary/80 font-medium">
             {t('landing.trustedByStudents')}
           </p>
