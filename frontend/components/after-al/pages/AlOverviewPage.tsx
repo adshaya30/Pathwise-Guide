@@ -254,7 +254,7 @@ export const AlOverviewPage: FC = () => {
           <>
             {campusBanner}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="pw-dashboard-stats grid grid-cols-1 gap-5">
               {quickStats.map((stat) => {
                 const Icon = stat.icon;
                 return (
@@ -278,9 +278,9 @@ export const AlOverviewPage: FC = () => {
             </div>
 
             {/* A/L Results, Z-Score Snapshot & Saved Courses Cards Section */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="pw-dashboard-row">
               {/* Left Column: My A/L Results Card */}
-              <div className="lg:col-span-7 bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-5 group">
+              <div className="min-w-0 flex flex-col bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-5 group">
                 <div className="flex flex-wrap gap-2 items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-xl bg-(--pine)/10 text-(--pine) flex items-center justify-center shadow-2xs group-hover:bg-(--pine) group-hover:text-white transition-colors">
@@ -308,9 +308,9 @@ export const AlOverviewPage: FC = () => {
                 </div>
 
                 {/* Subject Grade Rows */}
-                <div className="divide-y divide-slate-100">
+                <div className="grid auto-rows-fr flex-1 divide-y divide-slate-100">
                   {subjectsList.map((subj, i) => (
-                    <div key={i} className="py-3 flex flex-wrap gap-2 items-center justify-between">
+                    <div key={i} className="py-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center">
                       <div className="text-sm font-semibold text-slate-800">
                         <span>{subj.name}</span>
                         {subj.isOptional && (
@@ -351,7 +351,7 @@ export const AlOverviewPage: FC = () => {
               </div>
 
               {/* Right Column: Z-Score Snapshot & Saved Courses Cards */}
-              <div className="lg:col-span-5 space-y-6">
+              <div className="grid min-w-0 gap-6 content-stretch">
                 {/* Z-Score Snapshot Card */}
                 <div className="bg-[#fffaf0] rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-4 group">
                   <div
@@ -373,21 +373,20 @@ export const AlOverviewPage: FC = () => {
                   </div>
 
                   {topSnapshotCourses.length > 0 ? (
-                    <div className="space-y-2 pt-1">
+                    <div className="divide-y divide-slate-100">
                       {topSnapshotCourses.map((item) => (
                         <div
                           key={item.id}
                           onClick={() => navigate('/after-al/zscore')}
-                          className="flex flex-wrap gap-2 items-center justify-between text-sm group/item cursor-pointer hover:bg-slate-50/80 p-2.5 -mx-2 rounded-xl transition-all"
+                          className="pw-snapshot-course grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 text-sm group/item cursor-pointer hover:bg-slate-50/80 py-2 transition-colors"
                         >
-                          <div className="text-slate-700 font-medium truncate pr-3 group-hover/item:text-(--pine) transition-colors">
-                            <span className="font-bold text-slate-900">{item.degree}</span>
-                            <span className="text-slate-300 mx-1.5">·</span>
+                          <div className="min-w-0 wrap-anywhere">
+                            <span className="block font-bold text-slate-900">{item.degree}</span>
                             <span className="text-slate-500 font-medium">{item.uniCode}</span>
                             <span className="text-slate-300 mx-1.5">·</span>
                             <span className="text-slate-400 font-normal">{item.location}</span>
                           </div>
-                          <div className="text-(--pine) font-bold tabular-nums text-sm shrink-0">
+                          <div className="text-(--pine) font-bold tabular-nums text-sm whitespace-nowrap text-right">
                             {item.cutoff.toFixed(4)}
                           </div>
                         </div>
@@ -434,7 +433,7 @@ export const AlOverviewPage: FC = () => {
                               <Bookmark className="w-3.5 h-3.5" />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <div className="font-bold text-slate-900 text-sm truncate group-hover/item:text-(--pine) transition-colors">
+                              <div className="font-bold text-slate-900 text-sm wrap-anywhere group-hover/item:text-(--pine) transition-colors">
                                 {item.courseName} <span className="font-normal text-slate-400">—</span> {uniCode}
                               </div>
                               <div className="text-xs text-slate-400 mt-0.5">
@@ -473,9 +472,9 @@ export const AlOverviewPage: FC = () => {
             </div>
 
             {/* Row 2: Eligibility Overview & Compare Courses Cards */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="pw-dashboard-row">
               {/* Eligibility Overview Card */}
-              <div className="lg:col-span-7 bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-4 group">
+              <div className="min-w-0 bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-4 group">
                 <div className="flex flex-wrap gap-2 items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-xl bg-(--pine)/10 text-(--pine) flex items-center justify-center shadow-2xs group-hover:bg-(--pine) group-hover:text-white transition-colors">
@@ -503,7 +502,7 @@ export const AlOverviewPage: FC = () => {
                       <div
                         key={course.id}
                         onClick={() => navigate('/after-al/eligibility')}
-                        className="py-3.5 flex items-start justify-between gap-4 group/course cursor-pointer hover:bg-slate-50/60 p-2.5 -mx-2 rounded-xl transition-all"
+                        className="pw-evaluation py-3.5 flex items-start justify-between gap-4 group/course cursor-pointer hover:bg-slate-50/60 p-2.5 -mx-2 rounded-xl transition-all"
                       >
                         <div className="flex items-start gap-3 min-w-0">
                           <span
@@ -518,11 +517,11 @@ export const AlOverviewPage: FC = () => {
                             }}
                           />
                           <div className="space-y-0.5 min-w-0">
-                            <div className="font-bold text-slate-900 text-sm truncate group-hover/course:text-(--pine) transition-colors">
+                            <div className="font-bold text-slate-900 text-sm wrap-anywhere group-hover/course:text-(--pine) transition-colors">
                               {course.courseName} <span className="font-normal text-slate-400">—</span>{' '}
                               {course.university}
                             </div>
-                            <p className="text-xs text-slate-500 leading-relaxed line-clamp-1">
+                            <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
                               {course.explanation}
                             </p>
                           </div>
@@ -549,7 +548,7 @@ export const AlOverviewPage: FC = () => {
               </div>
 
               {/* Compare Courses Card */}
-              <div className="lg:col-span-5 bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-4 group">
+              <div className="min-w-0 flex flex-col bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-4 group">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-xl bg-(--pine)/10 text-(--pine) flex items-center justify-center shadow-2xs group-hover:bg-(--pine) group-hover:text-white transition-colors">
                     <BarChart3 className="w-5 h-5 stroke-[2.2]" />
@@ -562,13 +561,13 @@ export const AlOverviewPage: FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="grid flex-1 grid-cols-2 gap-3 pt-1">
                   {/* Slot 1: Active Course */}
-                  <div className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-1">
-                    <div className="font-bold text-slate-900 text-xs truncate">
+                  <div className="flex flex-col justify-center p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-1">
+                    <div className="font-bold text-slate-900 text-xs wrap-anywhere">
                       {compareCourse1?.courseName || 'Computer Science'}
                     </div>
-                    <div className="text-xs text-slate-400 truncate font-medium">
+                    <div className="text-xs text-slate-400 wrap-anywhere font-medium">
                       {compareCourse1?.university || 'University of Colombo'}
                     </div>
                   </div>
@@ -620,7 +619,7 @@ export const AlOverviewPage: FC = () => {
               </div>
 
               {topUniversities.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="pw-university-grid grid gap-4">
                   {topUniversities.map((uni) => (
                     <div
                       key={uni.id}
@@ -630,7 +629,7 @@ export const AlOverviewPage: FC = () => {
                       <div className="inline-flex items-center px-3 py-1 bg-(--pine)/10 text-(--pine) rounded-lg text-xs font-bold tabular-nums">
                         {uni.code}
                       </div>
-                      <div className="font-bold text-slate-900 text-sm group-hover/uni:text-(--pine) transition-colors truncate">
+                      <div className="font-bold text-slate-900 text-sm group-hover/uni:text-(--pine) transition-colors wrap-anywhere">
                         {uni.name}
                       </div>
                       <div className="text-xs text-slate-400 font-medium">

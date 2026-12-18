@@ -282,7 +282,7 @@ for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const)
 
 test('Eligibility pagination keeps the portal palette across page changes', async ({ page }, testInfo) => {
   const courses = Array.from({ length: 95 }, (_, i) => ({
-    uniCode: 'T' + i, courseName: 'Course ' + i, universityName: 'University of Colombo',
+    uniCode: 'T' + i, courseName: i === 50 ? 'Information Communication Technology' : 'Course ' + i, universityName: 'University of Colombo',
     cutoffZScore: i < 50 ? 1.5 : 1.9, proposedIntake: 75, mediumOfInstruction: 'English',
   }));
   await page.route('**/backend-api/**', route => {
@@ -291,7 +291,7 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
       const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
       return route.fulfill({ json: { success: true, data: { user } } });
     }
-    if (path.endsWith('/after-al/results')) return route.fulfill({ json: { zScore: 1.74, district: 'Colombo', examYear: 2025, stream: 'Commerce' } });
+    if (path.endsWith('/after-al/results')) return route.fulfill({ json: { zScore: 1.74, district: 'Colombo', examYear: 2025, stream: 'Physical Science', subject1: 'Combined Mathematics', subject1Grade: 'A', subject2: 'Physics', subject2Grade: 'B', subject3: 'Chemistry', subject3Grade: 'B' } });
     if (path.endsWith('/after-al/cutoffs')) return route.fulfill({ json: [{ degree: 'Course 0', university: 'University of Colombo', district: 'Colombo', academicYear: '2025', zScore: 1.9321 }] });
     if (path.endsWith('/after-al/universities')) return route.fulfill({ json: { universities: [{ code: 'UOC', name: 'University of Colombo', courses }] } });
     return route.fulfill({ status: 204 });
@@ -319,6 +319,28 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
   await expect(main.locator('.pw-campus h2')).toHaveText('Your University Options');
   await expect(main.locator('.pw-campus button')).toHaveCount(2);
   await expect.poll(() => main.locator('.pw-campus').evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('results.webp');
+  for (const width of [375, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const rows = main.locator('.pw-dashboard-row');
+    await expect(rows).toHaveCount(2);
+    await expect(main.locator('.pw-snapshot-course')).toHaveCount(3);
+    await expect.poll(() => rows.evaluateAll((nodes, desktop) => nodes.every(row => {
+      const [left, right] = Array.from(row.children, el => el.getBoundingClientRect());
+      const aligned = desktop
+        ? Math.abs(left.bottom - right.bottom) < 1 && Math.abs(left.top - right.top) < 1
+        : right.top >= left.bottom;
+      return aligned && row.scrollWidth <= row.clientWidth + 1;
+    }), width === 1440)).toBe(true);
+    const scores = await main.locator('.pw-snapshot-course').evaluateAll(nodes => nodes.map(row => {
+      const [name, score] = Array.from(row.children, el => el.getBoundingClientRect());
+      return [score.right, score.top - name.top];
+    }));
+    for (const [right, delta] of scores) {
+      expect(Math.abs(right - scores[0][0])).toBeLessThan(1);
+      expect(Math.abs(delta)).toBeLessThan(1);
+    }
+    if (width === 1440) await testInfo.attach('dashboard-layout', { body: await rows.first().screenshot(), contentType: 'image/png' });
+  }
   await main.getByRole('button', { name: 'Update A/L Results', exact: true }).first().click();
   await expect(main.locator('.pw-results form')).toBeVisible();
   await expect(page).toHaveURL(/\/after-al\/results$/);

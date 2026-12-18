@@ -757,3 +757,27 @@
 [data-portal-theme="blue"] #portal-main :is(input,select)::placeholder { color:#596d62 }
 [data-portal-theme="blue"] #portal-main :is(input,select):enabled:hover { border-color:var(--pine) }
 [data-portal-theme="blue"] #portal-main button:focus-visible { outline:2px solid var(--pine); outline-offset:2px }
+
+/* Match paired cards to the available space beside the portal sidebar. */
+.pw-dashboard-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:1.5rem;
+  overflow-wrap:anywhere;
+}
+.pw-university-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)) }
+@container (min-width: 56rem) {
+  .pw-dashboard-row { grid-template-columns:minmax(0,7fr) minmax(0,5fr) }
+}
+@container (max-width: 35rem) {
+  .pw-dashboard-row > div, .pw-dashboard-row > .grid > div { padding:1rem }
+  .pw-dashboard-row > .grid { padding:0 }
+  .pw-evaluation { flex-direction:column; gap:.5rem }
+  .pw-evaluation > span { margin-inline-start:1.35rem }
+}
+@container (min-width: 32rem) {
+  .pw-dashboard-stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@container (min-width: 60rem) {
+  .pw-dashboard-stats { grid-template-columns:repeat(4,minmax(0,1fr)) }
+}
