@@ -344,7 +344,6 @@ export const SubjectInterestsPage: FC = () => {
               <button type="button" className="pw-view-courses" onClick={() => handleExploreStream(activeStream)}>
                 {t('afterOl.common.viewCourses', 'View Courses')} <ArrowRight size={18} aria-hidden="true" />
               </button>
-              <p>{t('afterOl.interests.admissionInfo', 'Direct university admission across state universities based on national G.C.E. A/L Z-score cutoffs and UGC intake regulations.')}</p>
             </aside>
           )}
         </div>
