@@ -86,8 +86,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Authentication regression checks
-        run: node --test tests/auth-context-security.test.cjs
+      - name: Authentication and PWA regression checks
+        run: node --test tests/auth-context-security.test.cjs tests/pwa-worker.test.cjs
 
       - name: Install browser test runner
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1

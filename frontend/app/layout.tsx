@@ -1,12 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import QueryProvider from "@/providers/QueryProvider";
 import { AppToaster } from "@/components/common/AppToaster";
+import { PwaProvider } from "@/components/common/PwaInstall";
 
 export const metadata: Metadata = {
   title: "PathWise — Educational Pathway Guidance",
   description: "Sri Lankan University Course Guide & UGC Portal",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "PathWise", statusBarStyle: "default" },
+  icons: { apple: [{ url: "/pwa/icon-180.png", sizes: "180x180", type: "image/png" }] },
 };
+
+export const viewport: Viewport = { themeColor: "#0D645B" };
 
 export default function RootLayout({
   children,
@@ -24,7 +30,9 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-[#F8FAFC] text-[#0F172A]">
-        <QueryProvider>{children}</QueryProvider>
+        <PwaProvider>
+          <QueryProvider>{children}</QueryProvider>
+        </PwaProvider>
         <AppToaster />
       </body>
     </html>
