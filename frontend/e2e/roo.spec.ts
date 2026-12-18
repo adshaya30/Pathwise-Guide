@@ -339,7 +339,16 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
       expect(Math.abs(right - scores[0][0])).toBeLessThan(1);
       expect(Math.abs(delta)).toBeLessThan(1);
     }
-    if (width === 1440) await testInfo.attach('dashboard-layout', { body: await rows.first().screenshot(), contentType: 'image/png' });
+    if (width === 1440) {
+      expect(await rows.first().evaluate(el => el.clientWidth)).toBeLessThanOrEqual(1040);
+      const heights = await main.locator('.pw-grade-list > div, .pw-compare-slots > div')
+        .evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().height));
+      expect(heights).toHaveLength(5);
+      expect(Math.max(...heights)).toBeLessThan(110);
+      for (const index of [0, 1]) {
+        await testInfo.attach('dashboard-row-' + index, { body: await rows.nth(index).screenshot(), contentType: 'image/png' });
+      }
+    }
   }
   await main.getByRole('button', { name: 'Update A/L Results', exact: true }).first().click();
   await expect(main.locator('.pw-results form')).toBeVisible();

@@ -308,7 +308,7 @@ export const AlOverviewPage: FC = () => {
                 </div>
 
                 {/* Subject Grade Rows */}
-                <div className="grid auto-rows-fr flex-1 divide-y divide-slate-100">
+                <div className="pw-grade-list divide-y divide-slate-100">
                   {subjectsList.map((subj, i) => (
                     <div key={i} className="py-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center">
                       <div className="text-sm font-semibold text-slate-800">
@@ -351,9 +351,9 @@ export const AlOverviewPage: FC = () => {
               </div>
 
               {/* Right Column: Z-Score Snapshot & Saved Courses Cards */}
-              <div className="grid min-w-0 gap-6 content-stretch">
+              <div className="grid min-w-0 gap-5 content-stretch">
                 {/* Z-Score Snapshot Card */}
-                <div className="bg-[#fffaf0] rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-4 group">
+                <div className="bg-[#fffaf0] rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-3 group">
                   <div
                     onClick={() => navigate('/after-al/zscore')}
                     className="flex flex-wrap gap-2 items-center justify-between cursor-pointer"
@@ -403,7 +403,7 @@ export const AlOverviewPage: FC = () => {
                 </div>
 
                 {/* Saved Courses Card */}
-                <div className="bg-[#fffaf0] rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-4 group">
+                <div className="bg-[#fffaf0] rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-3 group">
                   <div
                     onClick={() => navigate('/after-al/saved')}
                     className="flex flex-wrap gap-2 items-center justify-between cursor-pointer"
@@ -457,7 +457,7 @@ export const AlOverviewPage: FC = () => {
                       })}
                     </div>
                   ) : (
-                    <div className="py-4 text-center text-slate-400 text-xs space-y-1">
+                    <div className="py-2 text-center text-slate-400 text-xs space-y-1">
                       <p>No saved courses yet.</p>
                       <button
                         onClick={() => navigate('/after-al/courses')}
@@ -502,7 +502,7 @@ export const AlOverviewPage: FC = () => {
                       <div
                         key={course.id}
                         onClick={() => navigate('/after-al/eligibility')}
-                        className="pw-evaluation py-3.5 flex items-start justify-between gap-4 group/course cursor-pointer hover:bg-slate-50/60 p-2.5 -mx-2 rounded-xl transition-all"
+                        className="pw-evaluation py-2.5 flex items-start justify-between gap-4 group/course cursor-pointer hover:bg-slate-50/60 p-2.5 -mx-2 rounded-xl transition-all"
                       >
                         <div className="flex items-start gap-3 min-w-0">
                           <span
@@ -548,7 +548,7 @@ export const AlOverviewPage: FC = () => {
               </div>
 
               {/* Compare Courses Card */}
-              <div className="min-w-0 flex flex-col bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-4 group">
+              <div className="min-w-0 flex flex-col gap-4 bg-[#fffaf0] rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all group">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-xl bg-(--pine)/10 text-(--pine) flex items-center justify-center shadow-2xs group-hover:bg-(--pine) group-hover:text-white transition-colors">
                     <BarChart3 className="w-5 h-5 stroke-[2.2]" />
@@ -561,7 +561,7 @@ export const AlOverviewPage: FC = () => {
                   </div>
                 </div>
 
-                <div className="grid flex-1 grid-cols-2 gap-3 pt-1">
+                <div className="pw-compare-slots my-auto">
                   {/* Slot 1: Active Course */}
                   <div className="flex flex-col justify-center p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-1">
                     <div className="font-bold text-slate-900 text-xs wrap-anywhere">
@@ -575,7 +575,7 @@ export const AlOverviewPage: FC = () => {
                   {/* Slot 2: Add a Course */}
                   <div
                     onClick={() => navigate('/after-al/compare')}
-                    className="p-3 border border-dashed border-slate-200 rounded-xl flex items-center justify-center text-xs font-bold text-slate-500 hover:border-(--pine)/40 hover:text-(--pine) transition-colors cursor-pointer bg-slate-50/30"
+                    className="py-4 px-3 border border-dashed border-slate-200 rounded-xl flex items-center justify-center text-xs font-bold text-slate-500 hover:border-(--pine)/40 hover:text-(--pine) transition-colors cursor-pointer bg-slate-50/30"
                   >
                     <span>+ Add a course</span>
                   </div>
@@ -596,7 +596,7 @@ export const AlOverviewPage: FC = () => {
             </div>
 
             {/* Row 3: University Courses Card */}
-            <div className="bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-5 group">
+            <div className="pw-dashboard-universities bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-5 group">
               <div className="flex flex-wrap gap-2 items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-xl bg-(--pine)/10 text-(--pine) flex items-center justify-center shadow-2xs group-hover:bg-(--pine) group-hover:text-white transition-colors">

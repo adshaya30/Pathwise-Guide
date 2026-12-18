@@ -758,11 +758,24 @@
 [data-portal-theme="blue"] #portal-main :is(input,select):enabled:hover { border-color:var(--pine) }
 [data-portal-theme="blue"] #portal-main button:focus-visible { outline:2px solid var(--pine); outline-offset:2px }
 
+/* Keep dashboard content aligned while the campus artwork spans the portal. */
+.pw-al-overview > :is(.pw-dashboard-stats,.pw-dashboard-row,.pw-dashboard-universities) {
+  width:min(100%,65rem);
+  margin-inline:auto;
+}
+.pw-dashboard-row > div, .pw-dashboard-row > .grid > div { padding:1.25rem }
+.pw-dashboard-row > .grid { padding:0 }
+.pw-dashboard-row .pw-grade-list { display:grid; align-content:center; flex:1 }
+.pw-compare-slots { display:grid; min-height:5.5rem; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem }
+@container (max-width: 24rem) {
+  .pw-compare-slots { grid-template-columns:1fr }
+}
+
 /* Match paired cards to the available space beside the portal sidebar. */
 .pw-dashboard-row {
   display:grid;
   grid-template-columns:minmax(0,1fr);
-  gap:1.5rem;
+  gap:1.25rem;
   overflow-wrap:anywhere;
 }
 .pw-university-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)) }
