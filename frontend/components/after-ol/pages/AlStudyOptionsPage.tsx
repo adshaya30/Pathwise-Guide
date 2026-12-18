@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
+import { RooLoader } from '@/components/common/RooLoader';
 import { AfterOlLayout } from '../AfterOlLayout';
 import { getCourseTranslation } from '@/utils/translationHelpers';
 import {
@@ -158,66 +159,51 @@ export const AlStudyOptionsPage: FC = () => {
       title={t('afterOl.studyOptions.title', 'Courses & Degrees')}
       subtitle={t('afterOl.studyOptions.subtitle', 'Explore all university degree programmes and requirements under your chosen A/L stream.')}
     >
-      <div className="space-y-6 font-sans">
+      <div className="pw-career space-y-5 pb-20">
         {/* Search Bar & Counter */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-          <div className="relative flex-1 max-w-xl">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-              <Search className="w-5 h-5" />
-            </div>
+        <div className="pw-subject-tools">
+          <div className="pw-subject-search min-w-0">
+            <Search size={20} aria-hidden="true" />
             <input
+              aria-label={t('afterOl.studyOptions.title', 'Courses & Degrees')}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('afterOl.studyOptions.searchPlaceholder', 'Search degrees or course codes (e.g. Medicine, Engineering, Computer Science)...')}
-              className="w-full pl-11 pr-4 py-3 bg-white border border-slate-200/90 rounded-2xl text-[14px] text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0D645B]/20 focus:border-[#0D645B] shadow-2xs transition-all"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-xs text-slate-400 hover:text-slate-600 font-semibold cursor-pointer"
+                className="text-sm font-semibold hover:underline"
               >
                 {t('afterOl.common.clear', 'Clear')}
               </button>
             )}
           </div>
 
-          <div className="text-xs font-semibold text-slate-500">
+          <div role="status" className="text-sm font-semibold text-(--pine)">
             {t('courses.programmesFound', { count: filteredCourses.length, defaultValue: `${filteredCourses.length} Programmes Found` })}
           </div>
         </div>
 
-        {/* Loading Spinner */}
         {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3">
-            <div className="w-8 h-8 border-3 border-teal-600 border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs font-semibold text-slate-500">{t('afterOl.common.loadingDegrees', 'Loading university degrees...')}</span>
-          </div>
+          <RooLoader label={t('afterOl.common.loadingDegrees', 'Loading university degrees...')} />
         ) : (
           <>
             {/* Most Relevant Courses Grid (Top 12 by default) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
-              {displayedCourses.map((course) => {
-                const isTarget = targetCourse?.code === course.code;
-
-                return (
-                  <div
-                    key={course.code}
-                    onClick={() => handleCourseClick(course)}
-                    className={`flex items-center justify-between p-5 rounded-2xl border transition-all duration-150 cursor-pointer select-none shadow-2xs group ${
-                      isTarget
-                        ? 'border-[#0D645B] bg-[#E6F5F2] text-[#0D645B] shadow-xs ring-2 ring-[#0D645B]/20'
-                        : 'bg-white border-slate-200/90 hover:border-[#B3E5DC] hover:bg-[#E6F5F2]/60 hover:text-[#0D645B] hover:shadow-xs text-[#1E293B]'
-                    }`}
-                  >
-                    <span className="text-[15px] font-bold tracking-tight font-heading">
-                      {getCourseTranslation(course.name, t)}
-                    </span>
-                    <ArrowRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity text-[#0D645B]" />
-                  </div>
-                );
-              })}
+            <div className="pw-career-grid">
+              {displayedCourses.map((course) => (
+                <button
+                  key={course.code}
+                  type="button"
+                  data-selected={targetCourse?.code === course.code}
+                  onClick={() => handleCourseClick(course)}
+                >
+                  <span>{getCourseTranslation(course.name, t)}</span>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </button>
+              ))}
             </div>
 
             {/* Explore More Courses / Show Fewer Button */}
@@ -225,8 +211,9 @@ export const AlStudyOptionsPage: FC = () => {
               <div className="pt-2 flex justify-start">
                 <button
                   type="button"
+                  aria-expanded={showAllCourses}
                   onClick={() => setShowAllCourses((prev) => !prev)}
-                  className="inline-flex items-center gap-2 text-sm font-bold text-[#0D645B] hover:text-[#0A4E46] transition-colors cursor-pointer group hover:underline underline-offset-4"
+                  className="inline-flex items-center gap-2 text-sm font-bold text-(--pine) hover:text-(--ink) transition-colors cursor-pointer group hover:underline underline-offset-4"
                 >
                   <span>
                     {showAllCourses
@@ -246,14 +233,14 @@ export const AlStudyOptionsPage: FC = () => {
 
         {/* If no match found */}
         {!loading && filteredCourses.length === 0 && (
-          <div className="text-center py-12 bg-white rounded-3xl border border-slate-200/90 shadow-2xs">
-            <p className="text-sm font-semibold text-slate-700 mb-1">
+          <div className="text-center py-12 bg-[#fffbf0] rounded-2xl border border-[#bdc9aa] shadow-2xs">
+            <p className="text-sm font-semibold text-(--ink) mb-1">
               {t('afterOl.studyOptions.noMatch', { query: searchQuery, defaultValue: `No courses matched "${searchQuery}"` })}
             </p>
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="mt-3 px-4 py-2 text-xs font-bold text-[#0D645B] bg-teal-50 rounded-xl hover:bg-teal-100 transition-colors cursor-pointer"
+              className="mt-3 px-4 py-2 text-xs font-bold text-(--pine) bg-[#ffebac] rounded-xl hover:bg-(--gold) transition-colors cursor-pointer"
             >
               {t('afterOl.studyOptions.showAll', 'Show all courses')}
             </button>
