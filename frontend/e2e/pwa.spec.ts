@@ -30,9 +30,17 @@ test('offline navigation displays a public fallback without caching private page
     return urls.flat();
   });
   expect(cached).toEqual(['/pwa/offline.html']);
+  // Chromium can still reach the local server from its worker while the page
+  // is offline. Fail the worker's real network leg without mocking the fallback.
+  await context.route('**/before-al/career?offlineProbe=*', route =>
+    route.request().serviceWorker() ? route.abort('internetdisconnected') : route.continue());
   await context.setOffline(true);
   try {
-    await page.goto('/before-al/career');
+    // Wait for offline emulation before navigating to an uncached URL.
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+    const response = await page.goto('/before-al/career?offlineProbe=' + Date.now());
+    expect(response?.fromServiceWorker()).toBe(true);
+    expect(response?.status()).toBe(200);
     await expect(page.getByRole('heading', { name: 'PathWise is offline' })).toBeVisible();
   } finally {
     await context.setOffline(false);

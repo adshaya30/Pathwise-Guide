@@ -6,7 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetailsService;
+import com.pathwise.backend.service.LoginAccounts;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -18,6 +18,7 @@ import java.util.Locale;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AuthController.class);
     private final UserRepository users;
     private record LoginWindow(long expires, int failures) {}
     private final java.util.Map<String, LoginWindow> loginFailures = new java.util.HashMap<>();
@@ -35,11 +36,11 @@ public class AuthController {
     private synchronized void clearFailures(String email) { loginFailures.remove(email); }
     private final org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository;
     private final com.pathwise.backend.service.AuthChallengeService challenges;
-    private final UserDetailsService details;
+    private final LoginAccounts details;
     private final PasswordEncoder passwords;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    public AuthController(UserRepository users, UserDetailsService details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges, org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository) {
+    public AuthController(UserRepository users, LoginAccounts details, PasswordEncoder passwords, com.pathwise.backend.service.AuthChallengeService challenges, org.springframework.session.FindByIndexNameSessionRepository<? extends org.springframework.session.Session> sessionRepository) {
         this.sessionRepository = sessionRepository;
         this.challenges = challenges;
         this.users = users;
@@ -59,10 +60,13 @@ public class AuthController {
         if (email.length() > 150 || password.isEmpty() || password.length() > 128) return invalid();
         if (!loginAllowed(email)) return ResponseEntity.status(429).body(Map.of("success", false, "message", "Too many login attempts. Try again later."));
         try {
-            var user = details.loadUserByUsername(email);
+            long start = System.nanoTime();
+            var account = details.requireActive(email);
+            var user = details.principal(account);
+            long loaded = System.nanoTime();
             if (!passwords.matches(password, user.getPassword())) { failedLogin(email); return invalid(); }
+            long verified = System.nanoTime();
             if (user.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
-                var account = users.findByEmail(email).orElseThrow();
                 String otp = body.get("otp");
                 if (otp == null || otp.isBlank()) {
                     challenges.issue(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN);
@@ -71,6 +75,7 @@ public class AuthController {
                 if (!challenges.consume(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN, otp)) return invalid();
             }
             clearFailures(email);
+            long sessionStart = System.nanoTime();
             var old = request.getSession(false);
             if (old != null) old.invalidate();
             var fresh = request.getSession(true);
@@ -80,7 +85,12 @@ public class AuthController {
             context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user.getUsername(), null, user.getAuthorities()));
             SecurityContextHolder.setContext(context);
             sessions.saveContext(context, request, response);
-            return me();
+            long saved = System.nanoTime();
+            log.info("login_timing lookup_ms={} password_ms={} challenge_ms={} session_setup_ms={} controller_ms={}",
+                (loaded - start) / 1_000_000, (verified - loaded) / 1_000_000,
+                (sessionStart - verified) / 1_000_000, (saved - sessionStart) / 1_000_000,
+                (saved - start) / 1_000_000);
+            return profile(account);
         } catch (UsernameNotFoundException ex) {
             failedLogin(email);
             return invalid();
@@ -95,13 +105,17 @@ public class AuthController {
     public ResponseEntity<?> me() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated()) return invalid();
-        return users.findByEmail(auth.getName()).<ResponseEntity<?>>map(u -> ResponseEntity.ok(Map.of(
+        return users.findByEmail(auth.getName()).<ResponseEntity<?>>map(this::profile).orElseGet(this::invalid);
+    }
+
+    private ResponseEntity<?> profile(com.pathwise.backend.entity.User u) {
+        return ResponseEntity.ok(Map.of(
             "success", true, "data", Map.of("user", Map.of(
                 "id", u.getId().toString(), "email", u.getEmail(), "role", u.getRole(),
                 "fullName", u.getFullName() == null ? "" : u.getFullName(),
                 "emailVerified", u.isEmailVerified(), "accountLocked", u.isAccountLocked(),
                 "preferredLanguage", u.getPreferredLanguage() == null ? "en" : u.getPreferredLanguage()
-            ))))).orElseGet(this::invalid);
+            ))));
     }
 
     @PostMapping("/logout")

@@ -87,7 +87,7 @@ jobs:
         run: npm ci
 
       - name: Authentication and PWA regression checks
-        run: node --test tests/auth-context-security.test.cjs tests/pwa-worker.test.cjs
+        run: node --test tests/auth-context-security.test.cjs tests/login-performance.test.cjs tests/pwa-worker.test.cjs
 
       - name: Install browser test runner
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1
@@ -101,6 +101,8 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Public UI smoke tests
+        env:
+          PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS: '1'
         run: npx playwright test --config=playwright.config.ts
 
       - name: Upload browser report

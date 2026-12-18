@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { authApiService, type UserDto, type AuthResponseDto } from '@/services/authApiService';
 import { queryClient } from '@/lib/queryClient';
@@ -25,6 +26,20 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+
+function LoginRouteTiming() {
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!pathname || pathname === '/login') return;
+    const mark = performance.getEntriesByName('pathwise.login.start', 'mark').pop();
+    if (!mark) return;
+    performance.clearMarks('pathwise.login.start');
+    if (performance.now() - mark.startTime < 60000) {
+      performance.measure('pathwise.login.submit_to_route', { start: mark.startTime });
+    }
+  }, [pathname]);
+  return null;
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserDto | null>(null);
@@ -165,6 +180,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
       }}
     >
+      <React.Suspense fallback={null}><LoginRouteTiming /></React.Suspense>
       {children}
     </AuthContext.Provider>
   );

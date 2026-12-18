@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Mail, Lock, ArrowLeft, Loader2 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from '@/lib/routerCompat';
 import { InputField } from '@/components/InputField';
+import { prefetchLoginCsrf } from '@/services/authApiService';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
@@ -28,7 +29,10 @@ export function LoginPage() {
   const fromPath = requestedPath && /^\/(after-al|before-al|after-ol|admin)(?:\/|\?|$)/.test(requestedPath) && !requestedPath.includes('\\') ? requestedPath : null;
 
   const [email, setEmail] = useState('');
-  React.useEffect(() => { localStorage.removeItem('pathwise_remembered_email'); }, []);
+  React.useEffect(() => {
+    localStorage.removeItem('pathwise_remembered_email');
+    prefetchLoginCsrf();
+  }, []);
   const [password, setPassword] = useState('');
   const [otpRequired, setOtpRequired] = useState(false);
   const [otp, setOtp] = useState('');
@@ -59,11 +63,14 @@ export function LoginPage() {
 
     try {
       setFieldErrors({});
+      const started = performance.now();
       const authData = await login(email, password, rememberMe, otpRequired ? otp : undefined);
       if (typeof window !== 'undefined') {
         localStorage.setItem('pathwise_has_registered', 'true');
       }
 
+      performance.clearMarks('pathwise.login.start');
+      performance.mark('pathwise.login.start', { startTime: started });
       toast.success(t('authUi.k22'));
 
       // Check role & redirect to Admin dashboard, intended fromPath, or User's stage page

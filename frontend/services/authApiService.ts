@@ -30,13 +30,36 @@ export class AuthenticationError extends Error {
   readonly status = 401;
   constructor() { super('Your session has expired. Please log in again.'); }
 }
+type Csrf = { headerName: string; token: string };
+let pendingLogin: { expires: number; token: Promise<Csrf | null> } | undefined;
+
+async function requestCsrf(): Promise<Csrf> {
+  const start = performance.now();
+  const csrf = await fetch(AUTH_API_URL + '/csrf', { credentials: 'include', cache: 'no-store' });
+  if (!csrf.ok) throw new Error('Unable to initialize secure request');
+  const token: Csrf = await csrf.json();
+  if (!token.headerName || !token.token) throw new Error('Missing CSRF token');
+  performance.measure('pathwise.csrf', { start });
+  return token;
+}
+
+// Keep one short-lived request in memory. Never replay a password or OTP submission.
+export function prefetchLoginCsrf() {
+  if (pendingLogin && pendingLogin.expires > Date.now()) return;
+  pendingLogin = { expires: Date.now() + 60000, token: requestCsrf().catch(() => null) };
+}
+
 export async function sessionFetch(input: RequestInfo | URL, options: RequestInit = {}) {
   const headers = new Headers(options.headers);
   const method = (options.method || 'GET').toUpperCase();
   if (!['GET','HEAD','OPTIONS'].includes(method)) {
-    const csrf = await fetch(AUTH_API_URL + '/csrf', { credentials: 'include', cache: 'no-store' });
-    if (!csrf.ok) throw new Error('Unable to initialize secure request');
-    const token = await csrf.json();
+    const start = performance.now();
+    const login = String(input) === AUTH_API_URL + '/login';
+    const prepared = pendingLogin;
+    pendingLogin = undefined;
+    const cached = login && prepared && prepared.expires > Date.now() ? await prepared.token : null;
+    const token = cached ?? await requestCsrf();
+    if (login) performance.measure('pathwise.login.csrf_wait', { start });
     headers.set(token.headerName, token.token);
   }
   headers.delete('Authorization');
@@ -54,8 +77,10 @@ async function post<T>(path: string, body: object): Promise<ApiResponse<T>> {
 }
 export const authApiService = {
   async login(email: string, password: string, rememberMe = false, otp?: string): Promise<AuthResponseDto> {
+    const start = performance.now();
     const result = await post<AuthResponseDto>('/login', {email,password,rememberMe,otp});
     if (!result.data?.user) throw new AuthenticationError();
+    performance.measure('pathwise.login.submit_to_response', { start });
     this.saveAuth(result.data); return result.data;
   },
   async register(email: string, password: string): Promise<AuthResponseDto> {
@@ -89,8 +114,9 @@ export const authApiService = {
   },
   expireSession() { this.clearAuth(); if (typeof window !== 'undefined') window.dispatchEvent(new Event('pathwise:session-expired')); },
   async logout() { await post('/logout',{}); this.clearAuth(); },
-  saveAuth(data: AuthResponseDto) { this.clearAuth(); currentUser = data.user; },
+  saveAuth(data: AuthResponseDto) { pendingLogin = undefined; this.clearAuth(); currentUser = data.user; },
   clearAuth() {
+    if (currentUser) pendingLogin = undefined;
     currentUser = null;
     if (typeof window !== 'undefined') {
       for (const key of ['pathwise_token','pathwise_refresh_token','pathwise_user']) localStorage.removeItem(key);
