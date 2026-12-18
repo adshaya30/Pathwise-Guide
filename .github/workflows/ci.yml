@@ -101,6 +101,8 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Public UI smoke tests
+        env:
+          PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS: '1'
         run: npx playwright test --config=playwright.config.ts
 
       - name: Upload browser report
