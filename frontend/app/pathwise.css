@@ -673,3 +673,22 @@
   .pw-ai-thread { padding: .85rem }
   .pw-ai h2 { font-size: 1.35rem }
 }
+
+[data-portal-theme]:has(.pw-ai) header [aria-label="User profile"] > div {
+  background: var(--pine);
+  color: var(--paper);
+  box-shadow: 0 2px 6px #00452e26;
+}
+[data-portal-theme]:has(.pw-ai) header [aria-label="Select language"] {
+  background: #fffdf7;
+  border-color: var(--line);
+  color: var(--pine);
+}
+[data-portal-theme]:has(.pw-ai) header [aria-pressed="true"] {
+  background: #ffebac;
+  color: var(--ink);
+}
+[data-portal-theme]:has(.pw-ai) header :is([aria-label="Select language"],[aria-pressed="true"]) svg {
+  color: currentColor;
+}
+.pw-ai-thread + div { border-top: 1px solid #e7dcc2; padding-top: .85rem }
