@@ -26,9 +26,9 @@ export const AfterOlSectionPage: FC = () => {
   }, [allCourses, isSaved, isSavedPage]);
 
   let title = 'Explore Pathway';
-  let subtitle = 'Explore pathways, subjects, and study choices for After O/L.';
+  let subtitle = 'Explore pathways, subjects, and study choices for Before A/L.';
   let Icon = Compass;
-  let description = 'This After O/L section is currently being updated with verified syllabus and university criteria.';
+  let description = 'This Before A/L section is currently being updated with verified syllabus and university criteria.';
 
   if (path.includes('/pathways')) {
     title = 'A/L Path Explorer';
@@ -149,7 +149,7 @@ export const AfterOlSectionPage: FC = () => {
         </div>
 
         <div className="inline-block text-[11px] font-bold text-[#0D645B] uppercase tracking-wider font-mono mb-2">
-          After O/L Module
+          Before A/L Module
         </div>
 
         <h2 className="text-2xl font-bold text-slate-900 mb-3 font-heading">

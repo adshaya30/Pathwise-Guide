@@ -24,7 +24,7 @@ interface AfterOlLayoutProps {
 }
 
 export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
-  title = 'After O/L Dashboard',
+  title = 'Before A/L Dashboard',
   subtitle,
   showSearch = false,
   searchPlaceholder,
@@ -109,7 +109,7 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
   return (
     <DashboardLayout
       brandTitle="PathWise"
-      portalBadge="After O/L Portal"
+      portalBadge="Before A/L Portal"
       badgeBgColor="text-[#0D645B]"
       themeColor="teal"
       sections={dynamicSections}

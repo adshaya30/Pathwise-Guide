@@ -46,7 +46,7 @@ export const AfterOlPathwayDetailPage: FC = () => {
             <span>Back to Starting Point</span>
           </Link>
           <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200/70 font-mono text-[11px] font-bold">
-            After O/L Explorer
+            Before A/L Explorer
           </span>
         </div>
       </header>

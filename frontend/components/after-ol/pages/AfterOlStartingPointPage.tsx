@@ -55,7 +55,7 @@ export const AfterOlStartingPointPage: FC = () => {
               <span>PathWise</span>
             </Link>
             <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200/70 font-mono text-[11px] font-bold">
-              After O/L Portal
+              Before A/L Portal
             </span>
           </div>
 
