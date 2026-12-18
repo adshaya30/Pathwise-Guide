@@ -221,6 +221,9 @@ export function SearchableSelectField({
 
         {isOpen && (
           <div
+            id={listId}
+            role="listbox"
+            aria-label={label || placeholder}
             onMouseDown={(event) => event.preventDefault()}
             className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl"
           >
@@ -232,6 +235,7 @@ export function SearchableSelectField({
                   type="button"
                   role="option"
                   aria-selected={option === value}
+                  data-active={index === safeActiveIndex}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => handleSelect(option)}
                   className={`flex w-full items-center rounded-lg px-3 py-2 text-left text-sm transition-colors ${

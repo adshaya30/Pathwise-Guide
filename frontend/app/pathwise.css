@@ -155,7 +155,29 @@
   display:block; white-space:normal; font-size:clamp(1rem,1.4vw,1.45rem); color:#10241b; line-height:1.32; margin-top:.5rem;
 }
 .pw-results form { background:#fffcf7; border-color:#f2e3cd; border-radius:1rem; padding:clamp(1rem,1.7vw,2rem) }
-.pw-results form :is(input,select,[role=combobox]) { border-color:#607268; background:white; font-size:1rem; min-height:2.8rem }
+.pw-results form :is(input,select) {
+  border:1px solid #607268; background:white; color:var(--ink); font-size:1rem; min-height:2.8rem;
+}
+.pw-results form :is(input,select):enabled:hover { border-color:var(--pine); background:#fffaf0 }
+.pw-results form :is(input,select):focus {
+  border-color:var(--pine); outline:2px solid var(--pine); outline-offset:2px; box-shadow:none;
+}
+.pw-results [role="listbox"] {
+  background:#fffbf1; color:var(--ink); border-color:#93a78e; margin-top:.45rem;
+  box-shadow:0 8px 24px #05291f24;
+}
+.pw-results [role="option"] {
+  color:var(--ink); background:transparent; min-height:44px; cursor:pointer;
+}
+.pw-results [role="option"][data-active="true"] {
+  background:#ffe4a0; color:var(--ink); box-shadow:inset 3px 0 var(--gold);
+}
+.pw-results [role="option"][aria-selected="true"] { background:var(--pine); color:#fffaf0 }
+.pw-results [role="option"][aria-selected="true"]::after {
+  content:""; width:.5rem; height:.9rem; margin:0 .4rem 0 auto; flex:none;
+  border:solid var(--gold); border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+.pw-results input[role="combobox"] ~ button:hover { color:var(--pine) }
 .pw-results form label { font-size:1rem; color:#15231c; font-weight:650 }
 .pw-results form [type=submit] { background:var(--pine); box-shadow:none; font-size:1.25rem }
 .pw-results form [type=submit]:hover { background:#006440 }

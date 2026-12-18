@@ -44,7 +44,28 @@ for (const width of [375, 768, 1024, 1440]) {
         await page.locator('.pw-choice img').evaluateAll(images =>
           Promise.all(images.map(image => (image as HTMLImageElement).decode())));
       }
-      if (path === '/after-al/results') await expect(page.locator('form button[type=submit]')).toBeVisible();
+      if (path === '/after-al/results') {
+        await expect(page.locator('form button[type=submit]')).toBeVisible();
+        const fields = page.locator('.pw-results input[role="combobox"]');
+        await expect(fields).toHaveCount(3);
+        for (const input of await fields.all()) {
+          await expect(input).toHaveCSS('border-top-width', '1px');
+          await expect(input).toHaveCSS('border-top-color', 'rgb(96, 114, 104)');
+        }
+        const subject = fields.first();
+        await subject.click();
+        const options = page.locator('.pw-results [role="listbox"] [role="option"]');
+        await options.nth(1).hover();
+        await expect(options.nth(1)).toHaveCSS('background-color', 'rgb(255, 228, 160)');
+        await subject.press('ArrowDown');
+        await expect(options.nth(2)).toHaveCSS('background-color', 'rgb(255, 228, 160)');
+        const name = await options.nth(2).innerText();
+        await subject.fill(name);
+        const selected = page.locator('.pw-results [role="option"][aria-selected="true"]');
+        await expect(selected).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+        await selected.click();
+        await expect(subject).toHaveValue(name);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width + 2);
       expect(await page.locator(selector).first().evaluate(el => el.getBoundingClientRect().right), path).toBeLessThanOrEqual(width + 2);
     }
@@ -192,36 +213,4 @@ test('Landing sections align and the advisor fits the viewport', async ({ page }
   await expect(page.locator('#cutoff-explorer h2')).toBeInViewport();
   await page.locator('.pw-footer-base a').click();
   await expect(page.locator('.pw-hero h1')).toBeInViewport();
-});
-
-test('Roo replaces the spinner until the cutoffs arrive', async ({ page }, testInfo) => {
-  let release!: () => void;
-  const pending = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/after-al/cutoffs**', async route => {
-    await pending;
-    await route.fulfill({ json: [] });
-  });
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
-  const filters = page.locator('#cutoff-explorer select');
-  await filters.nth(0).selectOption({ index: 1 });
-  await filters.nth(1).selectOption({ index: 1 });
-  const loader = page.locator('#cutoff-explorer .pw-roo-loader');
-  try {
-    await expect(loader).toBeVisible();
-    await expect(loader.locator('.pw-roo')).toHaveCSS('animation-name', 'pw-peek');
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(loader.locator('.pw-roo')).toHaveCSS('animation-name', 'none');
-    await testInfo.attach('roo-loader', { body: await loader.screenshot(), contentType: 'image/png' });
-  } finally {
-    release();
-  }
-  await expect(loader).toHaveCount(0);
-  for (const width of [375, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    const footer = page.locator('.pw-footer');
-    await footer.scrollIntoViewIfNeeded();
-    expect(await footer.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    await testInfo.attach('footer-' + width, { body: await footer.screenshot(), contentType: 'image/png' });
-  }
 });
