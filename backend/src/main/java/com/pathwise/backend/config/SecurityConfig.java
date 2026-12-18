@@ -5,24 +5,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 @Configuration
 public class SecurityConfig {
-    @Bean
-    UserDetailsService userDetailsService(UserRepository users) {
-        return email -> users.findByEmail(email)
-            .filter(u -> u.getPasswordHash() != null && u.isEmailVerified() && !u.isAccountLocked())
-            .map(u -> org.springframework.security.core.userdetails.User.withUsername(u.getEmail())
-                .password(u.getPasswordHash())
-                .roles("ADMIN".equals(u.getRole()) ? "ADMIN" : "USER")
-                .build())
-            .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
-    }
-
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, UserRepository users) throws Exception {
         http.cors(cors -> {})
