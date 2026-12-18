@@ -149,7 +149,7 @@ export const AlStudyOptionsPage: FC = () => {
       localStorage.setItem('pathwise_ol_selected_course_code', course.code);
       localStorage.setItem('pathwise_ol_selected_course_name', course.name);
     }
-    navigate(`/after-ol/universities?courseCode=${course.code}`);
+    navigate(`/before-al/universities?courseCode=${course.code}`);
   };
 
   return (

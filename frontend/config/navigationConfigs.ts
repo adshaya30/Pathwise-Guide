@@ -460,7 +460,7 @@ export const getAfterOlNavSections = (startingPoint: OlStartingPoint = 'goal'): 
 
 
 
-      ? [{ name: 'Interest', path: '/after-ol/interest', icon: BookOpen }]
+      ? [{ name: 'Interest', path: '/before-al/interest', icon: BookOpen }]
 
 
 
@@ -472,7 +472,7 @@ export const getAfterOlNavSections = (startingPoint: OlStartingPoint = 'goal'): 
 
 
 
-        : [{ name: 'Career', path: '/after-ol/career', icon: Target }];
+        : [{ name: 'Career', path: '/before-al/career', icon: Target }];
 
 
 
@@ -496,7 +496,7 @@ export const getAfterOlNavSections = (startingPoint: OlStartingPoint = 'goal'): 
 
 
 
-        { name: 'Dashboard', path: '/after-ol/dashboard', icon: LayoutDashboard },
+        { name: 'Dashboard', path: '/before-al/dashboard', icon: LayoutDashboard },
 
 
 
@@ -526,17 +526,17 @@ export const getAfterOlNavSections = (startingPoint: OlStartingPoint = 'goal'): 
 
         ...(startingPoint === 'interests'
           ? []
-          : [{ name: 'Streams & Subjects', path: '/after-ol/streams-and-subjects', icon: Layers }]),
+          : [{ name: 'Streams & Subjects', path: '/before-al/streams-and-subjects', icon: Layers }]),
 
         ...(startingPoint === 'goal'
           ? []
-          : [{ name: 'Course', path: '/after-ol/course', icon: GraduationCap }]),
+          : [{ name: 'Course', path: '/before-al/course', icon: GraduationCap }]),
 
-        { name: 'Universities', path: '/after-ol/universities', icon: Landmark },
+        { name: 'Universities', path: '/before-al/universities', icon: Landmark },
 
 
 
-        { name: 'Saved Courses', path: '/after-ol/saved-courses', icon: Bookmark },
+        { name: 'Saved Courses', path: '/before-al/saved-courses', icon: Bookmark },
 
 
 
@@ -560,7 +560,7 @@ export const getAfterOlNavSections = (startingPoint: OlStartingPoint = 'goal'): 
 
 
 
-        { name: 'PathWise AI', path: '/after-ol/pathwise-ai', icon: Sparkles },
+        { name: 'PathWise AI', path: '/before-al/pathwise-ai', icon: Sparkles },
 
 
 

@@ -31,7 +31,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   const isTeal =
     themeColor === 'teal' ||
     (typeof window !== 'undefined' &&
-      (window.location.pathname.startsWith('/after-ol') ||
+      (window.location.pathname.startsWith('/before-al') ||
         window.location.pathname === '/' ||
         window.location.pathname.startsWith('/advisor')));
 

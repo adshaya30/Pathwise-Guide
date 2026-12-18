@@ -32,7 +32,7 @@ export const AfterOlDashboardPage: FC = () => {
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => navigate('/after-ol/career')}
+                onClick={() => navigate('/before-al/career')}
                 className="px-5 py-2.5 bg-white text-[#0D645B] font-bold text-xs rounded-xl shadow-xs hover:bg-teal-50 transition-all cursor-pointer flex items-center gap-2"
               >
                 <Target className="w-4 h-4" />
@@ -40,7 +40,7 @@ export const AfterOlDashboardPage: FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/after-ol/streams-and-subjects')}
+                onClick={() => navigate('/before-al/streams-and-subjects')}
                 className="px-5 py-2.5 bg-white/20 hover:bg-white/30 text-white font-semibold text-xs rounded-xl backdrop-blur-md transition-all cursor-pointer flex items-center gap-2"
               >
                 <Compass className="w-4 h-4" />
@@ -54,7 +54,7 @@ export const AfterOlDashboardPage: FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 sm:grid-cols-3 gap-5">
           {/* Card 1: Goal */}
           <Link
-            to="/after-ol/career"
+            to="/before-al/career"
             className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#0D645B]/50 transition-all flex flex-col justify-between group"
           >
             <div>
@@ -76,7 +76,7 @@ export const AfterOlDashboardPage: FC = () => {
 
           {/* Card 2: A/L Stream */}
           <Link
-            to="/after-ol/streams-and-subjects"
+            to="/before-al/streams-and-subjects"
             className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#0D645B]/50 transition-all flex flex-col justify-between group"
           >
             <div>
@@ -98,7 +98,7 @@ export const AfterOlDashboardPage: FC = () => {
 
           {/* Card 3: Subjects */}
           <Link
-            to="/after-ol/streams-and-subjects"
+            to="/before-al/streams-and-subjects"
             className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#0D645B]/50 transition-all flex flex-col justify-between group"
           >
             <div>
@@ -120,7 +120,7 @@ export const AfterOlDashboardPage: FC = () => {
 
           {/* Card 4: Courses */}
           <Link
-            to="/after-ol/course"
+            to="/before-al/course"
             className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#0D645B]/50 transition-all flex flex-col justify-between group"
           >
             <div>
@@ -142,7 +142,7 @@ export const AfterOlDashboardPage: FC = () => {
 
           {/* Card 5: Universities */}
           <Link
-            to="/after-ol/universities"
+            to="/before-al/universities"
             className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#0D645B]/50 transition-all flex flex-col justify-between group"
           >
             <div>
@@ -164,7 +164,7 @@ export const AfterOlDashboardPage: FC = () => {
 
           {/* Card 6: AI Assistant */}
           <Link
-            to="/after-ol/pathwise-ai"
+            to="/before-al/pathwise-ai"
             className="bg-gradient-to-br from-teal-50 to-white rounded-2xl p-6 border border-teal-200/80 shadow-2xs hover:shadow-md hover:border-[#0D645B] transition-all flex flex-col justify-between group"
           >
             <div>

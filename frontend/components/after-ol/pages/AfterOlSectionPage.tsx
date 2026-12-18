@@ -91,7 +91,7 @@ export const AfterOlSectionPage: FC = () => {
                   </div>
 
                   <Link
-                    to={`/after-ol/universities?courseCode=${c.code}`}
+                    to={`/before-al/universities?courseCode=${c.code}`}
                     className="inline-flex items-center justify-center gap-1.5 w-full px-4 py-2 bg-[#0D645B] hover:bg-[#0A4E46] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer"
                   >
                     <Building2 className="w-3.5 h-3.5" />
@@ -121,14 +121,14 @@ export const AfterOlSectionPage: FC = () => {
 
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <Link
-                  to="/after-ol/universities"
+                  to="/before-al/universities"
                   className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0D645B] hover:bg-[#0A4E46] text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
                 >
                   <Building2 className="w-4 h-4" />
                   <span>{t('nav.universities', 'Explore Universities')}</span>
                 </Link>
                 <Link
-                  to="/after-ol/course"
+                  to="/before-al/course"
                   className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
                 >
                   <span>{t('afterOl.saved.browseCourses', 'Browse Courses')}</span>
@@ -162,14 +162,14 @@ export const AfterOlSectionPage: FC = () => {
 
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link
-            to="/after-ol/dashboard"
+            to="/before-al/dashboard"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0D645B] hover:bg-[#0A4E46] text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Go to Dashboard</span>
           </Link>
           <Link
-            to="/after-ol/career"
+            to="/before-al/career"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             <span>Change Career Goal</span>

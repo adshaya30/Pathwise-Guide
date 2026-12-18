@@ -215,7 +215,7 @@ export function RegisterPage() {
       localStorage.setItem('pathwise_has_registered', 'true');
     }
     toast.success('Welcome to PathWise!');
-    const target = redirectQuery && /^\/(after-al|after-ol)(?:\/|\?|$)/.test(redirectQuery) && !redirectQuery.includes('\\') ? redirectQuery : educationStage === 'al' ? '/after-al/results' : '/after-ol';
+    const target = redirectQuery && /^\/(after-al|before-al|after-ol)(?:\/|\?|$)/.test(redirectQuery) && !redirectQuery.includes('\\') ? redirectQuery : educationStage === 'al' ? '/after-al/results' : '/before-al';
     navigate('/login?redirect=' + encodeURIComponent(target), { replace: true });
   };
 

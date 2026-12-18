@@ -3,13 +3,21 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   async redirects() {
     return [
-      { source: '/after-ol/goal', destination: '/after-ol/career', permanent: false },
-      { source: '/after-ol/interests', destination: '/after-ol/interest', permanent: false },
-      { source: '/after-ol/subjects', destination: '/after-ol/streams-and-subjects', permanent: false },
-      { source: '/after-ol/study-options', destination: '/after-ol/course', permanent: false },
-      { source: '/after-ol/saved', destination: '/after-ol/saved-courses', permanent: false },
-      { source: '/after-ol/ai', destination: '/after-ol/pathwise-ai', permanent: false },
-      { source: '/after-ol/pathways', destination: '/after-ol/streams-and-subjects', permanent: false },
+      { source: '/after-ol/goal', destination: '/before-al/career', permanent: false },
+      { source: '/before-al/goal', destination: '/before-al/career', permanent: false },
+      { source: '/after-ol/interests', destination: '/before-al/interest', permanent: false },
+      { source: '/before-al/interests', destination: '/before-al/interest', permanent: false },
+      { source: '/after-ol/subjects', destination: '/before-al/streams-and-subjects', permanent: false },
+      { source: '/before-al/subjects', destination: '/before-al/streams-and-subjects', permanent: false },
+      { source: '/after-ol/study-options', destination: '/before-al/course', permanent: false },
+      { source: '/before-al/study-options', destination: '/before-al/course', permanent: false },
+      { source: '/after-ol/saved', destination: '/before-al/saved-courses', permanent: false },
+      { source: '/before-al/saved', destination: '/before-al/saved-courses', permanent: false },
+      { source: '/after-ol/ai', destination: '/before-al/pathwise-ai', permanent: false },
+      { source: '/before-al/ai', destination: '/before-al/pathwise-ai', permanent: false },
+      { source: '/after-ol/pathways', destination: '/before-al/streams-and-subjects', permanent: false },
+      { source: '/before-al/pathways', destination: '/before-al/streams-and-subjects', permanent: false },
+      { source: '/after-ol/:path*', destination: '/before-al/:path*', permanent: false },
     ];
   },
   async rewrites() {

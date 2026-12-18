@@ -41,7 +41,7 @@ export const AfterOlPathwayDetailPage: FC = () => {
       {/* Header */}
       <header className="w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link to="/after-ol" className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-teal-800 transition-colors">
+          <Link to="/before-al" className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-teal-800 transition-colors">
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Starting Point</span>
           </Link>
@@ -80,7 +80,7 @@ export const AfterOlPathwayDetailPage: FC = () => {
         </div>
 
         <Link
-          to="/after-ol"
+          to="/before-al"
           className="inline-flex items-center gap-2 px-6 py-3 bg-[#0D645B] hover:bg-[#0A4E46] text-white font-semibold text-xs rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />

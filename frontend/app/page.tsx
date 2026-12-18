@@ -38,7 +38,7 @@ export default function LandingPage() {
           <div className="flex flex-wrap justify-center items-center gap-3 sm:gap-4 mb-6">
             <button
               type="button"
-              onClick={() => navigateWithAuth('/after-ol')}
+              onClick={() => navigateWithAuth('/before-al')}
               className="px-6 py-3.5 bg-[#0D645B] hover:bg-[#0A4E46] text-white font-semibold rounded-xl transition-all shadow-sm hover:shadow-md text-base md:text-lg active:scale-95 cursor-pointer"
             >
               {t('landing.beforeAlBtn', 'Before A/L')}

@@ -16,7 +16,7 @@ export const HowItWorksSection: FC = () => {
       iconBg: 'bg-teal/10 text-teal',
       title: t('landing.step1Title', 'Choose Stream & 3 Subjects'),
       description: t('landing.step1Desc', 'Explore allowed A/L subjects by career goals or personal interests. PathWise automatically verifies combinations against official UGC rules.'),
-      targetPath: '/after-ol',
+      targetPath: '/before-al',
     },
     {
       stepNumber: '02',
@@ -24,7 +24,7 @@ export const HowItWorksSection: FC = () => {
       iconBg: 'bg-blue-50 text-deep-blue',
       title: t('landing.step2Title', 'Map Future Degree Pathways'),
       description: t('landing.step2Desc', 'Discover which state university degrees your subject stream unlocks — complete with special prerequisites and career avenues.'),
-      targetPath: '/after-ol',
+      targetPath: '/before-al',
     },
     {
       stepNumber: '03',

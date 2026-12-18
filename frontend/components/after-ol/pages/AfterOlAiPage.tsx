@@ -365,7 +365,7 @@ export const AfterOlAiPage: FC = () => {
       subtitle="Official Sri Lanka O/L Pathways & A/L Guidance Engine"
       showAiChat={false}
       showSidebar={false}
-      backHref="/after-ol/dashboard"
+      backHref="/before-al/dashboard"
       backLabel="Back"
       maxWidthClass="max-w-[1750px]"
     >

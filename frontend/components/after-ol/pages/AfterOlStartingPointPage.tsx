@@ -18,7 +18,7 @@ export const AfterOlStartingPointPage: FC = () => {
       title: 'I know what I want to become',
       description: "I have a career or study goal, but I'm not sure which A/L path can lead me there.",
       actionText: 'Explore my goal',
-      path: '/after-ol/career',
+      path: '/before-al/career',
     },
     {
       id: 'interests',
@@ -27,7 +27,7 @@ export const AfterOlStartingPointPage: FC = () => {
       title: 'I know what I like',
       description: "I enjoy certain subjects or areas, but I'm not sure what I can study at university.",
       actionText: 'Explore my interests',
-      path: '/after-ol/interest',
+      path: '/before-al/interest',
     },
     {
       id: 'discover',
@@ -36,7 +36,7 @@ export const AfterOlStartingPointPage: FC = () => {
       title: "I'm not sure yet",
       description: "I don't know what I want to become. Help me explore possible paths without pressure.",
       actionText: 'Help me discover',
-      path: '/after-ol/discover',
+      path: '/before-al/discover',
     },
   ];
 

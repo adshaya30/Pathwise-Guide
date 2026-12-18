@@ -46,7 +46,7 @@ export function JourneySection() {
             </ul>
             <button
               type="button"
-              onClick={() => navigateWithAuth('/after-ol')}
+              onClick={() => navigateWithAuth('/before-al')}
               className="px-6 py-3 bg-[#0D645B] hover:bg-[#0A4E46] text-white font-semibold rounded-xl shadow-md shadow-[#0D645B]/20 hover:shadow-lg transition-all active:scale-95 cursor-pointer"
             >
               {t('landing.step1Title', 'Start exploring subjects')}

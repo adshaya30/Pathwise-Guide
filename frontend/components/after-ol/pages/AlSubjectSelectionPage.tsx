@@ -240,7 +240,7 @@ const AlSubjectSelectionContent: FC = () => {
     }
 
     navigate(
-      `/after-ol/course?stream=${encodeURIComponent(streamName)}&subjects=${encodeURIComponent(
+      `/before-al/course?stream=${encodeURIComponent(streamName)}&subjects=${encodeURIComponent(
         selectedSubjects.join(',')
       )}&courseCode=${targetCourse?.code || ''}`
     );
@@ -450,7 +450,7 @@ const AlSubjectSelectionContent: FC = () => {
 
           <div className="flex items-center gap-3">
             <Link
-              to="/after-ol/career"
+              to="/before-al/career"
               className="inline-flex items-center gap-1.5 font-bold text-slate-600 hover:text-[#0D645B] transition-colors"
             >
               <Target className="w-3.5 h-3.5" />

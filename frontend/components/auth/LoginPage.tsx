@@ -25,7 +25,7 @@ export function LoginPage() {
   const isSessionExpired = searchParams.get('session') === 'expired';
   const navigationState = location.state as { from?: { pathname?: string } } | null;
   const requestedPath = navigationState?.from?.pathname || redirectQuery;
-  const fromPath = requestedPath && /^\/(after-al|after-ol|admin)(?:\/|\?|$)/.test(requestedPath) && !requestedPath.includes('\\') ? requestedPath : null;
+  const fromPath = requestedPath && /^\/(after-al|before-al|after-ol|admin)(?:\/|\?|$)/.test(requestedPath) && !requestedPath.includes('\\') ? requestedPath : null;
 
   const [email, setEmail] = useState('');
   React.useEffect(() => { localStorage.removeItem('pathwise_remembered_email'); }, []);
@@ -76,7 +76,7 @@ export function LoginPage() {
         if (savedStage === 'al') {
           navigate('/after-al/results');
         } else {
-          navigate('/after-ol');
+          navigate('/before-al');
         }
       }
     } catch (err: unknown) {

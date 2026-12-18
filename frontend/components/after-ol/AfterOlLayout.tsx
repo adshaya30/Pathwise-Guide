@@ -44,10 +44,10 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const pathname = location?.pathname || window.location.pathname;
-      if (pathname.includes('/after-ol/interest')) {
+      if (pathname.includes('/before-al/interest')) {
         setStartingPoint('interests');
         localStorage.setItem('pathwise_ol_starting_point', 'interests');
-      } else if (pathname.includes('/after-ol/career')) {
+      } else if (pathname.includes('/before-al/career')) {
         setStartingPoint('goal');
         localStorage.setItem('pathwise_ol_starting_point', 'goal');
       } else {
@@ -64,18 +64,18 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
   }, [startingPoint]);
 
   const routeLabels: Record<string, string> = {
-    '/after-ol/dashboard': t('nav.dashboard', 'Dashboard'),
-    '/after-ol/career': t('nav.career', 'Career'),
-    '/after-ol/interest': 'Interest',
-    '/after-ol/streams-and-subjects': t('nav.streamsAndSubjects', 'Streams & Subjects'),
-    '/after-ol/course': 'Course',
-    '/after-ol/universities': t('nav.universities', 'Universities'),
-    '/after-ol/saved-courses': t('nav.savedCourses', 'Saved Courses'),
-    '/after-ol/pathwise-ai': t('nav.pathwiseAi', 'PathWise AI'),
+    '/before-al/dashboard': t('nav.dashboard', 'Dashboard'),
+    '/before-al/career': t('nav.career', 'Career'),
+    '/before-al/interest': 'Interest',
+    '/before-al/streams-and-subjects': t('nav.streamsAndSubjects', 'Streams & Subjects'),
+    '/before-al/course': 'Course',
+    '/before-al/universities': t('nav.universities', 'Universities'),
+    '/before-al/saved-courses': t('nav.savedCourses', 'Saved Courses'),
+    '/before-al/pathwise-ai': t('nav.pathwiseAi', 'PathWise AI'),
   };
   const currentLabel = routeLabels[location.pathname] || title;
-  const isDashboard = location.pathname === '/after-ol/dashboard';
-  const showCareerCrumb = location.pathname === '/after-ol/streams-and-subjects' && startingPoint === 'goal';
+  const isDashboard = location.pathname === '/before-al/dashboard';
+  const showCareerCrumb = location.pathname === '/before-al/streams-and-subjects' && startingPoint === 'goal';
 
   const breadcrumb = showSidebar ? (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 text-xs sm:text-sm">
@@ -83,7 +83,7 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
         <House className="w-4 h-4 shrink-0 text-slate-500" aria-hidden="true" />
       ) : (
         <Link
-          to="/after-ol/dashboard"
+          to="/before-al/dashboard"
           aria-label={t('nav.dashboard', 'Dashboard')}
           title={t('nav.dashboard', 'Dashboard')}
           className="shrink-0 p-1 rounded-md text-slate-500 hover:text-[#0D645B] hover:bg-teal-50 transition-colors"
@@ -94,7 +94,7 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
       <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" aria-hidden="true" />
       {showCareerCrumb && (
         <>
-          <Link to="/after-ol/career" className="hidden sm:block shrink-0 text-slate-500 hover:text-[#0D645B] transition-colors">
+          <Link to="/before-al/career" className="hidden sm:block shrink-0 text-slate-500 hover:text-[#0D645B] transition-colors">
             {t('nav.career', 'Career')}
           </Link>
           <ChevronRight className="hidden sm:block w-3.5 h-3.5 text-slate-300 shrink-0" aria-hidden="true" />
