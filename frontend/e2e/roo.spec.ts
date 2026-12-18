@@ -16,7 +16,7 @@ for (const width of [375, 768, 1024, 1440]) {
     for (const [path, selector] of [
       ['/', '.pw-hero-art'],
       ['/before-al', '.pw-choice'],
-      ['/after-al/dashboard', '.pw-campus'],
+      ['/after-al/dashboard', '.pw-campus h2'],
       ['/after-al/results', '.pw-results form'],
       ['/admin', '.pw-modules'],
     ]) {
@@ -364,4 +364,38 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
     if (route === 'zscore') await expect(main.getByText('1.9321')).toHaveCSS('color', 'rgb(0, 69, 46)');
     await testInfo.attach(route, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
   }
+});
+
+test('Dashboard loading uses the campus banner and the same card widths', async ({ page }, testInfo) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/backend-api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/after-al/results')) await pending;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/after-al/dashboard', { waitUntil: 'domcontentloaded' });
+  const loading = page.locator('.pw-dashboard-loading');
+  try {
+    await expect(loading.locator('.pw-roo')).toBeVisible();
+    for (const width of [375, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const banner = loading.locator('.pw-campus');
+      await expect(banner).toHaveCSS('background-image', 'none');
+      await expect(banner).toHaveCSS('background-color', 'rgb(255, 241, 217)');
+      expect(await banner.evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('results.webp');
+      expect(await loading.locator('.pw-dashboard-stats').evaluate(el => el.clientWidth)).toBeLessThanOrEqual(1040);
+      expect(await loading.locator('.pw-dashboard-row').evaluateAll(rows => rows.every(row => row.scrollWidth <= row.clientWidth + 1))).toBe(true);
+      expect(await banner.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width + 1);
+      await testInfo.attach('loading-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    }
+  } finally {
+    release();
+  }
+  await expect(loading).toBeHidden();
+  await expect(page.locator('.pw-campus h2')).toBeVisible();
 });

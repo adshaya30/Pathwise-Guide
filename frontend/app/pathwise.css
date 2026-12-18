@@ -759,7 +759,8 @@
 [data-portal-theme="blue"] #portal-main button:focus-visible { outline:2px solid var(--pine); outline-offset:2px }
 
 /* Keep dashboard content aligned while the campus artwork spans the portal. */
-.pw-al-overview > :is(.pw-dashboard-stats,.pw-dashboard-row,.pw-dashboard-universities) {
+.pw-dashboard-loading .pw-roo-loader { background:transparent; padding:1rem; font-size:1rem }
+:is(.pw-al-overview,.pw-dashboard-loading) > :is(.pw-dashboard-stats,.pw-dashboard-row,.pw-dashboard-universities) {
   width:min(100%,65rem);
   margin-inline:auto;
 }
