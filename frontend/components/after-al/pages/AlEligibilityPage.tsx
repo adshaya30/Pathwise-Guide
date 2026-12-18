@@ -223,7 +223,7 @@ export const AlEligibilityPage: FC = () => {
       title={t('eligibility.pageTitle')}
       subtitle={t('eligibility.pageSubtitle')}
     >
-      <div className="space-y-6">
+      <div className="pw-eligibility space-y-6">
         {isLoading ? (
           <div role="status" aria-busy="true" aria-label="Loading course eligibility" className="space-y-6">
             <div className="space-y-3">
@@ -242,8 +242,8 @@ export const AlEligibilityPage: FC = () => {
             </div>
           </div>
         ) : !hasResult ? (
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-10 md:p-14 text-center space-y-4">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-md shadow-[#1b497d]/20">
+          <div className="bg-[#fffdf6] rounded-3xl border border-slate-200/80 shadow-2xs p-10 md:p-14 text-center space-y-4">
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-md shadow-(--pine)/20">
               <img src="/images/after-al-logo.png" alt="PathWise Logo" className="w-16 h-16 rounded-2xl object-cover" />
             </div>
             <div className="max-w-md mx-auto">
@@ -260,7 +260,7 @@ export const AlEligibilityPage: FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/after-al/results')}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#1b497d] hover:bg-[#153860] text-white rounded-2xl text-sm font-bold shadow-md shadow-[#1b497d]/20 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
               >
                 <span>Go to My A/L Results</span>
                 <ArrowRight className="w-4 h-4" />
@@ -277,7 +277,7 @@ export const AlEligibilityPage: FC = () => {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('eligibility.searchPlaceholder')}
-                  className="w-full pl-10 pr-10 py-2.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1b497d]/20 focus:border-[#1b497d] transition-all shadow-2xs"
+                  className="w-full pl-10 pr-10 py-2.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-(--pine)/20 focus:border-(--pine) transition-all shadow-2xs"
                 />
                 {searchQuery && (
                   <button
@@ -294,13 +294,13 @@ export const AlEligibilityPage: FC = () => {
               {searchQuery.trim() && (
                 <div className="flex items-center justify-between text-xs px-1 text-slate-500">
                   <span className="flex items-center gap-1.5 font-medium">
-                    <Sparkles className="w-3.5 h-3.5 text-[#1b497d]" />
+                    <Sparkles className="w-3.5 h-3.5 text-(--pine)" />
                     Showing <strong className="text-slate-800">{filteredItems.length}</strong> matching courses sorted by search relevance
                   </span>
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="text-[#1b497d] hover:underline font-semibold cursor-pointer"
+                    className="text-(--pine) hover:underline font-semibold cursor-pointer"
                   >
                     Clear search
                   </button>
@@ -314,7 +314,7 @@ export const AlEligibilityPage: FC = () => {
                 onClick={() => setActiveFilter('All')}
                 className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                   activeFilter === 'All'
-                    ? 'bg-slate-900 text-white shadow-xs'
+                    ? 'bg-(--pine) text-white shadow-xs'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 border border-slate-200/60'
                 }`}
               >
@@ -358,7 +358,7 @@ export const AlEligibilityPage: FC = () => {
               </button>
             </div>
 
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs divide-y divide-slate-100 overflow-hidden">
+            <div className="bg-[#fffdf6] rounded-3xl border border-slate-200/80 shadow-2xs divide-y divide-slate-100 overflow-hidden">
               {filteredItems.length === 0 ? (
                 <div className="p-12 text-center">
                   <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-2" />
@@ -370,7 +370,7 @@ export const AlEligibilityPage: FC = () => {
                   {paginatedItems.map((item) => (
                     <div
                       key={item.id}
-                      className="p-6 md:p-7 hover:bg-slate-50/60 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 group cursor-pointer"
+                      className="p-4 md:p-7 hover:bg-[#fff4da] transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 group cursor-pointer"
                     >
                       <div className="space-y-1.5 flex-1 min-w-0 pr-2">
                         <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
@@ -378,7 +378,7 @@ export const AlEligibilityPage: FC = () => {
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: getDotColor(item.status) }}
                           />
-                          <h3 className="font-extrabold text-slate-900 text-base leading-snug font-heading group-hover:text-[#1b497d] transition-colors">
+                          <h3 className="font-extrabold text-slate-900 text-base leading-snug font-heading group-hover:text-(--pine) transition-colors">
                             {highlightText(item.courseName, searchQuery)}{' '}
                             <span className="font-normal text-slate-400">—</span>{' '}
                             {highlightText(item.university, searchQuery)}
@@ -395,20 +395,20 @@ export const AlEligibilityPage: FC = () => {
                             UGC · Code: {highlightText(item.uniCode, searchQuery)}
                           </span>
                           {item.proposedIntake != null && (
-                            <span className="inline-flex items-center text-[11px] font-medium bg-purple-50 text-purple-700 px-3 py-1 rounded-md border border-purple-200/70">
+                            <span className="inline-flex items-center text-[11px] font-medium bg-[#fff0c6] text-[#724700] px-3 py-1 rounded-md border border-[#eacb76]">
                               Intake: {item.proposedIntake}
                             </span>
                           )}
                           {item.mediumOfInstruction && (
-                            <span className="inline-flex items-center text-[11px] font-medium bg-teal-50 text-teal-700 px-3 py-1 rounded-md border border-teal-200/70">
+                            <span className="inline-flex items-center text-[11px] font-medium bg-[#edf5e6] text-(--pine) px-3 py-1 rounded-md border border-[#c1d6b0]">
                               {highlightText(item.mediumOfInstruction, searchQuery)}
                             </span>
                           )}
                         </div>
                       </div>
 
-                      <div className="pl-5 lg:pl-0 shrink-0 flex items-center gap-6">
-                        <div className="w-28 text-right shrink-0">
+                      <div className="lg:shrink-0 flex flex-wrap items-center gap-3 lg:gap-6">
+                        <div className="lg:w-28 lg:text-right shrink-0">
                           <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                             {t('eligibility.cutoffZScore')}
                           </div>

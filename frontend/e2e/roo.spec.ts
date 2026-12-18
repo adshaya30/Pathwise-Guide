@@ -275,3 +275,33 @@ for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const)
     await testInfo.attach(portal, { body: await chat.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
   });
 }
+
+test('Eligibility pagination keeps the portal palette across page changes', async ({ page }, testInfo) => {
+  const courses = Array.from({ length: 95 }, (_, i) => ({
+    uniCode: 'T' + i, courseName: 'Course ' + i, universityName: 'University of Colombo',
+    cutoffZScore: 1.9, proposedIntake: 75, mediumOfInstruction: 'English',
+  }));
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/after-al/results')) return route.fulfill({ json: { zScore: 1.74, district: 'Colombo', examYear: 2025, stream: 'Commerce' } });
+    if (path.endsWith('/after-al/universities')) return route.fulfill({ json: { universities: [{ code: 'UOC', name: 'University of Colombo', courses }] } });
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/after-al/eligibility');
+  const pager = page.locator('.pw-pagination');
+  const active = pager.locator('[aria-current="page"]');
+  await expect(active).toHaveText('1');
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 850 });
+    await pager.getByLabel('Next Page').click();
+    await expect(active).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+    await expect(active).toHaveCSS('color', 'rgb(255, 243, 223)');
+    expect(await pager.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await testInfo.attach('eligibility-' + width, { body: await pager.screenshot(), contentType: 'image/png' });
+  }
+  await expect(active).toHaveText('3');
+});

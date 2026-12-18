@@ -650,7 +650,7 @@
 @keyframes pw-draw { from { transform:scaleX(0) } to { transform:scaleX(1) } }
 
 /* Full-page advisor in both student portals */
-.pw-ai, .pw-al-overview, [data-portal-theme] header {
+.pw-ai, .pw-al-overview, .pw-eligibility, [data-portal-theme] header {
   --color-slate-50: #fff9ed;
   --color-slate-100: #eee6d2;
   --color-slate-200: #d5d6b9;
@@ -736,4 +736,15 @@
   .pw-results-start::before { inset:auto 0 0; height:29cqi; mask-image:linear-gradient(transparent,black 42%) }
   .pw-results-start h2 { font-size:1.6rem }
   .pw-results-start button { padding-inline:1rem }
+}
+
+.pw-pagination { container-type:inline-size }
+.pw-pagination button:focus-visible { outline:2px solid var(--pine); outline-offset:3px }
+.pw-page-controls { margin-inline-start:auto; padding-inline-end:4.5rem }
+@container (width < 38rem) {
+  .pw-page-controls { padding-inline-end:0; margin-inline:auto; width:100%; justify-content:center }
+  .pw-page-controls > button { padding-inline:.5rem }
+  .pw-page-controls > button span { display:none }
+  .pw-page-controls > div { flex-wrap:wrap; justify-content:center; min-width:0 }
+  .pw-page-controls > div span { padding-inline:.12rem }
 }
