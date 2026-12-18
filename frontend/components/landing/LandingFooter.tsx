@@ -29,7 +29,7 @@ export function LandingFooter() {
           </div>
         </div>
         <div className="pw-footer-base">
-          <small>© {new Date().getFullYear()} PathWise</small>
+          <small>© 2026 PathWise</small>
           <a href="#top"><CircleArrowUp size={22} aria-hidden="true" />{t('landing.backToTop')}</a>
         </div>
       </div>
