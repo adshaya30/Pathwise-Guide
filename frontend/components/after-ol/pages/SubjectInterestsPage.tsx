@@ -260,7 +260,7 @@ export const SubjectInterestsPage: FC = () => {
     if (courseCode) {
       params.set('courseCode', courseCode);
     }
-    navigate(`/after-ol/study-options?${params.toString()}`);
+    navigate(`/after-ol/course?${params.toString()}`);
   };
 
   const hasSelectedThree = selectedSubjectNames.length === 3;

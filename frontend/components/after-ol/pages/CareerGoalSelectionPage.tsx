@@ -123,7 +123,7 @@ export const CareerGoalSelectionPage: FC = () => {
       }
       localStorage.removeItem('pathwise_ol_selected_subjects');
     }
-    navigate(`/after-ol/subjects?courseCode=${code}`);
+    navigate(`/after-ol/streams-and-subjects?courseCode=${code}`);
   };
 
   return (

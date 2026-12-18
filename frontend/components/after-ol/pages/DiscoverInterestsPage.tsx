@@ -56,7 +56,7 @@ export const DiscoverInterestsPage: FC = () => {
   }, [streams, searchQuery]);
 
   const handleSelectStream = (streamName: string) => {
-    navigate(`/after-ol/subjects?stream=${encodeURIComponent(streamName)}`);
+    navigate(`/after-ol/streams-and-subjects?stream=${encodeURIComponent(streamName)}`);
   };
 
   const activeOlRequirement = useMemo(() => {

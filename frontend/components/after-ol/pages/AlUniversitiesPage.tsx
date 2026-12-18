@@ -139,7 +139,7 @@ export const AlUniversitiesPage: FC = () => {
         {/* Top Control Bar: Back Link */}
         <div className="flex items-center justify-end">
           <Link
-            to="/after-ol/study-options"
+            to="/after-ol/course"
             className="text-xs font-bold text-teal-800 hover:text-teal-950 flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -176,7 +176,7 @@ export const AlUniversitiesPage: FC = () => {
                 </button>
 
                 <Link
-                  to="/after-ol/study-options"
+                  to="/after-ol/course"
                   className="p-1.5 rounded-xl text-white/80 hover:text-white hover:bg-white/15 transition-colors"
                   aria-label="Back to Courses"
                   title="Back to Courses"
@@ -421,7 +421,7 @@ export const AlUniversitiesPage: FC = () => {
             <div className="px-6 sm:px-8 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
               <span>{t('afterOl.universities.sourceNote', 'Source: Official University Grants Commission (UGC) Sri Lanka Admissions Handbook')}</span>
               <Link
-                to="/after-ol/study-options"
+                to="/after-ol/course"
                 className="px-6 py-2.5 rounded-xl bg-[#0D645B] hover:bg-[#094741] text-white text-xs font-bold transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5"
               >
                 {t('afterOl.universities.closeDetails', 'Close Details')}

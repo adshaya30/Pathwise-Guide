@@ -41,10 +41,10 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const pathname = location?.pathname || window.location.pathname;
-      if (pathname.includes('/after-ol/interests')) {
+      if (pathname.includes('/after-ol/interest')) {
         setStartingPoint('interests');
         localStorage.setItem('pathwise_ol_starting_point', 'interests');
-      } else if (pathname.includes('/after-ol/goal')) {
+      } else if (pathname.includes('/after-ol/career')) {
         setStartingPoint('goal');
         localStorage.setItem('pathwise_ol_starting_point', 'goal');
       } else {

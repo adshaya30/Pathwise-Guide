@@ -14,7 +14,7 @@ export const AfterOlSectionPage: FC = () => {
   const { t } = useTranslation();
   const location = useLocation();
   const path = location.pathname;
-  const isSavedPage = path.includes('/saved');
+  const isSavedPage = path.includes('/saved-courses');
 
   const { isSaved } = useSavedCourses();
   const { data: coursesData } = useAcademicCourses(isSavedPage);
@@ -35,12 +35,12 @@ export const AfterOlSectionPage: FC = () => {
     subtitle = 'Discover all recognized A/L stream routes and their prerequisite requirements.';
     Icon = Compass;
     description = 'Explore how Physical Science, Biological Science, Commerce, Technology, and Arts streams connect to your future degree options.';
-  } else if (path.includes('/subjects')) {
+  } else if (path.includes('/streams-and-subjects')) {
     title = 'Subject Combinations';
     subtitle = 'Analyze allowed subject baskets and 3-subject combinations for Sri Lankan A/Ls.';
     Icon = BookOpen;
     description = 'Check prerequisite rules, common combinations, and ensure your 3 A/L subjects satisfy state university admission criteria.';
-  } else if (path.includes('/study-options')) {
+  } else if (path.includes('/course')) {
     title = 'Study Options & Degree Pathways';
     subtitle = 'Compare state universities, external degrees, SLIATE HNDs, and NVQ pathways.';
     Icon = GraduationCap;
@@ -128,7 +128,7 @@ export const AfterOlSectionPage: FC = () => {
                   <span>{t('nav.universities', 'Explore Universities')}</span>
                 </Link>
                 <Link
-                  to="/after-ol/study-options"
+                  to="/after-ol/course"
                   className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
                 >
                   <span>{t('afterOl.saved.browseCourses', 'Browse Courses')}</span>
@@ -169,7 +169,7 @@ export const AfterOlSectionPage: FC = () => {
             <span>Go to Dashboard</span>
           </Link>
           <Link
-            to="/after-ol/goal"
+            to="/after-ol/career"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             <span>Change Career Goal</span>

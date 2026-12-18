@@ -460,7 +460,7 @@ export const getAfterOlNavSections = (startingPoint: OlStartingPoint = 'goal'): 
 
 
 
-      ? [{ name: 'Interest', path: '/after-ol/interests', icon: BookOpen }]
+      ? [{ name: 'Interest', path: '/after-ol/interest', icon: BookOpen }]
 
 
 
@@ -472,7 +472,7 @@ export const getAfterOlNavSections = (startingPoint: OlStartingPoint = 'goal'): 
 
 
 
-        : [{ name: 'Career', path: '/after-ol/goal', icon: Target }];
+        : [{ name: 'Career', path: '/after-ol/career', icon: Target }];
 
 
 
@@ -526,17 +526,17 @@ export const getAfterOlNavSections = (startingPoint: OlStartingPoint = 'goal'): 
 
         ...(startingPoint === 'interests'
           ? []
-          : [{ name: 'Streams & Subjects', path: '/after-ol/subjects', icon: Layers }]),
+          : [{ name: 'Streams & Subjects', path: '/after-ol/streams-and-subjects', icon: Layers }]),
 
         ...(startingPoint === 'goal'
           ? []
-          : [{ name: 'Course', path: '/after-ol/study-options', icon: GraduationCap }]),
+          : [{ name: 'Course', path: '/after-ol/course', icon: GraduationCap }]),
 
         { name: 'Universities', path: '/after-ol/universities', icon: Landmark },
 
 
 
-        { name: 'Saved Courses', path: '/after-ol/saved', icon: Bookmark },
+        { name: 'Saved Courses', path: '/after-ol/saved-courses', icon: Bookmark },
 
 
 
@@ -560,7 +560,7 @@ export const getAfterOlNavSections = (startingPoint: OlStartingPoint = 'goal'): 
 
 
 
-        { name: 'PathWise AI', path: '/after-ol/ai', icon: Sparkles },
+        { name: 'PathWise AI', path: '/after-ol/pathwise-ai', icon: Sparkles },
 
 
 
