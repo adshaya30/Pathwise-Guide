@@ -586,6 +586,7 @@
 .pw-roo-loader--chat { flex-direction:row; width:fit-content; padding:.65rem .85rem; border-radius:1rem; gap:.55rem }
 .pw-roo-loader--chat .pw-roo-scene { font-size:1.8rem }
 @media(prefers-reduced-motion:no-preference) {
+  .pw-home > header .pw-brand[aria-busy="true"]::before,
   .pw-roo-scene .pw-roo { animation:pw-peek 1.6s ease-in-out infinite }
   .pw-roo-scene::before,.pw-roo-scene::after { animation:pw-sparkle 1.6s ease-in-out infinite alternate }
   .pw-roo-scene::after { animation-delay:-1.6s }

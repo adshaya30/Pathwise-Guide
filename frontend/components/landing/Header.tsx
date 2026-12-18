@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuth } from '@/context/AuthContext';
 import { Link } from '@/lib/routerCompat';
 import { LanguageSelector } from '@/components/common/LanguageSelector';
 import { useTranslation } from 'react-i18next';
@@ -9,13 +10,14 @@ function scrollBehavior(): ScrollBehavior {
 }
 
 export function Header() {
+  const { isLoading } = useAuth();
   const { t } = useTranslation();
   return (
     <header className="w-full border-b border-gray-200 bg-bg-main/80 backdrop-blur-md sticky top-0 z-50">
       <div className="pw-container min-h-16 py-2 flex items-center justify-between">
         {/* Left: Brand */}
         <div className="flex items-center">
-          <Link to="/" className="pw-brand text-lg sm:text-xl font-bold text-text-main font-heading">
+          <Link to="/" aria-busy={isLoading} className="pw-brand text-lg sm:text-xl font-bold text-text-main font-heading">
             PathWise
           </Link>
         </div>
