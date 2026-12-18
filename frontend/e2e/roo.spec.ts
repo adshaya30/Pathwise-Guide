@@ -214,3 +214,31 @@ test('Landing sections align and the advisor fits the viewport', async ({ page }
   await page.locator('.pw-footer-base a').click();
   await expect(page.locator('.pw-hero h1')).toBeInViewport();
 });
+
+for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const) {
+  test('Roo chat in ' + portal, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route('**/backend-api/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/auth/me')) {
+        const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: "USER", emailVerified: true, accountLocked: false };
+        return route.fulfill({ json: { success: true, data: { user } } });
+      }
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto('/' + portal + '/ai');
+    const chat = page.locator('.pw-ai');
+    await expect(chat.locator('.pw-ai-avatar')).toBeVisible();
+    const history = chat.locator('aside');
+    if (width < 768) await chat.getByTitle('Open chat history').click();
+    await expect(history).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+    await chat.getByTitle('Close history sidebar').click();
+    await expect(history).toHaveCSS('width', '0px');
+    await expect(chat.locator('.pw-ai-prompt').first()).toBeVisible();
+    await chat.locator('input').fill('A/L');
+    await expect(chat.getByTitle('Send question')).toBeEnabled();
+    await expect(chat.getByTitle('Send question')).toHaveCSS('background-color', 'rgb(255, 189, 34)');
+    if (width >= 768) await chat.getByTitle('Open chat history').click();
+    await testInfo.attach(portal, { body: await chat.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+  });
+}

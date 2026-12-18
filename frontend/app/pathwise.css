@@ -638,3 +638,38 @@
   }
 }
 @keyframes pw-draw { from { transform:scaleX(0) } to { transform:scaleX(1) } }
+
+/* Full-page advisor in both student portals */
+.pw-ai, [data-portal-theme]:has(.pw-ai) header {
+  --color-slate-50: #fff9ed;
+  --color-slate-100: #eee6d2;
+  --color-slate-200: #d5d6b9;
+  --color-slate-300: #839789;
+  --color-slate-400: #556c60;
+  --color-slate-500: #435e50;
+  --color-slate-600: #345544;
+  --color-slate-700: var(--pine);
+  --color-slate-800: var(--ink);
+  --color-slate-900: var(--ink);
+  color: var(--ink);
+}
+.pw-ai { background: #fff8e9 }
+.pw-ai-history {
+  background: var(--pine);
+  color: var(--paper);
+  --color-slate-200: #638573;
+  --color-slate-300: var(--gold);
+  --color-slate-400: #e0ecda;
+}
+.pw-ai-thread { background: linear-gradient(var(--paper), #fff8e9 85%) }
+.pw-ai-avatar { display: block; background: url('/roo/roo.webp') center/contain no-repeat }
+.pw-ai :is(h2,h3) { font-family: var(--display); color: var(--ink) }
+.pw-ai h3 { font-size: 1rem; line-height: 1.25 }
+.pw-ai :is(button,input):focus-visible { outline: 2px solid var(--pine); outline-offset: 2px }
+.pw-ai-history button:focus-visible { outline-color: var(--gold) }
+.pw-ai form input:focus-visible { outline: none }
+@media (max-width: 767px) {
+  .pw-ai-history:not([inert]) + div { visibility: hidden }
+  .pw-ai-thread { padding: .85rem }
+  .pw-ai h2 { font-size: 1.35rem }
+}

@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef, useMemo, type FC } from 'react';
 import {
-  Sparkles,
   Send,
   Copy,
   Check,
@@ -19,6 +18,7 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import { AfterAlLayout } from '@/components/after-al/AfterAlLayout';
+import { RooLoader } from '@/components/common/RooLoader';
 import { ChatMessageContent } from '@/components/chat/ChatMessageContent';
 import { askAdvisor, AdvisorChatResponse } from '@/services/advisorApi';
 import { useStudentEligibility } from '@/hooks/useStudentEligibility';
@@ -378,11 +378,12 @@ export const PathWiseAiPage: FC = () => {
       backLabel="Back"
       maxWidthClass="max-w-[1750px]"
     >
-      <div className="w-full bg-white rounded-3xl border border-slate-200/90 shadow-2xs flex h-[calc(100vh-140px)] min-h-[580px] overflow-hidden relative">
-        {/* ChatGPT Style Collapsible History Sidebar */}
+      <div className="pw-ai w-full rounded-3xl border border-(--line) flex h-[calc(100dvh-140px)] min-h-[360px] overflow-hidden relative">
+        {/* Conversation history */}
         <aside
-          className={`bg-slate-50/90 border-r border-slate-200/80 flex flex-col transition-all duration-200 ease-in-out shrink-0 z-20 ${
-            isSidebarOpen ? 'w-64 sm:w-72' : 'w-0 -ml-px overflow-hidden'
+          inert={!isSidebarOpen}
+          className={`pw-ai-history max-md:absolute max-md:inset-y-0 max-md:left-0 flex flex-col transition-all duration-200 ease-in-out shrink-0 z-20 ${
+            isSidebarOpen ? 'w-full md:w-64 lg:w-72' : 'w-0 overflow-hidden'
           }`}
         >
           {/* Sidebar Top: New Chat Button & Close Icon */}
@@ -390,15 +391,15 @@ export const PathWiseAiPage: FC = () => {
             <button
               type="button"
               onClick={handleCreateNewChat}
-              className="flex-1 flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-100/90 text-slate-800 border border-slate-200 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer"
+              className="flex-1 flex items-center justify-center gap-2 px-3.5 py-2.5 bg-(--gold) hover:bg-amber-300 text-(--ink) rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer"
             >
-              <Plus className="w-4 h-4 text-[#1b497d]" />
+              <Plus className="w-4 h-4 text-(--pine)" />
               <span>New Chat</span>
             </button>
             <button
               type="button"
               onClick={toggleSidebar}
-              className="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-200/60 transition-colors cursor-pointer"
+              className="p-2 text-(--paper) hover:text-(--gold) rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
               title="Close history sidebar"
             >
               <PanelLeftClose className="w-4 h-4" />
@@ -433,19 +434,19 @@ export const PathWiseAiPage: FC = () => {
                           }}
                           className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl cursor-pointer transition-all ${
                             isActive
-                              ? 'bg-blue-50 text-[#1b497d] font-bold shadow-2xs border border-blue-200/60'
-                              : 'text-slate-700 hover:bg-slate-200/50 hover:text-slate-900 font-medium'
+                              ? 'bg-(--gold) text-(--ink) font-bold'
+                              : 'text-(--paper) hover:bg-white/15 font-medium'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <MessageSquare className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[#1b497d]' : 'text-slate-400'}`} />
+                            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate text-xs">{session.title}</span>
                           </div>
 
                           <button
                             type="button"
                             onClick={(e) => handleDeleteSession(session.id, e)}
-                            className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 rounded-md transition-opacity cursor-pointer shrink-0"
+                            className="md:opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 hover:bg-rose-50 hover:text-rose-700 rounded-md transition-opacity cursor-pointer shrink-0"
                             title="Delete chat"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -475,9 +476,9 @@ export const PathWiseAiPage: FC = () => {
         </aside>
 
         {/* Main Conversation Area */}
-        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-white">
+        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
           {/* Top Bar with Sidebar Toggle & Session Info */}
-          <div className="px-4 sm:px-6 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 flex-shrink-0 gap-3">
+          <div className="px-4 sm:px-6 py-3 border-b border-slate-100 flex items-center justify-between bg-[#fffaed] flex-shrink-0 gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               {!isSidebarOpen && (
                 <button
@@ -504,24 +505,22 @@ export const PathWiseAiPage: FC = () => {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-all shadow-2xs cursor-pointer"
                 title="Start a new chat session"
               >
-                <Plus className="w-3.5 h-3.5 text-[#1b497d]" />
+                <Plus className="w-3.5 h-3.5 text-(--pine)" />
                 <span className="hidden sm:inline">New Chat</span>
               </button>
             </div>
           </div>
 
           {/* Messages Stream */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/30">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 pw-ai-thread">
             {activeMessages.length === 0 ? (
               /* Welcome / Zero State with Prompt Cards */
-              <div className="flex-1 flex flex-col items-center justify-center p-4 text-center max-w-2xl mx-auto my-auto w-full py-8">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#1b497d] to-[#2563eb] text-white flex items-center justify-center mb-4 shadow-md shadow-[#1b497d]/20">
-                  <Sparkles className="w-7 h-7" />
-                </div>
+              <div className="flex-1 flex flex-col items-center justify-center text-center max-w-2xl mx-auto w-full py-3">
+                <span role="img" aria-label="Roo" className="pw-roo pw-ai-avatar mb-3 text-5xl" />
                 <h2 className="text-2xl font-extrabold text-slate-900 font-heading mb-2">
                   What can PathWise AI help you discover?
                 </h2>
-                <p className="text-sm text-slate-500 max-w-lg mb-8 leading-relaxed">
+                <p className="text-sm text-slate-500 max-w-lg mb-5 leading-relaxed">
                   Ask about university degrees, district cutoffs, A/L subject combination rules, or aptitude test requirements grounded in verified UGC Handbooks.
                 </p>
 
@@ -535,16 +534,16 @@ export const PathWiseAiPage: FC = () => {
                         type="button"
                         onClick={() => void handleSend(item.prompt)}
                         disabled={isLoading}
-                        className="group p-4 bg-white border border-slate-200/90 hover:border-[#1b497d]/40 rounded-2xl shadow-xs hover:shadow-md transition-all duration-150 flex items-start gap-3.5 cursor-pointer text-left"
+                        className="pw-ai-prompt group p-4 bg-[#fffdf7] border border-(--line) hover:border-(--pine) hover:bg-[#fff3ce] rounded-2xl shadow-xs hover:shadow-md transition-all duration-150 flex items-start gap-3.5 cursor-pointer text-left"
                       >
-                        <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#1b497d] flex items-center justify-center shrink-0 border border-blue-200/60 group-hover:scale-105 transition-transform">
+                        <div className="w-9 h-9 rounded-xl bg-[#ffebac] text-(--pine) flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                           <Icon className="w-4.5 h-4.5" />
                         </div>
                         <div className="min-w-0">
-                          <h3 className="text-xs font-bold text-slate-900 group-hover:text-[#1b497d] transition-colors font-heading">
+                          <h3 className="text-xs font-bold text-slate-900 group-hover:text-(--pine) transition-colors font-heading">
                             {item.title}
                           </h3>
-                          <p className="text-xs text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">
+                          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                             {item.desc}
                           </p>
                         </div>
@@ -561,9 +560,9 @@ export const PathWiseAiPage: FC = () => {
                     {m.sender === 'user' ? (
                       /* User Message */
                       <div className="flex justify-end">
-                        <div className="bg-[#1b497d] text-white rounded-3xl rounded-br-xs px-5 py-3 max-w-[85%] text-sm font-medium shadow-xs">
+                        <div className="bg-(--pine) text-white rounded-3xl rounded-br-xs px-5 py-3 max-w-[85%] wrap-anywhere text-sm font-medium shadow-xs">
                           <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
-                          <span className="block text-[10px] text-blue-200 font-mono text-right mt-1 select-none">
+                          <span className="block text-[10px] text-amber-100 font-mono text-right mt-1 select-none">
                             {m.timestamp}
                           </span>
                         </div>
@@ -572,12 +571,10 @@ export const PathWiseAiPage: FC = () => {
                       /* Advisor Message */
                       <div className="flex items-start gap-3.5 w-full py-1">
                         {/* AI Avatar */}
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#1b497d] to-[#2563eb] text-white flex items-center justify-center shrink-0 shadow-xs mt-1">
-                          <Sparkles className="w-4 h-4" />
-                        </div>
+                        <span role="img" aria-label="Roo" className="pw-roo pw-ai-avatar mt-1 text-xl" />
 
                         {/* Content Card */}
-                        <div className="flex-1 min-w-0 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs">
+                        <div className="flex-1 min-w-0 wrap-anywhere bg-[#fffdf7] border border-(--line) rounded-2xl p-3 sm:p-5 shadow-xs">
                           <ChatMessageContent content={m.text} />
 
                           {/* Citations & Structured DB Matches */}
@@ -596,7 +593,7 @@ export const PathWiseAiPage: FC = () => {
                                   {m.citedPages.map((p) => (
                                     <span
                                       key={p}
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-[#1b497d] border border-blue-200/80 font-mono font-bold text-[11px] shadow-2xs"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-(--pine) border border-amber-200/80 font-mono font-bold text-[11px] shadow-2xs"
                                     >
                                       <FileText className="w-3 h-3" />
                                       <span>Handbook p.{p}</span>
@@ -636,21 +633,7 @@ export const PathWiseAiPage: FC = () => {
 
                 {/* Loading Indicator */}
                 {isLoading && (
-                  <div className="flex items-start gap-3.5 w-full py-1">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#1b497d] to-[#2563eb] text-white flex items-center justify-center shrink-0 shadow-xs mt-1 animate-pulse">
-                      <Sparkles className="w-4 h-4 animate-spin" />
-                    </div>
-                    <div className="bg-white border border-slate-200/80 rounded-2xl px-4 py-3 shadow-xs flex items-center gap-3">
-                      <div className="flex gap-1.5 items-center">
-                        <span className="w-2 h-2 rounded-full bg-[#1b497d] animate-bounce [animation-delay:-0.3s]" />
-                        <span className="w-2 h-2 rounded-full bg-[#1b497d] animate-bounce [animation-delay:-0.15s]" />
-                        <span className="w-2 h-2 rounded-full bg-[#1b497d] animate-bounce" />
-                      </div>
-                      <span className="text-xs text-slate-500 font-medium">
-                        Consulting UGC Handbook & verified admission database...
-                      </span>
-                    </div>
-                  </div>
+                  <RooLoader size="chat" label="Consulting UGC Handbook & verified admission database..." />
                 )}
 
                 <div ref={messagesEndRef} />
@@ -665,7 +648,7 @@ export const PathWiseAiPage: FC = () => {
                 e.preventDefault();
                 void handleSend();
               }}
-              className="w-full bg-white border border-slate-200/90 rounded-full shadow-xs hover:shadow-md focus-within:border-[#1b497d] focus-within:ring-2 focus-within:ring-[#1b497d]/15 px-4 py-2 flex items-center gap-2 transition-all"
+              className="w-full bg-[#fffdf7] border border-[#819880] rounded-full shadow-xs hover:shadow-md focus-within:border-(--pine) focus-within:ring-2 focus-within:ring-(--pine)/15 px-4 py-2 flex items-center gap-2 transition-all"
             >
               <input
                 type="text"
@@ -673,12 +656,12 @@ export const PathWiseAiPage: FC = () => {
                 onChange={(e) => setInputQuery(e.target.value)}
                 placeholder="Ask anything about university admissions, cutoffs, minimum criteria..."
                 disabled={isLoading}
-                className="flex-1 bg-transparent px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none font-medium"
+                className="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none font-medium"
               />
               <button
                 type="submit"
                 disabled={isLoading || !inputQuery.trim()}
-                className="w-9 h-9 rounded-full bg-[#1b497d] hover:bg-[#153860] disabled:opacity-30 disabled:cursor-not-allowed text-white flex items-center justify-center transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
+                className="w-9 h-9 rounded-full bg-(--gold) hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed text-(--ink) flex items-center justify-center transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
                 title="Send question"
               >
                 <Send className="w-4 h-4" />
