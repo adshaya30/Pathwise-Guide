@@ -335,6 +335,8 @@
     "interests": {
       "title": "Subject Interests",
       "subtitle": "Select up to 3 subjects you enjoy or want to study to see all matching A/L streams.",
+      "searchLabel": "Search subjects",
+      "noSubjectsFound": "No matching subjects.",
       "searchPlaceholder": "Search subjects (e.g. Biology, Chemistry, Mathematics, ICT)...",
       "selectedCount": "{{count}}/3 Subjects Selected",
       "matchingStreams": "Matching A/L Streams ({{count}})",

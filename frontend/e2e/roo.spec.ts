@@ -129,3 +129,39 @@ test('AI illustration stays clear of copy and aligns to the banner bottom', asyn
     expect(width <= 700 ? layout.below : layout.beside, String(width)).toBe(true);
   }
 });
+
+for (const width of [375, 1440]) {
+  test('Subject picker keeps three choices and resets at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route('**/backend-api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/auth/me')) {
+        const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+        return route.fulfill({ json: { success: true, data: { user } } });
+      }
+      if (path.endsWith('/academic/streams')) return route.fulfill({ json: [
+        { id: 1, name: 'Biological Science Stream', description: 'Biology, Chemistry, Physics, Agricultural Science' },
+      ] });
+      return route.fulfill({ json: [] });
+    });
+    await page.goto('/before-al/interests');
+    const grid = page.locator('.pw-subject-grid');
+    const search = page.locator('.pw-subject-search input');
+    await grid.getByRole('button', { name: 'Biology' }).click();
+    await search.fill('chem');
+    await expect(grid.getByRole('button')).toHaveCount(1);
+    await grid.getByRole('button').press('Enter');
+    await expect(page.locator('.pw-picked button')).toHaveCount(2);
+    await page.locator('.pw-subject-search button').click();
+    await grid.getByRole('button', { name: 'Physics' }).click();
+    await expect(page.locator('.pw-stream-matches')).toBeVisible();
+    await grid.getByRole('button', { name: 'Agricultural Science' }).click();
+    await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(3);
+    await expect(grid.getByRole('button', { name: 'Biology' })).toHaveAttribute('aria-pressed', 'false');
+    const picker = page.locator('.pw-interests');
+    expect(await picker.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.locator('.pw-subject-reset').click();
+    await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(0);
+    await expect(page.locator('.pw-stream-matches')).toHaveCount(0);
+  });
+}
