@@ -272,13 +272,13 @@ const AlSubjectSelectionContent: FC = () => {
             <h2 id="stream-picker-heading" className="px-1 text-xs font-bold text-slate-500 uppercase tracking-wider">
               {t('afterOl.pathways.selectStream', 'Select A/L Stream')}
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {pathwayStreams.map((stream) => (
                 <button
                   type="button"
                   key={stream.id}
                   onClick={() => handleStreamChange(stream.name)}
-                  className="w-full text-left bg-white rounded-2xl p-5 border border-slate-200/90 hover:border-[#0D645B] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D645B] transition-all cursor-pointer flex items-center justify-between group"
+                  className="w-full min-h-28 md:min-h-32 text-left bg-white rounded-2xl px-6 py-6 border border-slate-200/90 hover:border-[#0D645B] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D645B] transition-all cursor-pointer flex items-center justify-between group"
                 >
                   <span className="text-base font-bold text-slate-900 group-hover:text-[#0D645B] transition-colors font-heading">
                     {getStreamTranslation(stream.name, t)}
