@@ -50,3 +50,19 @@ for (const width of [375, 768, 1024, 1440]) {
     }
   });
 }
+
+for (const width of [375, 1440]) {
+  test('Account screens use the PathWise theme at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.route('**/backend-api/**', route => route.fulfill({ status: 204 }));
+    for (const path of ['/login', '/register', '/forgot-password', '/reset-password']) {
+      await page.goto(path);
+      await expect(page.locator('.pw-auth .pw-brand')).toHaveText('PathWise');
+      await expect(page.locator('.pw-auth h1')).toBeVisible();
+      await expect(page.locator('.pw-auth')).toHaveCSS('background-color', 'rgb(255, 243, 223)');
+      await expect(page.locator('.pw-auth form button.bg-deep-blue').first())
+        .toHaveCSS('background-color', 'rgb(0, 69, 46)');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width + 2);
+    }
+  });
+}

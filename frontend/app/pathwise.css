@@ -7,7 +7,7 @@
   --line: #c9c9a6;
   --display: Georgia, 'Times New Roman', serif;
 }
-:is(.pw-home,.pw-before,.pw-admin,[data-portal-theme]) {
+:is(.pw-home,.pw-before,.pw-admin,.pw-auth,[data-portal-theme]) {
   --font-heading: var(--display);
   --color-deep-blue: var(--pine);
   --color-teal: #086248;
@@ -308,4 +308,49 @@
   .pw-reader { text-align:center; padding:1.5rem 1rem 10rem }
   .pw-reader::before { width:100%; height:9.5rem; background-position:center bottom; mask-image:linear-gradient(to right,transparent,black 30% 70%,transparent) }
   .pw-reader button { margin:auto }
+}
+
+/* Account screens share the landing palette without changing other forms. */
+.pw-auth {
+  --color-deep-blue-hover: #003422;
+  --color-slate-900: var(--ink);
+  --color-slate-500: #476456;
+  --color-slate-400: #627569;
+  --color-slate-200: #d5dcc6;
+  --color-slate-50: #fff6e0;
+  min-height:100vh;
+  min-height:100svh;
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0, 33rem);
+  place-content:center;
+  padding:4.5rem 1rem max(4rem, 6vw);
+  background-image:url('/roo/hills.webp'), radial-gradient(ellipse at top,#fffdf2,transparent 76%);
+  background-position:center bottom, center;
+  background-size:100% auto, cover;
+  background-repeat:no-repeat;
+}
+.pw-auth-panel {
+  padding:clamp(1rem, 4vw, 2rem);
+  background:#fffaf0;
+  border:1px solid #bac8a6;
+  border-radius:1.4rem;
+  box-shadow:0 12px 40px #59380710;
+  overflow-wrap:anywhere;
+}
+.pw-auth-brand { display:flex; align-items:center; gap:1rem; margin-bottom:1.5rem }
+.pw-auth-brand::before, .pw-auth-brand::after { content:""; height:2px; flex:1; background:var(--gold) }
+.pw-auth-brand .pw-brand { font:700 clamp(1.6rem, 5vw, 2rem)/1.1 var(--display) }
+.pw-auth :is(h1,h2) { font-family:var(--display); color:var(--ink); line-height:1.15 }
+.pw-auth-panel > a { color:var(--pine); font-weight:650 }
+.pw-auth input { min-width:0; accent-color:var(--pine) }
+.pw-auth input.border-slate-200 { border-color:#97ad9d; background:#fffefa }
+.pw-auth input.border-slate-200:focus { border-color:var(--pine); box-shadow:0 0 0 3px #00614125 }
+.pw-auth :is(a,button):focus-visible { outline:3px solid #ab7000; outline-offset:3px }
+.pw-auth :is(button,a).bg-deep-blue { background-color:var(--pine); color:#fffaf0 }
+.pw-auth :is(button,a).bg-deep-blue:hover { background-color:var(--color-deep-blue-hover) }
+@media(max-width:540px) {
+  .pw-auth { padding:4rem .65rem 3rem; background-size:auto 3rem,cover }
+  .pw-auth-panel { border-radius:1rem }
+  .pw-auth input:not([maxlength="1"]) { font-size:1rem }
 }

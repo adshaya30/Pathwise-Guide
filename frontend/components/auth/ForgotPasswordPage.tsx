@@ -1,4 +1,5 @@
 'use client';
+import { AuthLayout } from './AuthLayout';
 import { useTranslation } from 'react-i18next';
 
 import React, { useState } from 'react';
@@ -46,7 +47,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-bg-main flex flex-col justify-center items-center px-4 py-12 relative font-sans">
+    <AuthLayout>
       <Link
         to="/login"
         className="absolute top-6 left-6 flex items-center gap-2 text-secondary hover:text-text-main text-sm font-medium transition-colors"
@@ -87,7 +88,7 @@ export function ForgotPasswordPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3.5 bg-deep-blue hover:bg-[#153860] disabled:opacity-70 text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all flex items-center justify-center gap-2 text-sm mt-2 cursor-pointer"
+            className="w-full py-3.5 bg-deep-blue hover:bg-deep-blue-hover disabled:opacity-70 text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all flex items-center justify-center gap-2 text-sm mt-2 cursor-pointer"
           >
             {isLoading ? (
               <>
@@ -109,6 +110,6 @@ export function ForgotPasswordPage() {
           </p>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }
