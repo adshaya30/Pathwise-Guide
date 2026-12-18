@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.scheduling.annotation.Async;
 
 /** Warm a small, public reference dataset once deployment is ready. */
 @Component
@@ -24,12 +25,21 @@ public class AcademicCacheWarmup {
         this.enabled = enabled;
     }
 
+    @Async
     @EventListener(ApplicationReadyEvent.class)
     public void warmup() {
         if (!enabled) return;
         try {
-            cache.getList("streams", Stream.class, streams::getAllStreams);
-            cache.getList("streams", Stream.class, streams::getAllStreams);
+            // Free instances can be CPU constrained during cold startup.
+            // Retry a bounded number of times after the cache's failure cooldown.
+            for (int attempt = 0; attempt < 3; attempt++) {
+                cache.getList("streams", Stream.class, streams::getAllStreams);
+                cache.getList("streams", Stream.class, streams::getAllStreams);
+                if (cache.hasConfirmedHit()) return;
+                if (attempt < 2) Thread.sleep(11_000);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         } catch (RuntimeException ignored) {
             log.warn("Academic cache warmup skipped; normal requests will load reference data");
         }

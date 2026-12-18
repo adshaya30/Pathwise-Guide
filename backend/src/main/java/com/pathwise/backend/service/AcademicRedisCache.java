@@ -34,6 +34,7 @@ public class AcademicRedisCache {
     private final Duration ttl;
     private final AtomicLong lastWarning = new AtomicLong();
     private final AtomicBoolean firstHit = new AtomicBoolean();
+    private final AtomicLong retryAfter = new AtomicLong();
 
     public AcademicRedisCache(StringRedisTemplate redis, ObjectMapper objectMapper,
             @Value("${pathwise.cache.enabled:false}") boolean enabled,
@@ -49,7 +50,7 @@ public class AcademicRedisCache {
     }
 
     public <T> List<T> getList(String name, Class<T> elementType, Supplier<List<T>> databaseRead) {
-        if (!enabled || name.length() > 150) {
+        if (!enabled || name.length() > 150 || System.currentTimeMillis() < retryAfter.get()) {
             return databaseRead.get();
         }
         String key = null;
@@ -70,8 +71,8 @@ public class AcademicRedisCache {
                     }
                 }
             }
-        } catch (Exception ignored) {
-            warnUnavailable();
+        } catch (Exception failure) {
+            warnUnavailable(failure);
             key = null;
         }
 
@@ -83,8 +84,8 @@ public class AcademicRedisCache {
                 if (payload.getBytes(StandardCharsets.UTF_8).length <= MAX_ENTRY_BYTES) {
                     redis.opsForValue().set(key, payload, ttl);
                 }
-            } catch (Exception ignored) {
-                warnUnavailable();
+            } catch (Exception failure) {
+                warnUnavailable(failure);
             }
         }
         return result;
@@ -100,21 +101,30 @@ public class AcademicRedisCache {
         return redis.opsForValue().get(GENERATION);
     }
 
+    public boolean hasConfirmedHit() {
+        return firstHit.get();
+    }
+
     public void invalidateAll() {
         if (!enabled) return;
         try {
             redis.opsForValue().set(GENERATION, UUID.randomUUID().toString());
             log.debug("Invalidated shared academic cache generation");
-        } catch (Exception ignored) {
-            warnUnavailable();
+        } catch (Exception failure) {
+            warnUnavailable(failure);
         }
     }
 
-    private void warnUnavailable() {
+    private void warnUnavailable(Exception failure) {
         long now = System.currentTimeMillis();
+        retryAfter.set(now + 10_000);
         long previous = lastWarning.get();
         if (now - previous > 60_000 && lastWarning.compareAndSet(previous, now)) {
-            log.warn("Academic Redis cache unavailable; PostgreSQL remains the source of truth");
+            Throwable root = failure;
+            while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+            // Log exception types only; connection messages can contain credentials.
+            log.warn("Academic Redis cache unavailable ({}/{}); PostgreSQL remains the source of truth",
+                    failure.getClass().getSimpleName(), root.getClass().getSimpleName());
         }
     }
 }
