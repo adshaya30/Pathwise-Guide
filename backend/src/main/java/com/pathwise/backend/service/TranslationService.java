@@ -84,27 +84,28 @@ public class TranslationService {
         }
         Optional<CourseTranslation> transOpt = courseTranslationRepository
                 .findByCourseIdAndLanguageCodeAndStatus(original.getId(), language, "APPROVED");
-        if (transOpt.isPresent()) {
-            CourseTranslation t = transOpt.get();
-            Course copy = Course.builder()
-                    .id(original.getId())
-                    .code(original.getCode())
-                    .name(t.getCourseName() != null && !t.getCourseName().isBlank() ? t.getCourseName() : original.getName())
-                    .streamId(original.getStreamId())
-                    .streamName(original.getStreamName())
-                    .totalIntake(original.getTotalIntake())
-                    .minimumEligibility(t.getMinimumEligibility() != null && !t.getMinimumEligibility().isBlank() ? t.getMinimumEligibility() : original.getMinimumEligibility())
-                    .durationYears(original.getDurationYears())
-                    .degreeTitle(t.getDegreeTitle() != null && !t.getDegreeTitle().isBlank() ? t.getDegreeTitle() : original.getDegreeTitle())
-                    .details(original.getDetails())
-                    .minimumRequirements(original.getMinimumRequirements())
-                    .isActive(original.getIsActive())
-                    .createdAt(original.getCreatedAt())
-                    .updatedAt(original.getUpdatedAt())
-                    .build();
-            return copy;
-        }
-        return original;
+        return applyApprovedTranslation(original, transOpt.orElse(null));
+    }
+
+    /** Uses a preloaded approved translation to avoid a query for each course. */
+    public Course applyApprovedTranslation(Course original, CourseTranslation t) {
+        if (original == null || t == null) return original;
+        return Course.builder()
+                .id(original.getId())
+                .code(original.getCode())
+                .name(t.getCourseName() != null && !t.getCourseName().isBlank() ? t.getCourseName() : original.getName())
+                .streamId(original.getStreamId())
+                .streamName(original.getStreamName())
+                .totalIntake(original.getTotalIntake())
+                .minimumEligibility(t.getMinimumEligibility() != null && !t.getMinimumEligibility().isBlank() ? t.getMinimumEligibility() : original.getMinimumEligibility())
+                .durationYears(original.getDurationYears())
+                .degreeTitle(t.getDegreeTitle() != null && !t.getDegreeTitle().isBlank() ? t.getDegreeTitle() : original.getDegreeTitle())
+                .details(original.getDetails())
+                .minimumRequirements(original.getMinimumRequirements())
+                .isActive(original.getIsActive())
+                .createdAt(original.getCreatedAt())
+                .updatedAt(original.getUpdatedAt())
+                .build();
     }
 
     /**

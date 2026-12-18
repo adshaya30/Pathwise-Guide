@@ -22,6 +22,7 @@ public class PublicAcademicController {
     private final SpecialProvisionService specialProvisionService;
     private final OlRequirementService olRequirementService;
     private final TranslationService translationService;
+    private final AcademicRedisCache cache;
 
     @GetMapping("/courses")
     public ResponseEntity<List<Course>> getActiveCourses(
@@ -29,10 +30,14 @@ public class PublicAcademicController {
             @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage
     ) {
         String lang = (language != null && !language.isBlank()) ? language : acceptLanguage;
-        return ResponseEntity.ok(courseService.getAllCourses().stream()
-                .filter(Course::getIsActive)
-                .map(c -> translationService.applyTranslation(c, lang))
-                .toList());
+        String sanitized = translationService.sanitizeLanguage(lang);
+        return ResponseEntity.ok(cache.getList("courses:" + sanitized, Course.class, () -> {
+            var translations = translationService.getApprovedCourseTranslations(sanitized);
+            return courseService.getAllCourses().stream()
+                    .filter(Course::getIsActive)
+                    .map(c -> translationService.applyApprovedTranslation(c, translations.get(c.getId())))
+                    .toList();
+        }));
     }
 
     @GetMapping("/uni-codes")
@@ -42,9 +47,14 @@ public class PublicAcademicController {
     ) {
         String lang = (language != null && !language.isBlank()) ? language : acceptLanguage;
         String sanitized = translationService.sanitizeLanguage(lang);
+        return ResponseEntity.ok(cache.getList("uni-codes:" + sanitized, UniCode.class,
+                () -> loadUniCodes(sanitized)));
+    }
+
+    private List<UniCode> loadUniCodes(String sanitized) {
         List<UniCode> list = uniCodeService.getAllUniCodes();
         if ("en".equals(sanitized)) {
-            return ResponseEntity.ok(list);
+            return list;
         }
         var uniTrans = translationService.getApprovedUniversityTranslations(sanitized);
         var courseTrans = translationService.getApprovedCourseTranslations(sanitized);
@@ -81,41 +91,44 @@ public class PublicAcademicController {
             }
             return copy;
         }).toList();
-        return ResponseEntity.ok(translatedList);
+        return translatedList;
     }
 
     @GetMapping("/cutoffs")
     public ResponseEntity<List<Cutoff>> getCutoffs(@RequestParam(required = false) String academicYear) {
-        return ResponseEntity.ok(cutoffService.getAllCutoffs(academicYear));
+        String key = academicYear == null ? "all" : "year:" + academicYear;
+        return ResponseEntity.ok(cache.getList("cutoffs:" + key, Cutoff.class,
+                () -> cutoffService.getAllCutoffs(academicYear)));
     }
 
     @GetMapping("/streams")
     public ResponseEntity<List<Stream>> getStreams() {
-        return ResponseEntity.ok(streamService.getAllStreams());
+        return ResponseEntity.ok(cache.getList("streams", Stream.class, streamService::getAllStreams));
     }
 
     @GetMapping("/baskets")
     public ResponseEntity<List<ArtsBasket>> getBaskets() {
-        return ResponseEntity.ok(artsBasketService.getAllBaskets());
+        return ResponseEntity.ok(cache.getList("baskets", ArtsBasket.class, artsBasketService::getAllBaskets));
     }
 
     @GetMapping("/provisions")
     public ResponseEntity<List<SpecialProvision>> getProvisions() {
-        return ResponseEntity.ok(specialProvisionService.getAllProvisions());
+        return ResponseEntity.ok(cache.getList("provisions", SpecialProvision.class, specialProvisionService::getAllProvisions));
     }
 
     @GetMapping("/ol-requirements")
     public ResponseEntity<List<OlRequirement>> getOlRequirements() {
-        return ResponseEntity.ok(olRequirementService.getAllRequirements());
+        return ResponseEntity.ok(cache.getList("ol-requirements", OlRequirement.class, olRequirementService::getAllRequirements));
     }
 
     @GetMapping("/subjects")
     public ResponseEntity<List<Subject>> getSubjects() {
-        return ResponseEntity.ok(streamService.getAllSubjects());
+        return ResponseEntity.ok(cache.getList("subjects", Subject.class, streamService::getAllSubjects));
     }
 
     @GetMapping("/streams/{streamId}/subjects")
     public ResponseEntity<List<StreamSubject>> getStreamSubjects(@PathVariable java.util.UUID streamId) {
-        return ResponseEntity.ok(streamService.getSubjectsForStream(streamId));
+        return ResponseEntity.ok(cache.getList("stream-subjects:" + streamId, StreamSubject.class,
+                () -> streamService.getSubjectsForStream(streamId)));
     }
 }
