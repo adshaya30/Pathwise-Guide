@@ -20,6 +20,7 @@ interface AfterOlLayoutProps {
   backLabel?: string;
   onBack?: () => void;
   maxWidthClass?: string;
+  startingPointOverride?: OlStartingPoint;
   children?: ReactNode;
 }
 
@@ -35,6 +36,7 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
   backLabel,
   onBack,
   maxWidthClass,
+  startingPointOverride,
   children,
 }) => {
   const location = useLocation();
@@ -44,7 +46,10 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const pathname = location?.pathname || window.location.pathname;
-      if (pathname.includes('/before-al/interest')) {
+      if (startingPointOverride) {
+        setStartingPoint(startingPointOverride);
+        localStorage.setItem('pathwise_ol_starting_point', startingPointOverride);
+      } else if (pathname.includes('/before-al/interest')) {
         setStartingPoint('interests');
         localStorage.setItem('pathwise_ol_starting_point', 'interests');
       } else if (pathname.includes('/before-al/career')) {
@@ -57,11 +62,12 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
         }
       }
     }
-  }, [location?.pathname]);
+  }, [location?.pathname, startingPointOverride]);
 
+  const effectiveStartingPoint = startingPointOverride ?? startingPoint;
   const dynamicSections = useMemo(() => {
-    return getAfterOlNavSections(startingPoint);
-  }, [startingPoint]);
+    return getAfterOlNavSections(effectiveStartingPoint);
+  }, [effectiveStartingPoint]);
 
   const routeLabels: Record<string, string> = {
     '/before-al/dashboard': t('nav.dashboard', 'Dashboard'),
@@ -75,7 +81,7 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
   };
   const currentLabel = routeLabels[location.pathname] || title;
   const isDashboard = location.pathname === '/before-al/dashboard';
-  const showCareerCrumb = location.pathname === '/before-al/streams-and-subjects' && startingPoint === 'goal';
+  const showCareerCrumb = location.pathname === '/before-al/streams-and-subjects' && effectiveStartingPoint === 'goal';
 
   const breadcrumb = showSidebar ? (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 text-xs sm:text-sm">
