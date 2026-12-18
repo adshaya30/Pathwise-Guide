@@ -125,22 +125,6 @@ export const SavedCoursesPage: FC = () => {
                     </div>
 
                     <p className="text-slate-600 text-sm pl-5 leading-relaxed font-normal">{item.explanation}</p>
-
-                    <div className="pl-5 pt-1 flex flex-wrap gap-2">
-                      <span className="inline-flex items-center text-xs font-medium bg-slate-100/90 text-slate-600 px-3 py-1 rounded-md border border-slate-200/70 tabular-nums tracking-tight">
-                        UGC · Code: {item.uniCode}
-                      </span>
-                      {item.proposedIntake != null && (
-                        <span className="inline-flex items-center text-xs font-medium bg-[#fff0c6] text-[#724700] px-3 py-1 rounded-md border border-[#eacb76]/70">
-                          Intake: {item.proposedIntake}
-                        </span>
-                      )}
-                      {item.mediumOfInstruction && (
-                        <span className="inline-flex items-center text-xs font-medium bg-[#edf5e6] text-(--pine) px-3 py-1 rounded-md border border-[#c1d6b0]/70">
-                          {item.mediumOfInstruction}
-                        </span>
-                      )}
-                    </div>
                   </div>
 
                   <div className="pl-5 lg:pl-0 shrink-0 flex items-center gap-4">
