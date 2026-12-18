@@ -23,6 +23,8 @@ for (const width of [375, 768, 1024, 1440]) {
       await page.goto(path);
       await expect(page.locator(selector).first()).toBeVisible();
       if (path === '/') {
+        await expect(page.locator('#how-it-works button')).toHaveCount(4);
+        await expect(page.locator('#how-it-works h2')).toHaveText('How PathWise Works');
         await expect(page.locator('#journey button')).toHaveCount(2);
         await expect(page.locator('#ai-assistant button')).toBeVisible();
         const hint = page.locator('.pw-cutoff-hint');

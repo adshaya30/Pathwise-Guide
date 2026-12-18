@@ -61,23 +61,23 @@
   content:""; position:absolute; bottom:0; left:0; width:35%; height:8%; z-index:-2;
   background:radial-gradient(ellipse 50% 125% at 0 130%,#9aab61 60%,transparent 61%),radial-gradient(ellipse 42% 150% at 78% 140%,#ffc451 70%,transparent 71%);
 }
-#how-it-works { max-width:1680px; padding:2rem 2.4% 4rem; scroll-margin-top:5rem }
-#how-it-works > div:first-child { max-width:none; width:100%; margin-bottom:2rem }
-#how-it-works h2,.pw-results h3,.pw-control h2,.pw-eyebrow { display:flex; align-items:center; gap:1rem; color:var(--ink) }
-#how-it-works h2 { font-size:clamp(2rem,3.25vw,3.6rem); margin:0 0 .5rem }
-#how-it-works h2::before,#how-it-works h2::after,.pw-results h3::after,.pw-control h2::after,.pw-eyebrow::before,.pw-eyebrow::after {
+#how-it-works { max-width:1680px; padding:1.5rem 2.4% 0; scroll-margin-top:8rem }
+.pw-results h3,.pw-control h2,.pw-eyebrow { display:flex; align-items:center; gap:1rem; color:var(--ink) }
+.pw-results h3::after,.pw-control h2::after,.pw-eyebrow::before,.pw-eyebrow::after {
   content:""; flex:1; height:1px; background:#eba71a;
 }
-#how-it-works > div > p { color:var(--ink); font-size:clamp(1rem,1.27vw,1.35rem) }
 .pw-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; width:100% }
 .pw-steps button,.pw-choice,.pw-modules a {
   background:#fffaec; border:1px solid var(--line); border-radius:1rem;
   cursor:pointer; transition:box-shadow .2s,border-color .2s;
 }
 .pw-steps button:hover,.pw-choice:hover,.pw-modules a:hover { border-color:#648367; box-shadow:0 8px 22px #4a381015 }
-.pw-steps button { display:flex; align-items:flex-start; text-align:left; gap:.85rem; padding:1.25rem .85rem; font-size:.96rem; line-height:1.42 }
-.pw-step-art { flex:0 0 25%; aspect-ratio:1/1.1; background:center/contain no-repeat; mix-blend-mode:multiply }
-.pw-steps button > span + span { border-left:1px solid var(--line); padding-left:.8rem }
+.pw-steps button { display:flex; align-items:center; cursor:pointer; text-align:left; gap:.85rem; padding:1rem .85rem; font-size:.96rem; line-height:1.42 }
+.pw-step-art { width:clamp(2.5rem,4vw,4rem); height:auto; flex:none; color:var(--pine); fill:#fff1bd }
+.pw-step-art :is(circle,rect), .pw-step-art.lucide-compass path { fill:var(--gold) }
+.pw-step-art.lucide-compass circle { fill:#fff7e6 }
+.pw-steps button > span { border-left:1px solid var(--line); padding-left:.8rem; overflow-wrap:anywhere }
+.pw-steps .pw-step-title { margin-bottom:.35rem; line-height:1.25 }
 .pw-step-title,.pw-choice-title { display:block; font:700 clamp(1.25rem,1.51vw,1.7rem)/1.15 var(--display); letter-spacing:-.025em; margin-bottom:.7rem }
 
 /* Before A/L */
