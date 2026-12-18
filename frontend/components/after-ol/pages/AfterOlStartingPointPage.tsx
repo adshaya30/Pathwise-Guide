@@ -15,7 +15,6 @@ export const AfterOlStartingPointPage: FC = () => {
       id: 'destination',
       badge: 'I HAVE A DESTINATION',
       title: 'I know what I want to become',
-      description: "I have a career or study goal, but I'm not sure which A/L path can lead me there.",
       actionText: 'Explore my goal',
       path: '/before-al/career',
     },
@@ -23,7 +22,6 @@ export const AfterOlStartingPointPage: FC = () => {
       id: 'interests',
       badge: 'I KNOW WHAT ENERGISES ME',
       title: 'I know what I like',
-      description: "I enjoy certain subjects or areas, but I'm not sure what I can study at university.",
       actionText: 'Explore my interests',
       path: '/before-al/interest',
     },
@@ -31,7 +29,6 @@ export const AfterOlStartingPointPage: FC = () => {
       id: 'discover',
       badge: 'I WANT ROOM TO DISCOVER',
       title: "I'm not sure yet",
-      description: "I don't know what I want to become. Help me explore possible paths without pressure.",
       actionText: 'Help me discover',
       path: '/before-al/discover',
     },
@@ -116,8 +113,7 @@ export const AfterOlStartingPointPage: FC = () => {
               >
                 <img src={`/roo/${option.id}.webp`} width={450} height={230} alt="" />
                 <span className="pw-eyebrow">{option.badge}</span>
-                <span className="pw-choice-title">{option.title}</span>
-                <span className="pw-description">{option.description}</span>
+                <span className="pw-choice-title pb-4">{option.title}</span>
                 <span className="pw-action">{option.actionText} <span aria-hidden="true">→</span></span>
               </button>
 
