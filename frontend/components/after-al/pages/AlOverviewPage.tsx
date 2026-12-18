@@ -251,7 +251,7 @@ export const AlOverviewPage: FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/after-al/results')}
-                    className="px-5 py-2.5 bg-white text-(--pine) font-bold text-xs rounded-xl shadow-xs hover:bg-[#ffeab0] transition-all cursor-pointer flex items-center gap-2"
+                    className="px-5 py-2.5 bg-[#fffdf6] text-(--pine) font-bold text-xs rounded-xl shadow-xs hover:bg-[#ffeab0] transition-all cursor-pointer flex items-center gap-2"
                   >
                     <span>Update A/L Results</span>
                   </button>
@@ -350,7 +350,7 @@ export const AlOverviewPage: FC = () => {
                       District: <strong className="text-slate-900 font-bold">{result?.district || 'Colombo'}</strong>
                     </div>
                     <div>
-                      Z-score: <strong className="text-slate-900 font-bold font-mono">{studentZ > 0 ? studentZ.toFixed(4) : (result?.zScore ? Number(result.zScore).toFixed(4) : '1.7842')}</strong>
+                      Z-score: <strong className="text-slate-900 font-bold tabular-nums">{studentZ > 0 ? studentZ.toFixed(4) : (result?.zScore ? Number(result.zScore).toFixed(4) : '1.7842')}</strong>
                     </div>
                     <div>
                       CGT: <strong className="text-slate-900 font-bold">{formatCgt(result?.cgtMarks)}</strong>
@@ -399,7 +399,7 @@ export const AlOverviewPage: FC = () => {
                             <span className="text-slate-300 mx-1.5">·</span>
                             <span className="text-slate-400 font-normal">{item.location}</span>
                           </div>
-                          <div className="text-(--pine) font-bold font-mono text-sm shrink-0">
+                          <div className="text-(--pine) font-bold tabular-nums text-sm shrink-0">
                             {item.cutoff.toFixed(4)}
                           </div>
                         </div>
@@ -540,7 +540,7 @@ export const AlOverviewPage: FC = () => {
                           </div>
                         </div>
                         <span
-                          className={`shrink-0 text-[11px] font-bold px-3 py-1 rounded-full border ${
+                          className={`shrink-0 text-xs font-bold px-3 py-1 rounded-full border ${
                             course.status === 'Eligible'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
                               : course.status === 'Needs review'
@@ -580,7 +580,7 @@ export const AlOverviewPage: FC = () => {
                     <div className="font-bold text-slate-900 text-xs truncate">
                       {compareCourse1?.courseName || 'Computer Science'}
                     </div>
-                    <div className="text-[11px] text-slate-400 truncate font-medium">
+                    <div className="text-xs text-slate-400 truncate font-medium">
                       {compareCourse1?.university || 'University of Colombo'}
                     </div>
                   </div>
@@ -601,7 +601,7 @@ export const AlOverviewPage: FC = () => {
                       compareCourse1 ? `/after-al/compare?courses=${compareCourse1.uniCode}` : '/after-al/compare'
                     )
                   }
-                  className="w-full py-2.5 bg-white border border-slate-200 hover:border-(--pine)/40 text-slate-800 font-bold rounded-xl text-xs shadow-2xs hover:bg-(--pine)/5 transition-all cursor-pointer"
+                  className="w-full py-2.5 bg-[#fffdf6] border border-slate-200 hover:border-(--pine)/40 text-slate-800 font-bold rounded-xl text-xs shadow-2xs hover:bg-(--pine)/5 transition-all cursor-pointer"
                 >
                   Compare now
                 </button>
@@ -639,7 +639,7 @@ export const AlOverviewPage: FC = () => {
                       onClick={() => navigate('/after-al/courses')}
                       className="p-5 bg-slate-50/60 hover:bg-(--pine)/5 border border-slate-200/80 hover:border-(--pine)/20 rounded-2xl text-center space-y-2 cursor-pointer transition-all group/uni"
                     >
-                      <div className="inline-flex items-center px-3 py-1 bg-(--pine)/10 text-(--pine) rounded-lg text-xs font-bold font-mono">
+                      <div className="inline-flex items-center px-3 py-1 bg-(--pine)/10 text-(--pine) rounded-lg text-xs font-bold tabular-nums">
                         {uni.code}
                       </div>
                       <div className="font-bold text-slate-900 text-sm group-hover/uni:text-(--pine) transition-colors truncate">

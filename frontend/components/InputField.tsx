@@ -49,7 +49,7 @@ export function InputField({
           } ${
             error
               ? 'border-red-400 bg-red-50/30 focus:ring-2 focus:ring-red-200 focus:border-red-500'
-              : 'border-slate-200 focus:ring-2 focus:ring-[#1b497d]/20 focus:border-[#1b497d]'
+              : 'border-slate-200 focus:ring-2 focus:ring-(--pine)/20 focus:border-(--pine)'
           } ${className}`}
           {...props}
         />

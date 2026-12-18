@@ -168,7 +168,7 @@ export const ZScoreInfoPage: FC = () => {
       <div className="space-y-6">
         {busy ? (
           <div role="status" aria-busy="true" aria-label="Loading Z-Score cutoffs" className="space-y-6">
-            <div className="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center justify-between gap-3 animate-pulse">
+            <div className="bg-[#fffdf6] p-4 md:p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center justify-between gap-3 animate-pulse">
               <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[280px]">
                 <Skeleton className="h-10 flex-1 min-w-[220px] rounded-xl" />
                 <Skeleton className="h-10 min-w-[160px] rounded-xl" />
@@ -183,8 +183,8 @@ export const ZScoreInfoPage: FC = () => {
             />
           </div>
         ) : !hasResult ? (
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-10 md:p-14 text-center space-y-4">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-md shadow-[#1b497d]/20">
+          <div className="bg-[#fffdf6] rounded-3xl border border-slate-200/80 shadow-2xs p-10 md:p-14 text-center space-y-4">
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-md shadow-(--pine)/20">
               <img src="/images/after-al-logo.png" alt="PathWise Logo" className="w-16 h-16 rounded-2xl object-cover" />
             </div>
             <div className="max-w-md mx-auto">
@@ -201,7 +201,7 @@ export const ZScoreInfoPage: FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/after-al/results')}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#1b497d] hover:bg-[#153860] text-white rounded-2xl text-sm font-bold shadow-md shadow-[#1b497d]/20 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
               >
                 <span>Go to My A/L Results</span>
                 <ArrowRight className="w-4 h-4" />
@@ -211,7 +211,7 @@ export const ZScoreInfoPage: FC = () => {
         ) : (
           <>
             {/* Filter Controls Bar */}
-            <div className="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-[#fffdf6] p-4 md:p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[280px]">
                 {/* Search Input using InputField Component */}
                 <div className="flex-1 min-w-[220px]">
@@ -220,7 +220,7 @@ export const ZScoreInfoPage: FC = () => {
                     value={searchQuery}
                     onChange={(e) => handleSearchChange(e.target.value)}
                     placeholder="Search degree or university..."
-                    className="bg-slate-50 border-slate-200 py-2.5 text-sm rounded-xl focus:ring-2 focus:ring-[#1b497d]/20 focus:border-[#1b497d]"
+                    className="bg-slate-50 border-slate-200 py-2.5 text-sm rounded-xl focus:ring-2 focus:ring-(--pine)/20 focus:border-(--pine)"
                   />
                 </div>
 
@@ -243,16 +243,16 @@ export const ZScoreInfoPage: FC = () => {
 
               <div className="text-xs font-bold text-slate-500 flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 rounded-xl border border-slate-200/70">
                 <Filter className="w-3.5 h-3.5 text-slate-400" />
-                {isRefreshing && <Loader2 className="w-3.5 h-3.5 text-[#1b497d] animate-spin" />}
-                <span>Showing <span className="text-[#1b497d] font-extrabold">{filteredCutoffs.length}</span> records</span>
+                {isRefreshing && <Loader2 className="w-3.5 h-3.5 text-(--pine) animate-spin" />}
+                <span>Showing <span className="text-(--pine) font-extrabold">{filteredCutoffs.length}</span> records</span>
               </div>
             </div>
 
             {/* Z-Score Data Table */}
-            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div className="bg-[#fffdf6] rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
               {filteredCutoffs.length === 0 ? (
                 <div className="py-16 text-center px-4">
-                  <div className="w-12 h-12 rounded-2xl bg-[#1b497d]/10 text-[#1b497d] flex items-center justify-center mx-auto mb-3">
+                  <div className="w-12 h-12 rounded-2xl bg-(--pine)/10 text-(--pine) flex items-center justify-center mx-auto mb-3">
                     <TrendingUp className="w-6 h-6" />
                   </div>
                   <h3 className="text-base font-bold text-slate-800">No Matching Z-Score Records</h3>
@@ -266,7 +266,7 @@ export const ZScoreInfoPage: FC = () => {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse table-auto min-w-[560px]">
                       <thead>
-                        <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <tr className="border-b border-slate-100 bg-slate-50/70 text-xs font-bold uppercase tracking-wider text-slate-500">
                           <th className="py-3.5 px-6 w-[38%]">Degree</th>
                           <th className="py-3.5 px-6 w-[36%]">University</th>
                           <th className="py-3.5 px-6 w-[13%] whitespace-nowrap">District</th>
@@ -287,7 +287,7 @@ export const ZScoreInfoPage: FC = () => {
                               {/* Degree */}
                               <td className="py-4 px-6 font-semibold text-slate-900">
                                 <div className="flex items-center gap-2">
-                                  <BookOpen className="w-4 h-4 text-[#1b497d] flex-shrink-0 hidden sm:block" />
+                                  <BookOpen className="w-4 h-4 text-(--pine) flex-shrink-0 hidden sm:block" />
                                   <span>{cleanDegree}</span>
                                 </div>
                               </td>
@@ -309,10 +309,10 @@ export const ZScoreInfoPage: FC = () => {
                               </td>
 
                               {/* Cutoff Z-Score */}
-                              <td className="py-4 px-6 text-right font-bold text-[#1b497d] font-mono text-base whitespace-nowrap">
+                              <td className="py-4 px-6 text-right font-bold text-(--pine) tabular-nums text-base whitespace-nowrap">
                                 {zVal !== null ? zVal.toFixed(4) : (
                                   row.status?.toUpperCase().includes('NVQ') ? (
-                                    <span className="inline-block px-2 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                                    <span className="inline-block px-2 py-0.5 rounded text-xs font-bold bg-[#fff0c6] text-[#724700] border border-[#eacb76]">
                                       {row.status}
                                     </span>
                                   ) : (

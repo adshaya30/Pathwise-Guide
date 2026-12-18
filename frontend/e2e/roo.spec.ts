@@ -279,7 +279,7 @@ for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const)
 test('Eligibility pagination keeps the portal palette across page changes', async ({ page }, testInfo) => {
   const courses = Array.from({ length: 95 }, (_, i) => ({
     uniCode: 'T' + i, courseName: 'Course ' + i, universityName: 'University of Colombo',
-    cutoffZScore: 1.9, proposedIntake: 75, mediumOfInstruction: 'English',
+    cutoffZScore: i < 50 ? 1.5 : 1.9, proposedIntake: 75, mediumOfInstruction: 'English',
   }));
   await page.route('**/backend-api/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -288,6 +288,7 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
       return route.fulfill({ json: { success: true, data: { user } } });
     }
     if (path.endsWith('/after-al/results')) return route.fulfill({ json: { zScore: 1.74, district: 'Colombo', examYear: 2025, stream: 'Commerce' } });
+    if (path.endsWith('/after-al/cutoffs')) return route.fulfill({ json: [{ degree: 'Course 0', university: 'University of Colombo', district: 'Colombo', academicYear: '2025', zScore: 1.9321 }] });
     if (path.endsWith('/after-al/universities')) return route.fulfill({ json: { universities: [{ code: 'UOC', name: 'University of Colombo', courses }] } });
     return route.fulfill({ status: 204 });
   });
@@ -295,6 +296,11 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
   const pager = page.locator('.pw-pagination');
   const active = pager.locator('[aria-current="page"]');
   await expect(active).toHaveText('1');
+  const main = page.locator('#portal-main');
+  await expect(main.getByText(/UGC · Code:|Intake: 75|^English$/)).toHaveCount(0);
+  await expect(page.locator('.pw-rail a[href="/after-al/eligibility"]').first()).not.toContainText('50');
+  await expect(page.locator('header nav[aria-label="Breadcrumb"]')).toHaveCSS('font-size', '18px');
+  await expect(main.locator('h3').first()).toHaveCSS('font-family', /Plus Jakarta Sans/);
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 850 });
     await pager.getByLabel('Next Page').click();
@@ -304,4 +310,13 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
     await testInfo.attach('eligibility-' + width, { body: await pager.screenshot(), contentType: 'image/png' });
   }
   await expect(active).toHaveText('3');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const route of ['courses', 'compare', 'zscore']) {
+    await page.goto('/after-al/' + route);
+    const content = main.locator(route === 'courses' ? 'h3' : 'table').first();
+    await expect(content).toBeVisible();
+    await expect(content).toHaveCSS('font-family', /Plus Jakarta Sans/);
+    if (route === 'zscore') await expect(main.getByText('1.9321')).toHaveCSS('color', 'rgb(0, 69, 46)');
+    await testInfo.attach(route, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+  }
 });

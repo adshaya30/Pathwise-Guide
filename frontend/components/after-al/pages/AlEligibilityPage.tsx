@@ -214,7 +214,7 @@ export const AlEligibilityPage: FC = () => {
       case 'Not eligible':
         return '#DC2626';
       default:
-        return '#94A3B8';
+        return '#617668';
     }
   };
 
@@ -277,7 +277,7 @@ export const AlEligibilityPage: FC = () => {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('eligibility.searchPlaceholder')}
-                  className="w-full pl-10 pr-10 py-2.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-(--pine)/20 focus:border-(--pine) transition-all shadow-2xs"
+                  className="w-full pl-10 pr-10 py-2.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-[#fffdf6] border border-slate-200/90 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-(--pine)/20 focus:border-(--pine) transition-all shadow-2xs"
                 />
                 {searchQuery && (
                   <button
@@ -389,34 +389,18 @@ export const AlEligibilityPage: FC = () => {
                         <p className="text-slate-600 text-sm pl-5 leading-relaxed font-normal">
                           {highlightText(item.explanation, searchQuery)}
                         </p>
-
-                        <div className="pl-5 pt-1 flex flex-wrap gap-2">
-                          <span className="inline-flex items-center text-[11px] font-medium bg-slate-100/90 text-slate-600 px-3 py-1 rounded-md border border-slate-200/70 font-mono tracking-tight">
-                            UGC · Code: {highlightText(item.uniCode, searchQuery)}
-                          </span>
-                          {item.proposedIntake != null && (
-                            <span className="inline-flex items-center text-[11px] font-medium bg-[#fff0c6] text-[#724700] px-3 py-1 rounded-md border border-[#eacb76]">
-                              Intake: {item.proposedIntake}
-                            </span>
-                          )}
-                          {item.mediumOfInstruction && (
-                            <span className="inline-flex items-center text-[11px] font-medium bg-[#edf5e6] text-(--pine) px-3 py-1 rounded-md border border-[#c1d6b0]">
-                              {highlightText(item.mediumOfInstruction, searchQuery)}
-                            </span>
-                          )}
-                        </div>
                       </div>
 
                       <div className="lg:shrink-0 flex flex-wrap items-center gap-3 lg:gap-6">
                         <div className="lg:w-28 lg:text-right shrink-0">
-                          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                          <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                             {t('eligibility.cutoffZScore')}
                           </div>
-                          <div className="text-sm md:text-base font-bold text-slate-900 font-mono leading-tight">
+                          <div className="text-sm md:text-base font-bold text-slate-900 tabular-nums leading-tight">
                             {item.cutoff.toFixed(4)}
                           </div>
                           <div
-                            className={`text-xs font-mono font-bold ${
+                            className={`text-xs tabular-nums font-bold ${
                               item.zScoreDiff >= 0 ? 'text-[#166534]' : 'text-[#991B1B]'
                             }`}
                           >

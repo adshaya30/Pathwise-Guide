@@ -650,7 +650,7 @@
 @keyframes pw-draw { from { transform:scaleX(0) } to { transform:scaleX(1) } }
 
 /* Full-page advisor in both student portals */
-.pw-ai, .pw-al-overview, .pw-eligibility, [data-portal-theme] header {
+.pw-ai, [data-portal-theme="blue"] #portal-main, [data-portal-theme] header {
   --color-slate-50: #fff9ed;
   --color-slate-100: #eee6d2;
   --color-slate-200: #d5d6b9;
@@ -748,3 +748,23 @@
   .pw-page-controls > div { flex-wrap:wrap; justify-content:center; min-width:0 }
   .pw-page-controls > div span { padding-inline:.12rem }
 }
+
+/* One type scale across After A/L, including scores and comparison tables. */
+[data-portal-theme="blue"] :is(#portal-main, header) {
+  --font-heading: var(--font-sans);
+  --font-mono: var(--font-sans);
+  --text-xs: .8125rem;
+  --text-sm: .9375rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  font-family: var(--font-sans);
+}
+[data-portal-theme="blue"] #portal-main :is(h1,h2,h3,h4,.pw-campus > div) {
+  font-family: var(--font-sans);
+}
+[data-portal-theme="blue"] #portal-main table { font-variant-numeric: tabular-nums }
+[data-portal-theme="blue"] #portal-main thead tr { background:#f5edd6; color:var(--pine) }
+[data-portal-theme="blue"] #portal-main tbody tr:hover { background:#fff4da }
+[data-portal-theme="blue"] #portal-main :is(input,select)::placeholder { color:#596d62 }
+[data-portal-theme="blue"] #portal-main :is(input,select):enabled:hover { border-color:var(--pine) }
+[data-portal-theme="blue"] #portal-main button:focus-visible { outline:2px solid var(--pine); outline-offset:2px }
