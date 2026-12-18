@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 FROM maven:3.9-eclipse-temurin-21
 # Stage 1: Build the application with Maven
 FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
@@ -14,78 +13,23 @@ RUN mvn dependency:go-offline
 COPY src ./src
 RUN mvn clean package -DskipTests -B
 
-# Temporary standalone JDBC probe; same pgjdbc dependency as the app.
-RUN mvn dependency:copy-dependencies -DincludeArtifactIds=postgresql -DoutputDirectory=/app/probe -B
-RUN <<'PROBE_SOURCE'
-set -e
-cat > /tmp/JdbcProbe.java <<'JAVA_SOURCE'
-import java.net.*;
-import java.sql.*;
-import java.util.*;
-public class JdbcProbe {
-  static final String PROJECT = "lygsnlknbkochocevupx";
-  static final String POOL = "aws-0-ap-southeast-1.pooler.supabase.com";
-  static final String DIRECT = "db." + PROJECT + ".supabase.co";
-  static void log(String s) { System.out.println("JDBC_PROBE " + s); }
-  static boolean tcp(String host, int port) {
-    try {
-      InetAddress[] addresses = InetAddress.getAllByName(host);
-      log(host + ":" + port + " DNS IPv4=" + Arrays.stream(addresses).anyMatch(a -> a instanceof Inet4Address) + " IPv6=" + Arrays.stream(addresses).anyMatch(a -> a instanceof Inet6Address));
-      try (Socket s = new Socket()) { s.connect(new InetSocketAddress(host, port), 4000); }
-      log(host + ":" + port + " TCP_OK"); return true;
-    } catch (Exception e) { log(host + ":" + port + " TCP_FAIL " + e.getClass().getSimpleName()); return false; }
-  }
-  static String jdbc(String label, String host, int port, String user, String password) {
-    if (!tcp(host, port)) return "NETWORK";
-    Properties p = new Properties();
-    p.setProperty("user", user); p.setProperty("password", password);
-    p.setProperty("sslmode", "require"); p.setProperty("connectTimeout", "8"); p.setProperty("socketTimeout", "8"); p.setProperty("ApplicationName", "pathwise-jdbc-probe");
-    if (port == 6543) p.setProperty("prepareThreshold", "0");
-    try (Connection c = DriverManager.getConnection("jdbc:postgresql://" + host + ":" + port + "/postgres", p);
-         Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT 1")) {
-      if (r.next() && r.getInt(1) == 1) { log(label + " JDBC_OK SELECT_1 sslmode=require driver=" + c.getMetaData().getDriverVersion()); return "OK"; }
-      return "QUERY";
-    } catch (SQLException e) {
-      String state = e.getSQLState(); StringBuilder classes = new StringBuilder();
-      for (Throwable t=e; t!=null; t=t.getCause()) { classes.append(t.getClass().getSimpleName()).append(" "); }
-      log(label + " JDBC_FAIL SQLSTATE=" + state + " causes=" + classes);
-      return state != null && state.startsWith("28") ? "AUTH" : "FAIL";
-    }
-  }
-  public static void main(String[] args) throws Exception {
-    log("runtime=" + System.getProperty("java.runtime.version") + " vendor=" + System.getProperty("java.vendor") + " os=" + System.getProperty("os.name"));
-    String password=System.getenv("DB_PASSWORD"), override=System.getenv("SPRING_DATASOURCE_PASSWORD");
-    log("DB_PASSWORD_present=" + (password!=null && !password.isEmpty()) + " spring_password_override_present=" + (override!=null) + " override_matches=" + (override!=null && Objects.equals(password,override)));
-    log("pool_username_matches=" + ("postgres."+PROJECT).equals(System.getenv("DB_USERNAME")));
-    if (password==null || password.isEmpty()) { log("SKIP missing credential"); return; }
-    Class.forName("org.postgresql.Driver");
-    String session=jdbc("session",POOL,5432,"postgres."+PROJECT,password);
-    if (!"AUTH".equals(session)) jdbc("transaction",POOL,6543,"postgres."+PROJECT,password);
-    else log("transaction SKIP to avoid repeated authentication failures");
-    if (tcp(DIRECT,5432) && !"AUTH".equals(session)) jdbc("direct",DIRECT,5432,"postgres",password);
-    log("END");
-  }
-}
-JAVA_SOURCE
-javac -d /app/probe /tmp/JdbcProbe.java
-PROBE_SOURCE
+COPY . .
 # Stage 2: Production runtime image
-FROM eclipse-temurin:21-jre-noble AS runner
+FROM eclipse-temurin:21-jre-alpine AS runner
 
 WORKDIR /app
 
 # Run as non-root user for security
-RUN groupadd --system appgroup && useradd --system --gid appgroup --no-create-home appuser
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 RUN mkdir -p /app/uploads /tmp/uploads/handbooks && chown -R appuser:appgroup /app/uploads /tmp/uploads
 USER appuser
 
 # Copy the built jar from the builder stage
 COPY --from=builder /app/target/*.jar app.jar
-COPY --from=builder /app/probe /app/probe
 
 EXPOSE 8080
 
 CMD ["mvn", "spring-boot:run"]
 ENV SERVER_PORT=8080
 
-ENTRYPOINT ["sh", "-c", "java -cp '/app/probe:/app/probe/*' JdbcProbe; exec java -jar app.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]
