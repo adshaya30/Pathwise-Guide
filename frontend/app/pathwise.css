@@ -35,7 +35,7 @@
 .pw-home > header > div,.pw-before header > div { max-width:1680px; padding-inline:3.2%; gap:.75rem }
 .pw-home header nav a { font-size:clamp(.86rem,1.17vw,1.15rem); color:var(--ink); font-weight:650 }
 .pw-home header nav a:hover { text-decoration:underline; text-underline-offset:.4em }
-.pw-home header a[href="/login"],.pw-hero-copy > div > button:first-child {
+.pw-home header a[href="/login"],.pw-hero-copy > .pw-paths > button:first-child {
   color:white; background:var(--pine); border:1px solid var(--pine);
 }
 .pw-home header a[href="/register"],.pw-before header a[href="/login"] {
@@ -47,11 +47,11 @@
 .pw-hero-copy { width:44%; padding:clamp(2rem,3vw,4rem) 0 3.8vw 4.2%; position:relative }
 .pw-hero-copy h1 { font:800 clamp(2.6rem,4.5vw,5.2rem)/.99 var(--display); letter-spacing:-.045em; margin-bottom:1.2rem }
 .pw-hero-copy h1 span { color:var(--ink) }
-.pw-hero-copy p { color:#12261c; line-height:1.35; font-size:clamp(1rem,1.52vw,1.75rem); margin-bottom:1.45rem }
-.pw-hero-copy p:last-child { font-size:clamp(.86rem,1.07vw,1.25rem); margin:0 }
-.pw-hero-copy > div { justify-content:flex-start; margin-bottom:1.15rem }
-.pw-hero-copy > div > button { min-width:38%; font-size:clamp(1rem,1.5vw,1.6rem); padding:.65em 1em; line-height:1.2 }
-.pw-hero-copy > div > button:nth-child(2) { color:var(--ink); background:transparent; border:2px solid var(--ink) }
+.pw-hero-copy > p { color:#12261c; line-height:1.35; font-size:clamp(1rem,1.52vw,1.75rem); margin-bottom:1.45rem }
+.pw-hero-copy > p:last-child { font-size:clamp(.86rem,1.07vw,1.25rem); margin:0 }
+.pw-hero-copy > .pw-paths { justify-content:flex-start; margin-bottom:1.15rem }
+.pw-hero-copy > .pw-paths > button { min-width:38%; font-size:clamp(1rem,1.5vw,1.6rem); padding:.65em 1em; line-height:1.2 }
+.pw-hero-copy > .pw-paths > button:nth-child(2) { color:var(--ink); background:transparent; border:2px solid var(--ink) }
 .pw-hero-art {
   position:absolute; inset:0 0 0 auto; width:66.4%; z-index:-1;
   background:url(/roo/hero.webp) center/100% 100% no-repeat;
@@ -91,19 +91,19 @@
 .pw-before main { max-width:1680px; justify-content:flex-start; padding:0 2.6% max(7vw,6rem) }
 .pw-before main > div:first-child { text-align:center; position:relative; isolation:isolate; padding:1.3rem 0 2rem; margin:0 }
 .pw-before main > div:first-child::before,.pw-before main > div:first-child::after {
-  content:""; position:absolute; inset:0 auto 0 -3%; width:26%; z-index:-1;
+  content:""; position:absolute; inset:0 auto 0 -2.7%; width:26%; z-index:-1;
   background:url(/roo/ridge.webp) left bottom/contain no-repeat; mix-blend-mode:multiply;
   mask-image:linear-gradient(90deg,black 58%,transparent);
 }
-.pw-before main > div:first-child::after { left:auto; right:-3%; transform:scaleX(-1) }
+.pw-before main > div:first-child::after { left:auto; right:-2.7%; transform:scaleX(-1) }
 .pw-before main h1 { font-size:clamp(2rem,4.6vw,5rem); color:var(--ink); line-height:1.08 }
 .pw-before main > .grid { gap:1.1rem }
 .pw-choice { display:flex; flex-direction:column; align-items:stretch; text-align:center; padding:.58rem; min-width:0; color:var(--ink) }
 .pw-choice img { width:100%; aspect-ratio:1.95; height:auto; object-fit:cover; border-radius:.85rem }
 .pw-choice .pw-eyebrow { font-size:clamp(.77rem,1.27vw,1.38rem); color:#8a5003; font-weight:800; margin:1rem 4%; gap:.6rem }
-.pw-choice-title { font-size:clamp(1.65rem,2.5vw,2.85rem); margin:auto 4%; line-height:1.05; text-wrap:balance }
+.pw-choice-title { font-size:clamp(1.65rem,2.5vw,2.85rem); margin:0 4%; min-height:2.1em; align-content:center; line-height:1.05; text-wrap:balance }
 .pw-description { margin:1rem 8% 1.4rem; text-align:left; font-size:clamp(1rem,1.37vw,1.5rem); line-height:1.4 }
-.pw-action { background:var(--pine); color:#fff9ec; padding:.65rem; border-radius:.75rem; margin:0 4% .8rem; font-size:clamp(1rem,1.55vw,1.7rem); font-weight:700 }
+.pw-action { background:var(--pine); color:#fff9ec; padding:.65rem; border-radius:.75rem; margin:auto 4% .8rem; font-size:clamp(1rem,1.55vw,1.7rem); font-weight:700 }
 .pw-action span { color:var(--gold) }
 .pw-before main > div:last-child { flex-direction:column; gap:1.2rem; margin-top:1.7rem; color:var(--ink); font-size:1.1rem; padding:0; border:0; line-height:1.4; text-align:center }
 .pw-before main > div:last-child a { align-self:start; color:var(--pine); font-size:1.15rem }
@@ -205,7 +205,7 @@
 @media(max-width:900px) {
   .pw-hero { display:flex; flex-direction:column }
   .pw-hero-copy { width:auto; text-align:center; padding:2rem 5% 1.5rem }
-  .pw-hero-copy > div { justify-content:center }
+  .pw-hero-copy > .pw-paths { justify-content:center }
   .pw-hero-art { position:relative; width:100%; aspect-ratio:1020/522; margin-left:auto; background-color:var(--paper) }
   .pw-hero { background:var(--paper) }
   .pw-hero::after { height:3% }
@@ -220,7 +220,7 @@
   .pw-home > header > div > div:last-child { flex-wrap:wrap; justify-content:center }
   .pw-home > header { position:relative }
   .pw-hero-copy h1 { font-size:clamp(2rem,9.5vw,3rem) }
-  .pw-hero-copy > div > button { flex:1; padding-inline:.5rem }
+  .pw-hero-copy > .pw-paths > button { flex:1; padding-inline:.5rem }
   .pw-steps { grid-template-columns:1fr }
   #how-it-works { padding-inline:1rem }
   .pw-before header > div { justify-content:space-between; gap:.4rem }
@@ -238,4 +238,12 @@
   .pw-control .pw-modules { grid-template-columns:1fr }
   .pw-chat { width:3rem; height:3rem }
   .pw-chat .pw-roo { width:2.2rem; height:1.8rem }
+}
+
+@media (min-width:901px) {
+  .pw-hero { min-height:min(34vw,650px); display:flex; align-items:center }
+  .pw-hero-art { max-height:42vw; top:auto; height:100%; bottom:0 }
+}
+@media (max-width:900px) {
+  .pw-hero-copy > div:not(.pw-paths) { margin-inline:auto }
 }

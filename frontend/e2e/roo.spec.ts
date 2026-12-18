@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-for (const width of [375, 1440]) {
+for (const width of [375, 768, 1024, 1440]) {
   test('PathWise portal layouts at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 960 });
     let role = 'USER';
@@ -28,8 +28,8 @@ for (const width of [375, 1440]) {
           Promise.all(images.map(image => (image as HTMLImageElement).decode())));
       }
       if (path === '/after-al/results') await expect(page.locator('form button[type=submit]')).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 2);
-      expect(await page.locator(selector).first().evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width + 2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width + 2);
+      expect(await page.locator(selector).first().evaluate(el => el.getBoundingClientRect().right), path).toBeLessThanOrEqual(width + 2);
     }
   });
 }
