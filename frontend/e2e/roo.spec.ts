@@ -208,17 +208,20 @@ test('Landing sections align and the advisor fits the viewport', async ({ page }
   for (const width of [375, 768, 1440, 1920]) {
     await page.setViewportSize({ width, height: 860 });
     const footerEdge = width >= 768 ? '.pw-footer' : '.pw-footer-links';
-    const edges = await page.locator('header .pw-container, .pw-steps, .pw-filters, .pw-journeys, .pw-reader, ' + footerEdge)
-      .evaluateAll(nodes => nodes.map(node => {
-        const rect = node.getBoundingClientRect();
-        const style = getComputedStyle(node);
-        return [rect.left + parseFloat(style.paddingLeft), rect.right - parseFloat(style.paddingRight)];
-      }));
-    expect(edges).toHaveLength(6);
-    for (const [left, right] of edges) {
-      expect(Math.abs(left - edges[0][0]), String(width)).toBeLessThanOrEqual(2);
-      expect(Math.abs(right - edges[0][1]), String(width)).toBeLessThanOrEqual(2);
-    }
+    // Wait for responsive gutters to settle after resizing across breakpoints.
+    await expect(async () => {
+      const edges = await page.locator('header .pw-container, .pw-steps, .pw-filters, .pw-journeys, .pw-reader, ' + footerEdge)
+        .evaluateAll(nodes => nodes.map(node => {
+          const rect = node.getBoundingClientRect();
+          const style = getComputedStyle(node);
+          return [rect.left + parseFloat(style.paddingLeft), rect.right - parseFloat(style.paddingRight)];
+        }));
+      expect(edges).toHaveLength(6);
+      for (const [left, right] of edges) {
+        expect(Math.abs(left - edges[0][0]), String(width)).toBeLessThanOrEqual(2);
+        expect(Math.abs(right - edges[0][1]), String(width)).toBeLessThanOrEqual(2);
+      }
+    }).toPass({ timeout: 3000 });
     const footer = page.locator('.pw-footer');
     await expect(footer).toBeVisible();
     expect(await footer.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
