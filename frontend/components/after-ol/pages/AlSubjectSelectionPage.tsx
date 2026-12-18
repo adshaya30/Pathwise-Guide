@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams, useNavigate, Link } from '@/lib/routerCompat';
@@ -15,7 +15,6 @@ import {
   getCourseTranslation,
 } from '@/utils/translationHelpers';
 import {
-  AcademicCourseDto,
   AcademicStreamDto,
   parseEligibilityForSubjects,
 } from '@/services/afterOlApiService';
@@ -28,6 +27,11 @@ interface StreamPathway {
 }
 
 export const AlSubjectSelectionPage: FC = () => {
+  const [searchParams] = useSearchParams();
+  return <AlSubjectSelectionContent key={searchParams.toString()} />;
+};
+
+const AlSubjectSelectionContent: FC = () => {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -35,7 +39,6 @@ export const AlSubjectSelectionPage: FC = () => {
   const streamParam = searchParams.get('stream') || '';
   const courseCodeParam = searchParams.get('courseCode') || '';
   const goalParam = searchParams.get('goal') || '';
-  const subjectsParam = searchParams.get('subjects') || '';
 
   const { data: pathwayData, isPending } = useAllAfterOlPathwayData();
   const streams = pathwayData?.streams ?? [];
@@ -122,13 +125,6 @@ export const AlSubjectSelectionPage: FC = () => {
     }));
   }, [streams, targetCourse, streamParam]);
 
-  // Only set initial stream from URL param if explicitly provided
-  useEffect(() => {
-    if (streamParam) {
-      setSelectedStreamName(streamParam);
-    }
-  }, [streamParam]);
-
   // Find current active stream record
   const currentStreamRecord = useMemo(() => {
     if (!streams.length || !selectedStreamName) return null;
@@ -196,14 +192,6 @@ export const AlSubjectSelectionPage: FC = () => {
 
     return parseEligibilityForSubjects(targetCourse.minimumEligibility, streamSubjectList);
   }, [targetCourse, currentStreamRecord, streamSubjectList]);
-
-  // Initial subject selection from URL param if given
-  useEffect(() => {
-    if (subjectsParam) {
-      const fromUrl = subjectsParam.split(',').map((s: string) => s.trim()).filter(Boolean);
-      setSelectedSubjects(fromUrl.slice(0, 3));
-    }
-  }, [subjectsParam]);
 
   const handleStreamChange = (streamName: string) => {
     setSelectedStreamName(streamName);
@@ -279,23 +267,29 @@ export const AlSubjectSelectionPage: FC = () => {
             <span className="text-xs font-semibold text-slate-500">{t('afterOl.common.loadingStreams', 'Loading stream pathways...')}</span>
           </div>
         ) : !selectedStreamName ? (
-          /* BEFORE SELECTING STREAM: Image 2 Layout (NO right sidebar, NO center heading block) */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {pathwayStreams.map((stream) => (
-              <div
-                key={stream.id}
-                onClick={() => handleStreamChange(stream.name)}
-                className="bg-white rounded-2xl p-5 border border-slate-200/90 hover:border-[#0D645B] hover:shadow-xs transition-all cursor-pointer flex items-center justify-between group"
-              >
-                <span className="text-base font-bold text-slate-900 group-hover:text-[#0D645B] transition-colors font-heading">
-                  {getStreamTranslation(stream.name, t)}
-                </span>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0D645B] group-hover:translate-x-1 transition-all" />
-              </div>
-            ))}
-          </div>
+          /* Show the available streams before the student makes a selection. */
+          <section className="space-y-3" aria-labelledby="stream-picker-heading">
+            <h2 id="stream-picker-heading" className="px-1 text-xs font-bold text-slate-500 uppercase tracking-wider">
+              {t('afterOl.pathways.selectStream', 'Select A/L Stream')}
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {pathwayStreams.map((stream) => (
+                <button
+                  type="button"
+                  key={stream.id}
+                  onClick={() => handleStreamChange(stream.name)}
+                  className="w-full text-left bg-white rounded-2xl p-5 border border-slate-200/90 hover:border-[#0D645B] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D645B] transition-all cursor-pointer flex items-center justify-between group"
+                >
+                  <span className="text-base font-bold text-slate-900 group-hover:text-[#0D645B] transition-colors font-heading">
+                    {getStreamTranslation(stream.name, t)}
+                  </span>
+                  <ArrowRight className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-[#0D645B] group-hover:translate-x-1 transition-all" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </section>
         ) : (
-          /* AFTER SELECTING STREAM: Image 1 Layout (Circled items removed) */
+          /* Keep the existing stream list and subject panel after selection. */
           <div className="flex flex-col lg:flex-row items-start gap-6">
             {/* LEFT SIDE: Stream Selection List */}
             <div className="w-full lg:w-72 xl:w-80 shrink-0 space-y-3">
@@ -317,10 +311,12 @@ export const AlSubjectSelectionPage: FC = () => {
                   const isSelected = selectedStreamName.toLowerCase() === stream.name.toLowerCase();
 
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={stream.id}
+                      aria-pressed={isSelected}
                       onClick={() => handleStreamChange(stream.name)}
-                      className={`p-4 rounded-2xl border transition-all duration-150 cursor-pointer select-none shadow-2xs group flex items-center justify-between ${
+                      className={`w-full text-left p-4 rounded-2xl border transition-all duration-150 cursor-pointer select-none shadow-2xs group flex items-center justify-between ${
                         isSelected
                           ? 'bg-[#E6F5F2] border-[#0D645B] text-[#0D645B] shadow-xs ring-2 ring-[#0D645B]/20 font-bold'
                           : 'bg-white border-slate-200/90 hover:border-[#B3E5DC] hover:bg-[#E6F5F2]/60 hover:text-[#0D645B] hover:shadow-xs text-[#1E293B]'
@@ -336,7 +332,7 @@ export const AlSubjectSelectionPage: FC = () => {
                             : 'opacity-40 group-hover:opacity-100 text-[#0D645B]'
                         }`}
                       />
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -442,7 +438,8 @@ export const AlSubjectSelectionPage: FC = () => {
           </div>
         )}
 
-        {/* Bottom Helper Bar */}
+        {/* Bottom actions appear after a stream is selected. */}
+        {!loading && selectedStreamName && (
         <div className="pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div className="flex items-center gap-2">
             <span className="font-medium">{t('afterOl.pathways.selectedGoal', 'Selected goal:')}</span>
@@ -473,6 +470,7 @@ export const AlSubjectSelectionPage: FC = () => {
             )}
           </div>
         </div>
+        )}
       </div>
     </AfterOlLayout>
   );
