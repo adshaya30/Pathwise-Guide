@@ -32,7 +32,11 @@ test('offline navigation displays a public fallback without caching private page
   expect(cached).toEqual(['/pwa/offline.html']);
   await context.setOffline(true);
   try {
-    await page.goto('/before-al/career');
+    // Wait for offline emulation before navigating to an uncached URL.
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+    const response = await page.goto('/before-al/career?offlineProbe=' + Date.now());
+    expect(response?.fromServiceWorker()).toBe(true);
+    console.log('Offline response', response?.status(), await page.title());
     await expect(page.getByRole('heading', { name: 'PathWise is offline' })).toBeVisible();
   } finally {
     await context.setOffline(false);
