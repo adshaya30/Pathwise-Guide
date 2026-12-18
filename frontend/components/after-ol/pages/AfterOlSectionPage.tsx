@@ -70,13 +70,12 @@ export const AfterOlSectionPage: FC = () => {
                   className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-[#0D645B]/40 hover:shadow-sm transition-all flex flex-col justify-between"
                 >
                   <div>
-                    <div className="flex items-center justify-end mb-2">
+                    <div className="flex items-center justify-between gap-3 mb-2">
+                      <h3 className="min-w-0 text-base font-bold text-slate-900 leading-snug">
+                        {getCourseTranslation(c.name, t)}
+                      </h3>
                       <SavedCourseButton uniCode={c.code} size="sm" />
                     </div>
-
-                    <h3 className="text-base font-bold text-slate-900 mb-1 leading-snug">
-                      {getCourseTranslation(c.name, t)}
-                    </h3>
 
                     {c.streamName && (
                       <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold mb-3">
