@@ -294,9 +294,8 @@
   background:#004c29; border-radius:1.4rem; padding:3% 37% 3% 5%; color:#fff8e9;
   position:relative; isolation:isolate; overflow:hidden;
 }
-.pw-reader::before {
-  content:""; position:absolute; inset:0 0 0 auto; width:36%; z-index:-1;
-  background:url('/roo/reader.webp') right bottom/contain no-repeat;
+.pw-reader-art {
+  position:absolute; bottom:0; right:0; width:36%; height:auto; max-height:100%; z-index:-1;
   mask-image:linear-gradient(to right, transparent, black 5%);
 }
 .pw-reader p { font-size:clamp(1rem,1.9vw,1.45rem); margin:.5rem 0 1.2rem }
@@ -306,7 +305,7 @@
   .pw-cutoff-hint::before { width:8rem; flex:none }
   .pw-cutoff-hint p { border:0; padding:.3rem }
   .pw-reader { text-align:center; padding:1.5rem 1rem 10rem }
-  .pw-reader::before { width:100%; height:9.5rem; background-position:center bottom; mask-image:linear-gradient(to right,transparent,black 30% 70%,transparent) }
+  .pw-reader-art { width:min(100%,14.7rem); right:50%; transform:translateX(50%); mask-image:linear-gradient(to right,transparent,black 8% 92%,transparent) }
   .pw-reader button { margin:auto }
 }
 
@@ -370,3 +369,50 @@
 @media (max-width:680px) {
   .pw-language > div { left:0; right:auto; transform-origin:top left }
 }
+
+/* The default state is fully readable without JS or motion. */
+.pw-hero-art > svg, .pw-breath { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.pw-trail, .pw-cap, .pw-blink, .pw-reader-art circle { opacity:0 }
+@media (prefers-reduced-motion: no-preference) {
+  .pw-hero-copy h1 { animation:pw-arrive .5s ease-out }
+  .pw-trail {
+    stroke-dasharray:3 101;
+    filter:drop-shadow(0 0 7px #ffbc12);
+    animation:pw-travel 2.5s .35s ease-in-out;
+  }
+  .pw-cap { animation:pw-glow 1.4s 2.5s ease-out }
+  .pw-blink { animation:pw-wink .19s 1.45s linear, pw-wink .19s 3.84s linear }
+  .pw-breath {
+    background:url(/roo/guide.webp) center/100% 100% no-repeat;
+    mask-image:radial-gradient(ellipse 17% 12% at 50% 61%, black 40%, transparent);
+    animation:pw-inhale 4.5s ease-in-out;
+  }
+  .pw-steps.pw-entered button, #cutoff-explorer.pw-entered, .pw-journeys.pw-entered .pw-card {
+    animation:pw-arrive .42s ease-out backwards;
+  }
+  .pw-steps.pw-entered button:nth-child(2) { animation-delay:70ms }
+  .pw-steps.pw-entered button:nth-child(3) { animation-delay:140ms }
+  .pw-steps.pw-entered button:nth-child(4) { animation-delay:210ms }
+  .pw-journeys.pw-entered .pw-card { --pw-x:-10px; --pw-y:0px }
+  .pw-journeys.pw-entered .pw-card:last-child { --pw-x:10px }
+  .pw-reader.pw-entered circle { animation:pw-glow .9s ease-in-out 3 }
+  .pw-reader.pw-entered circle:nth-of-type(2) { animation-delay:.15s }
+  .pw-reader.pw-entered circle:nth-of-type(3) { animation-delay:.3s }
+  .pw-paths button { transition:translate .2s ease, filter .2s ease }
+  .pw-paths button:focus-visible { translate:0 -3px }
+  @media (hover:hover) {
+    .pw-paths button:hover { translate:0 -3px }
+  }
+}
+@keyframes pw-arrive {
+  from { opacity:.35; translate:var(--pw-x,0px) var(--pw-y,12px) }
+  to { opacity:1; translate:0 0 }
+}
+@keyframes pw-travel {
+  0% { opacity:0; stroke-dashoffset:3 }
+  8%, 93% { opacity:1 }
+  100% { opacity:0; stroke-dashoffset:-100 }
+}
+@keyframes pw-inhale { 50% { transform:translateY(-.4%) } }
+@keyframes pw-wink { 23%, 77% { opacity:1 } }
+@keyframes pw-glow { 45% { opacity:1 } }

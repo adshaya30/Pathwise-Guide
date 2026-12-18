@@ -4,6 +4,10 @@ import { Link } from '@/lib/routerCompat';
 import { LanguageSelector } from '@/components/common/LanguageSelector';
 import { useTranslation } from 'react-i18next';
 
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+}
+
 export function Header() {
   const { t } = useTranslation();
   return (
@@ -24,7 +28,7 @@ export function Header() {
               e.preventDefault();
               const el = document.getElementById('how-it-works');
               if (el) {
-                el.scrollIntoView({ behavior: 'smooth' });
+                el.scrollIntoView({ behavior: scrollBehavior() });
               } else {
                 window.location.href = '/#how-it-works';
               }
@@ -39,7 +43,7 @@ export function Header() {
               e.preventDefault();
               const el = document.getElementById('cutoff-explorer');
               if (el) {
-                el.scrollIntoView({ behavior: 'smooth' });
+                el.scrollIntoView({ behavior: scrollBehavior() });
               } else {
                 window.location.href = '/#cutoff-explorer';
               }
@@ -54,7 +58,7 @@ export function Header() {
               e.preventDefault();
               const el = document.getElementById('journey');
               if (el) {
-                el.scrollIntoView({ behavior: 'smooth' });
+                el.scrollIntoView({ behavior: scrollBehavior() });
               } else {
                 window.location.href = '/#journey';
               }
@@ -69,7 +73,7 @@ export function Header() {
               e.preventDefault();
               const el = document.getElementById('ai-assistant');
               if (el) {
-                el.scrollIntoView({ behavior: 'smooth' });
+                el.scrollIntoView({ behavior: scrollBehavior() });
               } else {
                 window.location.href = '/#ai-assistant';
               }

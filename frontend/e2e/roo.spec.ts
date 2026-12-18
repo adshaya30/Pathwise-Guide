@@ -91,3 +91,18 @@ for (const width of [375, 1440]) {
     }
   });
 }
+
+test('Landing effects run once and respect reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const trail = page.locator('.pw-trail');
+  await expect(trail).toHaveCSS('animation-name', 'pw-travel');
+  const reader = page.locator('.pw-reader');
+  await reader.scrollIntoViewIfNeeded();
+  await expect(reader).toHaveClass(/pw-entered/);
+  await expect(reader.locator('circle').first()).toHaveCSS('animation-name', 'pw-glow');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(trail).toHaveCSS('animation-name', 'none');
+  await expect(reader.locator('circle').first()).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.pw-card').first()).toHaveCSS('opacity', '1');
+});

@@ -1,5 +1,6 @@
 'use client';
 
+import { LandingMotion } from '@/components/landing/LandingMotion';
 import { Header } from '@/components/landing/Header';
 import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
 import { JourneySection } from '@/components/landing/JourneySection';
@@ -44,7 +45,7 @@ export default function LandingPage() {
               </button>
             </div>
           </div>
-          <div aria-hidden="true" className="pw-hero-art" />
+          <LandingMotion />
         </section>
 
         {/* How It Works Section */}
