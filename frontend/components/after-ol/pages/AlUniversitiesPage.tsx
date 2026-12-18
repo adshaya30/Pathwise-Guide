@@ -136,19 +136,19 @@ export const AlUniversitiesPage: FC = () => {
       title={t('afterOl.universities.title', 'University Offerings & UGC Handbook')}
       subtitle={t('afterOl.universities.subtitle', 'Detailed state university offerings, campus intake capacities, and UGC admissions criteria for each degree programme.')}
     >
-      <div className="space-y-6 font-sans">
+      <div className="space-y-4 pt-3 pb-20 font-sans">
         {/* Top Control Bar: Back Link */}
         <div className="flex items-center justify-end">
           <Link
             to="/before-al/course"
-            className="text-xs font-bold text-(--pine) hover:text-(--ink) flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="text-sm font-bold text-(--pine) hover:text-(--ink) flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>{t('afterOl.common.backToCourses', 'Back to Courses')}</span>
           </Link>
         </div>
 
-        {/* Loading Spinner */}
+        {/* Loading handbook */}
         {loading || !currentCourse ? (
           <RooLoader label={t('afterOl.common.loadingHandbook', 'Loading university handbook specifications...')} />
         ) : (
