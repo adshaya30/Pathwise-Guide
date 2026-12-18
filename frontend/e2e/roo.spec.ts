@@ -26,6 +26,13 @@ for (const width of [375, 768, 1024, 1440]) {
       if (path === '/') {
         await expect(page.locator('.pw-hero h1')).toHaveText('Find Your University Path');
         await expect(page.locator('.pw-hero button')).toHaveCount(2);
+        for (const [selector, max] of [['.pw-hero h1', 64], ['.pw-hero-copy > p', 18], ['#how-it-works h2', 34]] as const) {
+          const size = await page.locator(selector).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+          expect(size).toBeLessThanOrEqual(max);
+        }
+        if (width === 375 || width === 1440) {
+          await testInfo.attach('landing-type-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+        }
         await expect(page.locator('#how-it-works button')).toHaveCount(4);
         await expect(page.locator('#how-it-works h2')).toHaveText('How PathWise Works');
         await expect(page.locator('#journey button')).toHaveCount(2);
