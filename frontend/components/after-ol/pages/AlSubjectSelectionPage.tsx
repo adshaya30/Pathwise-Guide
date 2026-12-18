@@ -389,7 +389,7 @@ const AlSubjectSelectionContent: FC = () => {
                         <div
                           key={subName}
                           onClick={() => handleToggleSubject(subName)}
-                          className={`p-4 rounded-2xl border transition-all cursor-pointer select-none ${
+                          className={`h-24 p-4 flex flex-col items-start justify-center rounded-2xl border transition-all cursor-pointer select-none ${
                             isSelected
                               ? 'border-emerald-600 bg-emerald-50/50 ring-2 ring-emerald-500/20 shadow-xs'
                               : 'border-slate-200 bg-white hover:border-emerald-400'
@@ -419,7 +419,7 @@ const AlSubjectSelectionContent: FC = () => {
                         <div
                           key={subName}
                           onClick={() => handleToggleSubject(subName)}
-                          className={`p-4 rounded-2xl border transition-all cursor-pointer select-none ${
+                          className={`h-24 p-4 flex flex-col items-start justify-center rounded-2xl border transition-all cursor-pointer select-none ${
                             isSelected
                               ? 'border-[#0D645B] bg-teal-50/40 ring-2 ring-[#0D645B]/20 shadow-xs'
                               : 'border-slate-200 bg-white hover:border-slate-300'
