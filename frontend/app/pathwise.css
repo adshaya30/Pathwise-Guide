@@ -650,7 +650,7 @@
 @keyframes pw-draw { from { transform:scaleX(0) } to { transform:scaleX(1) } }
 
 /* Full-page advisor in both student portals */
-.pw-ai, [data-portal-theme]:has(.pw-ai) header {
+.pw-ai, .pw-al-overview, [data-portal-theme] header {
   --color-slate-50: #fff9ed;
   --color-slate-100: #eee6d2;
   --color-slate-200: #d5d6b9;
@@ -684,23 +684,6 @@
   .pw-ai h2 { font-size: 1.35rem }
 }
 
-[data-portal-theme]:has(.pw-ai) header [aria-label="User profile"] > div {
-  background: var(--pine);
-  color: var(--paper);
-  box-shadow: 0 2px 6px #00452e26;
-}
-[data-portal-theme]:has(.pw-ai) header [aria-label="Select language"] {
-  background: #fffdf7;
-  border-color: var(--line);
-  color: var(--pine);
-}
-[data-portal-theme]:has(.pw-ai) header [aria-pressed="true"] {
-  background: #ffebac;
-  color: var(--ink);
-}
-[data-portal-theme]:has(.pw-ai) header :is([aria-label="Select language"],[aria-pressed="true"]) svg {
-  color: currentColor;
-}
 .pw-ai-thread + div { border-top: 1px solid #e7dcc2; padding-top: .85rem }
 
 /* Size the chat from the space left by the actual portal header. */
@@ -716,7 +699,6 @@
 .pw-ai-prompt { overflow-wrap: anywhere }
 .pw-ai-thread { overscroll-behavior: contain }
 @media (width < 30rem) {
-  [data-portal-theme]:has(.pw-ai) header [aria-label="Select language"] :is(span,svg:last-child) { display: none }
   .pw-ai-thread + div { padding: .5rem }
   .pw-ai form { padding-inline: .5rem }
   .pw-ai form input { font-size: 1rem }
@@ -727,4 +709,31 @@
   .pw-ai-thread + div p { margin-top: .2rem; line-height: 1.2 }
   .pw-ai-thread + div form { padding-block: .2rem }
   .pw-ai-history + div > div:first-child { padding-block: .25rem }
+}
+
+.pw-profile-initials {
+  display:grid; place-items:center; flex:none; width:2.25rem; height:2.25rem;
+  border-radius:50%; background:var(--pine); color:var(--paper);
+  border:2px solid var(--gold); font-size:.8rem; font-weight:750;
+}
+.pw-rail .pw-profile-initials { background:var(--gold); color:var(--ink) }
+[data-portal-theme] header .pw-language > div { left:auto; right:0; transform-origin:top right }
+.pw-al-overview { container-type:inline-size }
+.pw-results-start {
+  position:relative; isolation:isolate; overflow:hidden;
+  border-radius:1.5rem; border:1px solid var(--line); background:#fff9ed;
+  padding:clamp(1.25rem,4cqi,3.5rem) 48% clamp(1.25rem,4cqi,3.5rem) 4%;
+}
+.pw-results-start::before {
+  content:""; position:absolute; inset:0 0 0 53%; z-index:-1;
+  background:url('/roo/results.webp') center/cover no-repeat;
+  mask-image:linear-gradient(100deg,transparent 4%,black 38%);
+}
+.pw-results-start h2 { font-family:var(--display); line-height:1.12; text-wrap:balance }
+.pw-results-start button svg { color:var(--gold); flex:none }
+@container (width < 45rem) {
+  .pw-results-start { padding:1.25rem 1.25rem calc(1.25rem + 29cqi) }
+  .pw-results-start::before { inset:auto 0 0; height:29cqi; mask-image:linear-gradient(transparent,black 42%) }
+  .pw-results-start h2 { font-size:1.6rem }
+  .pw-results-start button { padding-inline:1rem }
 }

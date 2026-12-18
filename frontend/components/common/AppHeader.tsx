@@ -48,8 +48,8 @@ export const AppHeader: FC<AppHeaderProps> = ({
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const accent = themeColor === 'teal' ? 'text-[#0D645B] bg-[#E6F5F2] border-[#B3E5DC]' : themeColor === 'admin' ? 'text-[#2563eb] bg-blue-50 border-blue-200' : 'text-[#1b497d] bg-[#e8edf4] border-[#1b497d]/20';
-  const focus = themeColor === 'teal' ? 'focus:ring-teal-500/20 focus:border-teal-600' : themeColor === 'admin' ? 'focus:ring-blue-500/20 focus:border-blue-500' : 'focus:ring-[#1b497d]/20 focus:border-[#1b497d]';
+  const accent = 'text-(--pine) bg-[#ffebac] border-(--line)';
+  const focus = 'focus:ring-(--pine)/20 focus:border-(--pine)';
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -171,7 +171,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
         {actions}
 
         {/* Multilingual Selector */}
-        <LanguageSelector themeColor={themeColor} />
+        <LanguageSelector variant="globe" themeColor={themeColor} />
 
         {/* Notification Bell */}
         <div className="relative hidden sm:block" ref={notificationRef}>
@@ -206,13 +206,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
             aria-label="User profile"
           >
             <div
-              className={`w-9 h-9 rounded-full ${
-                themeColor === 'teal'
-                  ? 'bg-[#0D645B] shadow-[#0D645B]/25'
-                  : themeColor === 'admin'
-                  ? 'bg-[#2563eb] shadow-[#2563eb]/25'
-                  : 'bg-[#1b497d] shadow-[#1b497d]/20'
-              } text-white font-bold text-xs flex items-center justify-center shadow-md`}
+              className="pw-profile-initials"
             >
               {initials}
             </div>

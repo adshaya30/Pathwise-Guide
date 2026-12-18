@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 for (const width of [375, 768, 1024, 1440]) {
-  test('PathWise portal layouts at ' + width + 'px', async ({ page }) => {
+  test('PathWise portal layouts at ' + width + 'px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 960 });
     let role = 'USER';
     await page.route('**/backend-api/**', async route => {
@@ -16,6 +16,7 @@ for (const width of [375, 768, 1024, 1440]) {
     for (const [path, selector] of [
       ['/', '.pw-hero-art'],
       ['/before-al', '.pw-choice'],
+      ['/after-al/dashboard', '.pw-results-start'],
       ['/after-al/results', '.pw-results form'],
       ['/admin', '.pw-modules'],
     ]) {
@@ -43,6 +44,19 @@ for (const width of [375, 768, 1024, 1440]) {
         await expect(page.locator('.pw-choice img')).toHaveCount(3);
         await page.locator('.pw-choice img').evaluateAll(images =>
           Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+      }
+      if (path === '/after-al/dashboard') {
+        const globe = page.locator('header .pw-language > button');
+        await expect(globe).toHaveText('');
+        await expect(globe.locator('svg')).toHaveCount(1);
+        await globe.click();
+        await expect(page.locator('header .pw-language button[lang]')).toHaveCount(3);
+        await globe.click();
+        await expect(page.locator('header .pw-profile-initials')).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+        await expect(page.locator('.pw-results-start button')).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+        if (width === 375 || width === 1440) {
+          await testInfo.attach('dashboard-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+        }
       }
       if (path === '/after-al/results') {
         await expect(page.locator('form button[type=submit]')).toBeVisible();
