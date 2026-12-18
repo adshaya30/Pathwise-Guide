@@ -166,7 +166,7 @@ test('AI illustration stays clear of copy and aligns to the banner bottom', asyn
   }
 });
 
-for (const width of [375, 1440]) {
+for (const width of [375, 768, 1440, 1920]) {
   test('Subject picker keeps three choices and resets at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route('**/backend-api/**', route => {
@@ -183,6 +183,9 @@ for (const width of [375, 1440]) {
     await page.goto('/before-al/interests');
     const grid = page.locator('.pw-subject-grid');
     const search = page.locator('.pw-subject-search input');
+    const columns = () => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    const expectedColumns = width === 375 ? 1 : width === 768 ? 2 : 3;
+    await expect.poll(columns).toBe(expectedColumns);
     await grid.getByRole('button', { name: 'Biology' }).click();
     await search.fill('chem');
     await expect(grid.getByRole('button')).toHaveCount(1);
@@ -191,6 +194,7 @@ for (const width of [375, 1440]) {
     await page.locator('.pw-subject-search button').click();
     await grid.getByRole('button', { name: 'Physics' }).click();
     await expect(page.locator('.pw-stream-matches')).toBeVisible();
+    await expect.poll(columns).toBe(expectedColumns);
     await grid.getByRole('button', { name: 'Agricultural Science' }).click();
     await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(3);
     await expect(grid.getByRole('button', { name: 'Biology' })).toHaveAttribute('aria-pressed', 'false');
