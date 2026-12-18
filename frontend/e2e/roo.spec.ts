@@ -318,7 +318,10 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
   await expect.poll(() => main.locator('.pw-campus').evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('results.webp');
   await main.getByRole('button', { name: 'Update A/L Results', exact: true }).first().click();
   await expect(main.locator('.pw-results form')).toBeVisible();
-  await expect(main.locator('.pw-campus')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/after-al\/results$/);
+  await expect(main.locator('.pw-campus')).toBeHidden();
+  await expect(main.locator('.pw-results .pw-campus')).toHaveCount(0);
+  await testInfo.attach('results-after-navigation', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
   for (const route of ['courses', 'compare', 'zscore']) {
     await page.goto('/after-al/' + route);
     const content = main.locator(route === 'courses' ? 'h3' : 'table').first();
