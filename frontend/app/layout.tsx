@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./pathwise.css";
 import QueryProvider from "@/providers/QueryProvider";
 import { AppToaster } from "@/components/common/AppToaster";
 import { PwaProvider } from "@/components/common/PwaInstall";

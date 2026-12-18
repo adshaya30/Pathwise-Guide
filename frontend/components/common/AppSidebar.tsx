@@ -305,7 +305,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
     <div
 
-      className={`flex flex-col h-full bg-white text-slate-700 select-none border-r border-slate-200 transition-all duration-300 ease-in-out ${
+      className={`pw-rail flex flex-col h-full bg-white text-slate-700 select-none border-r border-slate-200 transition-all duration-300 ease-in-out ${
 
         collapsed ? 'w-20' : 'w-64 max-w-full'
 
@@ -339,42 +339,8 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
             />
 
-          ) : themeColor === 'teal' ? (
-
-            <img
-
-              src="/images/after-ol-logo.png"
-
-              alt={brandTitle}
-
-              className="w-9 h-9 object-contain flex-shrink-0 select-none"
-
-            />
-
-          ) : themeColor === 'admin' ? (
-
-            <img
-
-              src="/images/admin-logo.png"
-
-              alt={brandTitle}
-
-              className="w-9 h-9 object-contain flex-shrink-0 select-none"
-
-            />
-
           ) : (
-
-            <img
-
-              src="/images/after-al-logo.png"
-
-              alt={brandTitle}
-
-              className="w-9 h-9 object-contain flex-shrink-0 select-none"
-
-            />
-
+            <img src="/roo/roo.webp" alt={brandTitle} className="pw-roo" />
           )}
 
           {!collapsed && (
@@ -551,13 +517,13 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
                           ? themeColor === 'teal'
 
-                            ? 'bg-[#E6F5F2] text-[#0D645B] font-semibold border border-[#B3E5DC]/80 shadow-xs'
+                            ? 'pw-selected bg-[#E6F5F2] text-[#0D645B] font-semibold border border-[#B3E5DC]/80 shadow-xs'
 
                             : themeColor === 'admin'
 
                             ? 'bg-blue-50 text-[#2563eb] font-semibold border border-blue-200 shadow-xs'
 
-                            : 'bg-[#e8edf4] text-[#1b497d] font-semibold border border-[#1b497d]/20 shadow-xs'
+                            : 'pw-selected bg-[#e8edf4] text-[#1b497d] font-semibold border border-[#1b497d]/20 shadow-xs'
 
                           : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
 
@@ -715,13 +681,13 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
                                   ? themeColor === 'teal'
 
-                                    ? 'bg-[#E6F5F2] text-[#0D645B] font-semibold border border-[#B3E5DC]/80'
+                                    ? 'pw-selected bg-[#E6F5F2] text-[#0D645B] font-semibold border border-[#B3E5DC]/80'
 
                                     : themeColor === 'admin'
 
                                     ? 'bg-blue-50 text-[#2563eb] font-semibold border border-blue-200'
 
-                                    : 'bg-[#e8edf4] text-[#1b497d] font-semibold border border-[#1b497d]/20'
+                                    : 'pw-selected bg-[#e8edf4] text-[#1b497d] font-semibold border border-[#1b497d]/20'
 
                                   : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/60'
 

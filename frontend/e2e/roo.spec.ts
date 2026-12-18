@@ -1,0 +1,35 @@
+import { test, expect } from '@playwright/test';
+
+for (const width of [375, 1440]) {
+  test('PathWise portal layouts at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 960 });
+    let role = 'USER';
+    await page.route('**/backend-api/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/auth/me')) {
+        const user = { id: '1', email: 'test@example.test', fullName: 'Test', role, emailVerified: true, accountLocked: false };
+        return route.fulfill({ json: { success: true, data: { user } } });
+      }
+      if (path.endsWith('/admin/dashboard')) return route.fulfill({ json: { recentDocuments: [] } });
+      return route.fulfill({ status: 204 });
+    });
+    for (const [path, selector] of [
+      ['/', '.pw-hero-art'],
+      ['/before-al', '.pw-choice'],
+      ['/after-al/results', '.pw-results form'],
+      ['/admin', '.pw-modules'],
+    ]) {
+      if (path === '/admin') role = 'ADMIN';
+      await page.goto(path);
+      await expect(page.locator(selector).first()).toBeVisible();
+      if (path === '/before-al') {
+        await expect(page.locator('.pw-choice img')).toHaveCount(3);
+        await page.locator('.pw-choice img').evaluateAll(images =>
+          Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+      }
+      if (path === '/after-al/results') await expect(page.locator('form button[type=submit]')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 2);
+      expect(await page.locator(selector).first().evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width + 2);
+    }
+  });
+}

@@ -11,7 +11,7 @@ export const metadata = {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <AdminLayoutClient>
-      <div className="flex flex-col lg:flex-row h-screen bg-[#F8FAFC] text-slate-900 font-sans overflow-hidden relative">
+      <div className="pw-admin flex flex-col lg:flex-row h-screen bg-[#F8FAFC] text-slate-900 font-sans overflow-hidden relative">
         <Suspense fallback={<aside className="w-64 bg-white border-r border-slate-200/80 hidden lg:flex" />}>
           <AdminSidebar />
         </Suspense>
