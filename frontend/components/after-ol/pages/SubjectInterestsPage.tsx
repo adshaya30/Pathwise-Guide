@@ -9,6 +9,7 @@ import {
   ArrowRight,
   RotateCcw,
 } from 'lucide-react';
+import { RooLoader } from '@/components/common/RooLoader';
 import { AfterOlLayout } from '../AfterOlLayout';
 import { getStreamTranslation, getSubjectTranslation } from '@/utils/translationHelpers';
 import {
@@ -310,7 +311,7 @@ export const SubjectInterestsPage: FC = () => {
         )}
         <div className="pw-interest-layout">
           {loading ? (
-            <p role="status" className="py-10 text-center">{t('afterOl.common.loadingSubjects', 'Loading subjects...')}</p>
+            <RooLoader label={t('afterOl.common.loadingSubjects', 'Loading subjects...')} />
           ) : (
             <div className="pw-subject-grid">
               {!displayedSubjects.length && searchQuery.trim() && (

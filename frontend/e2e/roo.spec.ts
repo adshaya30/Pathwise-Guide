@@ -444,3 +444,33 @@ test('Before A/L career cards match the student theme and open the chosen pathwa
   await cards.first().press('Enter');
   await expect(page).toHaveURL(/streams-and-subjects\?courseCode=T3/);
 });
+
+test('Before A/L keeps PathWise colours across dashboard, courses and university details', async ({ page }, testInfo) => {
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/academic/courses')) return route.fulfill({ json: [
+      { id: 1, code: '001', name: 'Software Engineering', streamName: 'Physical Science', minimumEligibility: 'Three passes' },
+    ] });
+    return route.fulfill({ json: [] });
+  });
+  for (const [route, selector, colour] of [
+    ['dashboard', '.pw-plan-hero', 'rgb(0, 69, 46)'],
+    ['course', '.pw-career-grid button', 'rgb(255, 251, 240)'],
+    ['universities?courseCode=001', '.pw-degree-header', 'rgb(0, 69, 46)'],
+  ]) {
+    await page.mouse.move(0, 0);
+    await page.goto('/before-al/' + route);
+    const panel = page.locator(selector).first();
+    await expect(panel).toHaveCSS('background-color', colour);
+    await expect(panel).toHaveCSS('background-image', 'none');
+    for (const width of [375, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await testInfo.attach(route.split('?')[0] + '-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    }
+  }
+});
