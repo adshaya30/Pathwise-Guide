@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore, type FC } from 'react';
 import { Link } from '@/lib/routerCompat';
-import { ArrowRight, Binoculars, BookOpen, Bookmark, ChevronRight, GraduationCap, Layers, Sparkles, Target } from 'lucide-react';
+import { ArrowRight, Binoculars, BookOpen, Bookmark, ChevronRight, GraduationCap, Layers, Target } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AfterOlLayout } from '../AfterOlLayout';
 import { useAuth } from '@/context/AuthContext';
@@ -148,7 +148,7 @@ export const AfterOlDashboardPage: FC = () => {
             <div className="mt-5 flex justify-end"><Link to={continueHref} className={primaryButton}>{d('viewPathway', 'View pathway')} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></div>
           </section>
 
-          <section className="rounded-2xl border border-(--line) bg-[#fff0c7] p-5 sm:p-6">
+          <section className={panel}>
             <h2 className="font-heading text-xl font-bold text-slate-900">{d('whatIf', 'What-if Explorer')}</h2>
             <label htmlFor="what-if-stream" className="sr-only">{d('chooseStream', 'Choose stream')}</label>
             <select id="what-if-stream" value={whatIfStream} onChange={event => setWhatIfStream(event.target.value)} disabled={streamsLoading || streamsError}
@@ -172,7 +172,7 @@ export const AfterOlDashboardPage: FC = () => {
           </section>
 
           <section className={panel + ' flex items-start gap-4'}>
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#ffebac] text-(--pine)"><Sparkles className="h-6 w-6" aria-hidden="true" /></div>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#ffebac] text-(--pine)"><span className="pw-roo pw-ai-avatar text-2xl" aria-hidden="true" /></div>
             <div className="min-w-0 flex-1">
               <h2 className="font-heading text-lg font-bold text-slate-900">PathWise AI</h2>
               <p className="mt-1 text-sm leading-relaxed text-slate-600">{d('aiDescription', 'Get personalized guidance on A/L subjects, careers, degrees and more.')}</p>

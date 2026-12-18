@@ -22,7 +22,7 @@
 }
 .pw-brand,.pw-before header a[href="/"] {
   display:flex; align-items:center; gap:.55rem;
-  font-size:clamp(1.4rem,2.55vw,2.7rem); line-height:1.1; letter-spacing:-.04em;
+  font-size:clamp(1.375rem,2.1vw,2rem); line-height:1.1; letter-spacing:-.04em;
 }
 .pw-brand::before { content:""; background:url(/roo/roo.webp) center/contain no-repeat }
 .pw-brand::before,.pw-roo {
@@ -38,7 +38,7 @@
 }
 .pw-home > header > div { gap:.75rem }
 .pw-before header > div { max-width:1680px; padding-inline:3.2%; gap:.75rem }
-.pw-home header nav a { font-size:clamp(.86rem,1.17vw,1.15rem); color:var(--ink); font-weight:650 }
+.pw-home header nav a { font-size:clamp(.875rem,1.1vw,1rem); color:var(--ink); font-weight:650 }
 .pw-home header nav a:hover { text-decoration:underline; text-underline-offset:.4em }
 .pw-home header a[href="/login"],.pw-hero-copy > .pw-paths > button:first-child {
   color:white; background:var(--pine); border:1px solid var(--pine);
@@ -50,11 +50,11 @@
 .pw-home main { max-width:1920px }
 .pw-hero { position:relative; isolation:isolate; background:linear-gradient(120deg,#fff0d7,#fffbef); overflow:hidden }
 .pw-hero-copy { width:45%; padding:3vw 0 3vw max(var(--pw-gutter), calc((100% - 1680px) / 2 + var(--pw-gutter))); position:relative }
-.pw-hero-copy h1 { font:800 clamp(2.6rem,5.35vw,6.4rem)/1.04 var(--display); text-wrap:balance; letter-spacing:-.04em; margin-bottom:1.2rem }
+.pw-hero-copy h1 { font:800 clamp(2.25rem,4.4vw,4rem)/1.04 var(--display); text-wrap:balance; letter-spacing:-.04em; margin-bottom:1.2rem }
 .pw-hero-copy h1 span { color:var(--ink) }
-.pw-hero-copy > p { color:#12261c; line-height:1.35; font-size:clamp(1rem,1.52vw,1.75rem); margin-bottom:1.45rem }
+.pw-hero-copy > p { color:#12261c; line-height:1.35; font-size:clamp(1rem,1.35vw,1.125rem); margin-bottom:1.45rem }
 .pw-hero-copy > .pw-paths { justify-content:flex-start; margin-bottom:0 }
-.pw-hero-copy > .pw-paths > button { flex:1; min-width:fit-content; font-size:clamp(1rem,1.5vw,1.6rem); padding:.65em 1em; line-height:1.2 }
+.pw-hero-copy > .pw-paths > button { flex:1; min-width:fit-content; font-size:clamp(1rem,1.25vw,1.125rem); min-height:44px; padding:.65em 1em; line-height:1.2 }
 .pw-hero-copy > .pw-paths > button:nth-child(2) { color:var(--ink); background:transparent; border:2px solid var(--ink) }
 .pw-hero-art {
   position:absolute; inset:0 0 0 auto; width:59.73%; z-index:-1;
@@ -80,7 +80,7 @@
 .pw-step-art.lucide-compass circle { fill:#fff7e6 }
 .pw-steps button > span { border-left:1px solid var(--line); padding-left:.8rem; overflow-wrap:anywhere }
 .pw-steps .pw-step-title { margin-bottom:.35rem; line-height:1.25 }
-.pw-step-title,.pw-choice-title { display:block; font:700 clamp(1.25rem,1.51vw,1.7rem)/1.15 var(--display); letter-spacing:-.025em; margin-bottom:.7rem }
+.pw-step-title,.pw-choice-title { display:block; font:700 clamp(1.125rem,1.4vw,1.25rem)/1.15 var(--display); letter-spacing:-.025em; margin-bottom:.7rem }
 
 /* Before A/L */
 .pw-before { background: url(/roo/hills.webp) center bottom/100% auto no-repeat,linear-gradient(#fff3df,#fff9e9) }
@@ -89,7 +89,7 @@
 .pw-before header a[href="/"],.pw-before header span { color:inherit }
 .pw-before header a[href="/after-al/results"] { color:#fff9da; background:transparent; border:2px solid #f4d97d; font-size:1rem; padding:.5em 1em }
 .pw-before header a[href="/login"] { font-size:1.05rem; padding:.55em 1.4em }
-.pw-before header > div > div:first-child > span { background:none; border:0; border-left:1px solid var(--gold); border-radius:0; font:600 clamp(.9rem,1.65vw,1.7rem)/1.2 system-ui }
+.pw-before header > div > div:first-child > span { background:none; border:0; border-left:1px solid var(--gold); border-radius:0; font:600 clamp(.9rem,1.4vw,1.125rem)/1.2 system-ui }
 .pw-before main { max-width:1680px; justify-content:flex-start; padding:0 2.6% max(7vw,6rem) }
 .pw-before main > div:first-child { text-align:center; position:relative; isolation:isolate; padding:1.3rem 0 2rem; margin:0 }
 .pw-before main > div:first-child::before,.pw-before main > div:first-child::after {
@@ -98,14 +98,14 @@
   mask-image:linear-gradient(90deg,black 58%,transparent);
 }
 .pw-before main > div:first-child::after { left:auto; right:-2.7%; transform:scaleX(-1) }
-.pw-before main h1 { font-size:clamp(2rem,4.6vw,5rem); color:var(--ink); line-height:1.08 }
+.pw-before main h1 { font-size:clamp(1.875rem,3.5vw,3rem); color:var(--ink); line-height:1.08 }
 .pw-before main > .grid { gap:1.1rem }
 .pw-choice { display:flex; flex-direction:column; align-items:stretch; text-align:center; padding:.58rem; min-width:0; color:var(--ink) }
 .pw-choice img { width:100%; aspect-ratio:1.95; height:auto; object-fit:cover; border-radius:.85rem }
-.pw-choice .pw-eyebrow { font-size:clamp(.77rem,1.27vw,1.38rem); color:#8a5003; font-weight:800; margin:1rem 4%; gap:.6rem }
-.pw-choice-title { font-size:clamp(1.65rem,2.5vw,2.85rem); margin:0 4%; min-height:2.1em; align-content:center; line-height:1.05; text-wrap:balance }
+.pw-choice .pw-eyebrow { font-size:clamp(.8125rem,1vw,.9375rem); color:#8a5003; font-weight:800; margin:1rem 4%; gap:.6rem }
+.pw-choice-title { font-size:clamp(1.375rem,2vw,1.75rem); margin:0 4%; min-height:2.1em; align-content:center; line-height:1.05; text-wrap:balance }
 .pw-description { margin:1rem 8% 1.4rem; text-align:left; font-size:clamp(1rem,1.37vw,1.5rem); line-height:1.4 }
-.pw-action { background:var(--pine); color:#fff9ec; padding:.65rem; border-radius:.75rem; margin:auto 4% .8rem; font-size:clamp(1rem,1.55vw,1.7rem); font-weight:700 }
+.pw-action { background:var(--pine); color:#fff9ec; padding:.65rem; border-radius:.75rem; margin:auto 4% .8rem; font-size:clamp(1rem,1.25vw,1.125rem); font-weight:700 }
 .pw-action span { color:var(--gold) }
 .pw-before main > div:last-child { flex-direction:column; gap:1.2rem; margin-top:1.7rem; color:var(--ink); font-size:1.1rem; padding:0; border:0; line-height:1.4; text-align:center }
 .pw-before main > div:last-child a { align-self:start; color:var(--pine); font-size:1.15rem }
@@ -118,7 +118,7 @@
 .pw-rail > div:first-child { padding-inline:.9rem; border-color:#ffffff45; min-height:5.3rem }
 .pw-rail > div:first-child :is(h1,.font-heading),.pw-rail > div:first-child .font-heading + div,
 .pw-rail > div:first-child p,.pw-rail nav .uppercase { color:inherit }
-.pw-rail > div:first-child :is(h1,div.font-heading) { font-size:1.65rem; line-height:1.1 }
+.pw-rail > div:first-child :is(h1,div.font-heading) { font-size:1.5rem; line-height:1.1 }
 .pw-rail > div:first-child span.font-heading { color:var(--pine); background:var(--gold); border:0; padding:.22rem }
 .pw-rail > div:first-child .font-heading + div { margin-top:.38rem; font-size:.7rem }
 .pw-rail button { color:#fff7dc; border-color:#ffffff50 }
@@ -149,12 +149,12 @@
 }
 .pw-campus { min-height:clamp(10rem,14vw,15rem); margin-bottom:.75rem }
 .pw-campus > h2,.pw-control > header h1 {
-  font:750 clamp(2.2rem,3.7vw,4rem)/1.06 var(--display); color:var(--ink);
+  font:750 clamp(1.75rem,2.8vw,2.25rem)/1.06 var(--display); color:var(--ink);
   letter-spacing:-.04em; white-space:normal; text-wrap:balance;
 }
 .pw-campus > :is(h2,div,p) { max-width:50% }
 .pw-campus > p,.pw-control > header > div:first-child p {
-  display:block; white-space:normal; font-size:clamp(1rem,1.4vw,1.45rem); color:#10241b; line-height:1.32; margin-top:.5rem;
+  display:block; white-space:normal; font-size:clamp(1rem,1.25vw,1.0625rem); color:#10241b; line-height:1.32; margin-top:.5rem;
 }
 .pw-results form { background:#fffcf7; border-color:#f2e3cd; border-radius:1rem; padding:clamp(1rem,1.7vw,2rem) }
 .pw-results form :is(input,select) {
@@ -184,7 +184,7 @@
 .pw-results form [type=submit] { background:var(--pine); box-shadow:none; font-size:1.25rem }
 .pw-results form [type=submit]:hover { background:#006440 }
 .pw-results h3,.pw-control h2,.pw-control section:last-child h3 {
-  color:var(--ink); font-size:clamp(1.5rem,2.2vw,2.45rem); text-transform:none;
+  color:var(--ink); font-size:clamp(1.25rem,1.8vw,1.5rem); text-transform:none;
   line-height:1.15; letter-spacing:-.03em; width:100%;
 }
 .pw-control > header { height:auto; min-height:10rem; margin-bottom:1rem; padding-block:1.25rem }
@@ -207,7 +207,7 @@
 .pw-modules a[href="/admin/cutoffs"]::before { background-image:url(/roo/cutoffs.webp) }
 .pw-modules a[href="/admin/courses"]::before { background-image:url(/roo/courses.webp) }
 .pw-modules a > div:first-child > div:first-child { display:none }
-.pw-modules a h3 { font-size:clamp(1.3rem,1.9vw,2rem); color:var(--ink); line-height:1.12; letter-spacing:-.025em }
+.pw-modules a h3 { font-size:clamp(1.125rem,1.5vw,1.25rem); color:var(--ink); line-height:1.12; letter-spacing:-.025em }
 .pw-modules a p { font-size:1rem; color:#243229; line-height:1.3 }
 .pw-modules a > div:last-child { border:0; color:var(--pine); font-size:1rem; padding:0; margin-top:.65rem }
 .pw-control section:last-child,.pw-control thead { background:#fffaed; border-color:var(--line) }
@@ -217,7 +217,7 @@
 @media(min-width:1400px) {
   .pw-control .pw-metrics { grid-template-columns:repeat(7,minmax(0,1fr)) }
   .pw-rail.w-64 { width:clamp(17rem,18vw,20rem) }
-  .pw-rail nav a { font-size:1.12rem; min-height:3.1rem }
+  .pw-rail nav a { min-height:3.1rem }
 }
 @media(max-width:1199px) {
   .pw-steps { grid-template-columns:repeat(2,minmax(0,1fr)) }
@@ -242,7 +242,7 @@
   .pw-home > header > div { gap:.4rem; justify-content:center }
   .pw-home > header > div > div:last-child { flex-wrap:wrap; justify-content:center }
   .pw-home > header { position:relative }
-  .pw-hero-copy h1 { font-size:clamp(2rem,9.5vw,3rem) }
+  .pw-hero-copy h1 { font-size:clamp(2rem,8.5vw,2.5rem) }
   .pw-hero-copy > .pw-paths > button { flex:1; padding-inline:.5rem }
   .pw-steps { grid-template-columns:1fr }
 
@@ -255,7 +255,7 @@
   .pw-campus,.pw-control > header { padding:1.2rem 1rem 6.5rem; min-height:0 }
   .pw-campus::before,.pw-control > header::before { inset:auto 0 0; width:100%; height:6.5rem; mask-image:linear-gradient(transparent,black 38%) }
   .pw-campus > :is(h2,div,p),.pw-control > header > div:first-child { max-width:100% }
-  .pw-control > header h1,.pw-campus > h2 { font-size:2.05rem }
+  .pw-control > header h1,.pw-campus > h2 { font-size:1.625rem }
   .pw-control > header > div:first-child p,.pw-campus > p { font-size:1rem }
   #portal-main:has(.pw-al-overview),.pw-admin main:has(.pw-control) { padding-inline:3% }
   .pw-control .pw-modules { grid-template-columns:1fr }
@@ -274,7 +274,7 @@
 /* Landing page tools */
 .pw-block, .pw-reader { margin-block: 2rem; scroll-margin-top: 8rem; color: var(--ink) }
 .pw-title, .pw-reader h2, .pw-card h3 {
-  font: 700 clamp(1.75rem, 4vw, 3rem)/1.13 var(--display);
+  font: 700 clamp(1.5rem, 2.65vw, 2.125rem)/1.13 var(--display);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -298,7 +298,7 @@
   background:url('/roo/meadow.webp') center bottom/100% 100% no-repeat;
   clip-path:polygon(0 0,7% 0,8% 53%,28% 76%,30% 42%,87% 27%,93% 0,100% 0,100% 100%,0 100%);
 }
-.pw-cutoff-hint p { border-left:1px solid #abbf8d; padding:.6em 0 .6em 3%; font-size:clamp(1rem,2vw,1.55rem) }
+.pw-cutoff-hint p { border-left:1px solid #abbf8d; padding:.6em 0 .6em 3%; font-size:clamp(1rem,1.4vw,1.125rem) }
 .pw-journeys { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.25rem }
 .pw-card { display:flex; flex-direction:column; padding-bottom:1.25rem; text-align:center }
 .pw-landscape { position:relative; aspect-ratio:582/161; text-align:left; isolation:isolate }
@@ -309,13 +309,13 @@
 .pw-card:last-child .pw-landscape::before { background-image:url('/roo/campus.webp') }
 .pw-landscape span {
   display:inline-block; margin:4%; border-radius:.7rem; padding:.35em .8em;
-  font-size:clamp(1rem,2vw,1.45rem); font-weight:700; background:var(--pine); color:white;
+  font-size:clamp(.9375rem,1.2vw,1rem); font-weight:700; background:var(--pine); color:white;
 }
 .pw-card:last-child span, .pw-reader button { background:var(--gold); color:var(--ink) }
-.pw-card h3 { flex:1; align-content:center; padding:1.15rem; font-size:clamp(1.65rem,3.1vw,2.45rem) }
+.pw-card h3 { flex:1; align-content:center; padding:1.15rem; font-size:clamp(1.375rem,2vw,1.75rem) }
 .pw-card button, .pw-reader button {
   display:flex; align-items:center; justify-content:center; gap:.5rem; padding:.7em 1em; min-height:48px;
-  border-radius:.8rem; font-size:clamp(1rem,1.8vw,1.3rem); font-weight:700; cursor:pointer;
+  border-radius:.8rem; font-size:clamp(1rem,1.2vw,1.0625rem); font-weight:700; cursor:pointer;
 }
 .pw-card button { margin:0 4%; background:var(--pine); color:white }
 .pw-home :is(.pw-card,.pw-reader) button:hover { filter:brightness(1.12) }
@@ -331,7 +331,7 @@
   display:block; align-self:end; width:100%; height:auto; aspect-ratio:427 / 276; pointer-events:none;
   mask-image:linear-gradient(to right, transparent, black 5%);
 }
-.pw-reader p { font-size:clamp(1rem,1.9vw,1.45rem); margin:.5rem 0 1.2rem }
+.pw-reader p { font-size:clamp(1rem,1.35vw,1.125rem); margin:.5rem 0 1.2rem }
 @media (max-width: 700px) {
   .pw-journeys { grid-template-columns:1fr }
   .pw-cutoff-hint { flex-direction:column; text-align:center; padding-block:.6rem 2.4rem }
@@ -719,7 +719,7 @@
   .pw-campus { padding:1.25rem 1rem calc(1.25rem + 29cqi); min-height:0 }
   .pw-campus::before { inset:auto 0 0; width:100%; height:29cqi; mask-image:linear-gradient(transparent,black 42%) }
   .pw-campus > :is(h2,p,div) { max-width:100% }
-  .pw-campus > h2 { font-size:1.8rem }
+  .pw-campus > h2 { font-size:1.625rem }
   .pw-campus > p { font-size:1rem }
 }
 
@@ -739,9 +739,13 @@
   --font-heading: var(--font-sans);
   --font-mono: var(--font-sans);
   --text-xs: .8125rem;
-  --text-sm: .9375rem;
+  --text-sm: .875rem;
   --text-base: 1rem;
   --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.75rem;
+  --text-4xl: 2rem;
   font-family: var(--font-sans);
 }
 :is([data-portal-theme="blue"],[data-portal-theme="teal"]) #portal-main :is(h1,h2,h3,h4) {
@@ -761,8 +765,8 @@
   margin:0; border:1px solid var(--line); border-radius:1rem; overflow:hidden;
   display:flex; flex-direction:column; justify-content:center; padding-inline:clamp(1rem,2cqi,2rem);
 }
-.pw-campus > h2 { font-size:clamp(1.8rem,3.65cqi,3.5rem); line-height:1.1 }
-.pw-campus > p { font-size:clamp(1rem,1.35cqi,1.25rem) }
+.pw-campus > h2 { font-size:clamp(1.625rem,2.8cqi,2.25rem); line-height:1.1 }
+.pw-campus > p { font-size:clamp(1rem,1.25cqi,1.0625rem) }
 .pw-dashboard-stats { display:grid; gap:1rem; grid-template-columns:minmax(0,1fr) }
 .pw-stat {
   display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:subgrid; grid-row:span 3;
@@ -774,13 +778,13 @@
   grid-row:1/4; width:clamp(2.6rem,4.6cqi,4.25rem); aspect-ratio:1; height:auto;
   padding:clamp(.5rem,1cqi,1rem); background:#e6eadb; color:var(--pine); border-radius:.85rem;
 }
-.pw-stat strong { font-size:clamp(1.8rem,2.65cqi,2.6rem); letter-spacing:-.035em; line-height:1.14 }
+.pw-stat strong { font-size:clamp(1.5rem,2.35cqi,2rem); letter-spacing:-.035em; line-height:1.14 }
 .pw-saved-list { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)) }
 .pw-al-overview :is(.pw-dashboard-row > div,.pw-dashboard-saved,.pw-dashboard-universities) { border-color:var(--line) }
-.pw-dashboard-row h3 { font-size:clamp(1.125rem,1.7cqi,1.55rem); line-height:1.25 }
+.pw-dashboard-row h3 { font-size:clamp(1.125rem,1.5cqi,1.25rem); line-height:1.25 }
 .pw-snapshot-course > :last-child { font-size:1rem }
 @container (width < 45rem) {
-  .pw-campus > h2 { font-size:1.8rem }
+  .pw-campus > h2 { font-size:1.625rem }
   .pw-campus > p { font-size:1rem }
 }
 .pw-dashboard-loading .pw-roo-loader { background:transparent; padding:1rem; font-size:1rem }
