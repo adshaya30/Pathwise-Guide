@@ -9,6 +9,7 @@ import {
   Bookmark,
   ArrowRight,
   Calculator,
+  BookOpen,
   FileText,
   BarChart3,
   Pencil,
@@ -38,28 +39,28 @@ export const AlOverviewPage: FC = () => {
   const quickStats = hasResult
     ? [
         {
-          label: 'Calculated Z-Score',
+          label: 'Z-Score',
           value: studentZ.toFixed(4),
-          desc: `District: ${district}`,
+          desc: district,
           icon: Calculator,
         },
         {
-          label: 'Eligible Degree Programs',
+          label: 'Eligible programs',
           value: String(counts.eligible),
-          desc: `Based on ${examYear} cutoffs`,
+          desc: `${examYear} cutoffs`,
           icon: CheckCircle2,
         },
         {
-          label: 'Participating Universities',
+          label: 'Universities',
           value: String(byUniversity.length),
-          desc: 'Universities with matched courses',
+          desc: 'With matching courses',
           icon: Building2,
         },
         {
-          label: 'Courses Evaluated',
+          label: 'Courses evaluated',
           value: String(counts.all),
-          desc: `${counts.needsReview} need aptitude`,
-          icon: Bookmark,
+          desc: `${counts.needsReview} ${counts.needsReview === 1 ? 'needs an aptitude test' : 'need aptitude tests'}`,
+          icon: BookOpen,
         },
       ]
     : [];
@@ -245,7 +246,7 @@ export const AlOverviewPage: FC = () => {
 
   return (
     <AfterAlLayout title="Dashboard" subtitle="Your After A/L overview — matched degrees, universities, and eligibility at a glance.">
-      <div className="pw-al-overview space-y-6">
+      <div className="pw-al-overview">
         {isLoading ? (
           <DashboardSkeleton />
         ) : !hasResult ? (
@@ -254,33 +255,21 @@ export const AlOverviewPage: FC = () => {
           <>
             {campusBanner}
 
-            <div className="pw-dashboard-stats grid grid-cols-1 gap-5">
-              {quickStats.map((stat) => {
-                const Icon = stat.icon;
-                return (
-                  <div
-                    key={stat.label}
-                    className="bg-[#fffaf0] rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all group flex flex-col justify-between"
-                  >
-                    <div className="flex flex-wrap gap-2 items-center justify-between mb-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{stat.label}</span>
-                      <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-(--pine)/10 text-(--pine) group-hover:bg-(--pine) group-hover:text-white group-hover:scale-105 transition-all shadow-2xs">
-                        <Icon className="w-5 h-5 stroke-[2.2]" />
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-3xl font-extrabold text-slate-900 font-heading tracking-tight">{stat.value}</div>
-                      <p className="text-xs text-slate-400 mt-1 font-medium">{stat.desc}</p>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="pw-dashboard-stats">
+              {quickStats.map(({ label, value, desc, icon: Icon }) => (
+                <div key={label} className="pw-stat">
+                  <Icon aria-hidden="true" />
+                  <span className="font-semibold text-sm">{label}</span>
+                  <strong className="tabular-nums">{value}</strong>
+                  <span className="text-xs text-slate-500">{desc}</span>
+                </div>
+              ))}
             </div>
 
-            {/* A/L Results, Z-Score Snapshot & Saved Courses Cards Section */}
+            {/* A/L Results, Z-Score Snapshot Cards Section */}
             <div className="pw-dashboard-row">
               {/* Left Column: My A/L Results Card */}
-              <div className="min-w-0 flex flex-col bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-5 group">
+              <div className="min-w-0 flex flex-col bg-[#fffaf0] rounded-2xl p-6 md:p-7 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-3 group">
                 <div className="flex flex-wrap gap-2 items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-xl bg-(--pine)/10 text-(--pine) flex items-center justify-center shadow-2xs group-hover:bg-(--pine) group-hover:text-white transition-colors">
@@ -288,8 +277,7 @@ export const AlOverviewPage: FC = () => {
                     </div>
                     <div>
                       <h3 className="font-extrabold text-slate-900 text-lg font-heading group-hover:text-(--pine) transition-colors">My A/L Results</h3>
-                      <p className="text-xs text-slate-400 font-normal">Registered exam profile</p>
-                    </div>
+                          </div>
                   </div>
                   <button
                     onClick={() => navigate('/after-al/results')}
@@ -310,7 +298,7 @@ export const AlOverviewPage: FC = () => {
                 {/* Subject Grade Rows */}
                 <div className="pw-grade-list divide-y divide-slate-100">
                   {subjectsList.map((subj, i) => (
-                    <div key={i} className="py-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center">
+                    <div key={i} className="py-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center">
                       <div className="text-sm font-semibold text-slate-800">
                         <span>{subj.name}</span>
                         {subj.isOptional && (
@@ -350,126 +338,123 @@ export const AlOverviewPage: FC = () => {
                 </div>
               </div>
 
-              {/* Right Column: Z-Score Snapshot & Saved Courses Cards */}
-              <div className="grid min-w-0 gap-5 content-stretch">
-                {/* Z-Score Snapshot Card */}
-                <div className="bg-[#fffaf0] rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-3 group">
+              {/* Z-Score Snapshot Card */}
+              <div className="flex flex-col min-w-0 bg-[#fffaf0] rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-3 group">
+                <div
+                  onClick={() => navigate('/after-al/zscore')}
+                  className="flex flex-wrap gap-2 items-center justify-between cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-xl bg-(--pine)/10 text-(--pine) flex items-center justify-center shadow-2xs group-hover:bg-(--pine) group-hover:text-white transition-colors">
+                      <TrendingUp className="w-5 h-5 stroke-[2.2]" />
+                    </div>
+                    <h3 className="font-extrabold text-slate-900 text-lg font-heading group-hover:text-(--pine) transition-colors">
+                      Z-Score Snapshot
+                    </h3>
+                  </div>
+                  <div className="text-xs font-bold text-(--pine) flex items-center gap-1 group-hover:underline">
+                    <span>View all</span>
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </div>
+
+                {topSnapshotCourses.length > 0 ? (
+                  <div className="grid flex-1 auto-rows-fr divide-y divide-slate-100">
+                    {topSnapshotCourses.map((item) => (
+                      <div
+                        key={item.id}
+                        onClick={() => navigate('/after-al/zscore')}
+                        className="pw-snapshot-course grid grid-cols-[minmax(0,1fr)_auto] content-center items-start gap-3 text-sm group/item cursor-pointer hover:bg-slate-50/80 py-2 transition-colors"
+                      >
+                        <div className="min-w-0 wrap-anywhere">
+                          <span className="block font-bold text-slate-900">{item.degree}</span>
+                          <span className="text-slate-500 font-medium">{item.uniCode}</span>
+                          <span className="text-slate-300 mx-1.5">·</span>
+                          <span className="text-slate-400 font-normal">{item.location}</span>
+                        </div>
+                        <div className="text-(--pine) font-bold tabular-nums text-sm whitespace-nowrap text-right">
+                          {item.cutoff.toFixed(4)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
                   <div
                     onClick={() => navigate('/after-al/zscore')}
-                    className="flex flex-wrap gap-2 items-center justify-between cursor-pointer"
+                    className="py-4 text-center text-slate-400 text-xs cursor-pointer hover:text-(--pine)"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-xl bg-(--pine)/10 text-(--pine) flex items-center justify-center shadow-2xs group-hover:bg-(--pine) group-hover:text-white transition-colors">
-                        <TrendingUp className="w-5 h-5 stroke-[2.2]" />
-                      </div>
-                      <h3 className="font-extrabold text-slate-900 text-lg font-heading group-hover:text-(--pine) transition-colors">
-                        Z-Score Snapshot
-                      </h3>
-                    </div>
-                    <div className="text-xs font-bold text-(--pine) flex items-center gap-1 group-hover:underline">
-                      <span>View all</span>
-                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                    </div>
+                    No course cutoff data available. Click to view all Z-Score Info.
                   </div>
-
-                  {topSnapshotCourses.length > 0 ? (
-                    <div className="divide-y divide-slate-100">
-                      {topSnapshotCourses.map((item) => (
-                        <div
-                          key={item.id}
-                          onClick={() => navigate('/after-al/zscore')}
-                          className="pw-snapshot-course grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 text-sm group/item cursor-pointer hover:bg-slate-50/80 py-2 transition-colors"
-                        >
-                          <div className="min-w-0 wrap-anywhere">
-                            <span className="block font-bold text-slate-900">{item.degree}</span>
-                            <span className="text-slate-500 font-medium">{item.uniCode}</span>
-                            <span className="text-slate-300 mx-1.5">·</span>
-                            <span className="text-slate-400 font-normal">{item.location}</span>
-                          </div>
-                          <div className="text-(--pine) font-bold tabular-nums text-sm whitespace-nowrap text-right">
-                            {item.cutoff.toFixed(4)}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div
-                      onClick={() => navigate('/after-al/zscore')}
-                      className="py-4 text-center text-slate-400 text-xs cursor-pointer hover:text-(--pine)"
-                    >
-                      No course cutoff data available. Click to view all Z-Score Info.
-                    </div>
-                  )}
-                </div>
-
-                {/* Saved Courses Card */}
-                <div className="bg-[#fffaf0] rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-3 group">
-                  <div
-                    onClick={() => navigate('/after-al/saved')}
-                    className="flex flex-wrap gap-2 items-center justify-between cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-xl bg-(--pine)/10 text-(--pine) flex items-center justify-center shadow-2xs group-hover:bg-(--pine) group-hover:text-white transition-colors">
-                        <Bookmark className="w-5 h-5 stroke-[2.2]" />
-                      </div>
-                      <h3 className="font-extrabold text-slate-900 text-lg font-heading group-hover:text-(--pine) transition-colors">
-                        Saved Courses
-                      </h3>
-                    </div>
-                    <span className="text-xs text-slate-400 font-bold">{savedCount} saved</span>
-                  </div>
-
-                  {savedItems.length > 0 ? (
-                    <div className="divide-y divide-slate-100">
-                      {savedItems.slice(0, 3).map((item) => {
-                        const uniCode = getUniversityCode(item.university);
-                        return (
-                          <div
-                            key={item.id}
-                            onClick={() => navigate('/after-al/saved')}
-                            className="py-3 flex items-start gap-3 hover:bg-slate-50/60 transition-colors rounded-xl px-2 -mx-2 cursor-pointer group/item"
-                          >
-                            <div className="w-7 h-7 rounded-lg bg-(--pine)/10 text-(--pine) flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                              <Bookmark className="w-3.5 h-3.5" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="font-bold text-slate-900 text-sm wrap-anywhere group-hover/item:text-(--pine) transition-colors">
-                                {item.courseName} <span className="font-normal text-slate-400">—</span> {uniCode}
-                              </div>
-                              <div className="text-xs text-slate-400 mt-0.5">
-                                <span
-                                  className={
-                                    item.status === 'Eligible'
-                                      ? 'text-emerald-600 font-semibold'
-                                      : item.status === 'Needs review'
-                                      ? 'text-amber-600 font-semibold'
-                                      : 'text-slate-500'
-                                  }
-                                >
-                                  {item.status === 'Needs review' ? 'Needs Aptitude' : item.status}
-                                </span>
-                                <span className="mx-1.5">·</span>
-                                <span>Saved recently</span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="py-2 text-center text-slate-400 text-xs space-y-1">
-                      <p>No saved courses yet.</p>
-                      <button
-                        onClick={() => navigate('/after-al/courses')}
-                        className="text-xs font-bold text-(--pine) hover:underline cursor-pointer"
-                      >
-                        Browse University Courses
-                      </button>
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
             </div>
+
+              {/* Saved Courses Card */}
+              <div className="pw-dashboard-saved bg-[#fffaf0] rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-(--pine)/40 transition-all space-y-3 group">
+                <div
+                  onClick={() => navigate('/after-al/saved')}
+                  className="flex flex-wrap gap-2 items-center justify-between cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-xl bg-(--pine)/10 text-(--pine) flex items-center justify-center shadow-2xs group-hover:bg-(--pine) group-hover:text-white transition-colors">
+                      <Bookmark className="w-5 h-5 stroke-[2.2]" />
+                    </div>
+                    <h3 className="font-extrabold text-slate-900 text-lg font-heading group-hover:text-(--pine) transition-colors">
+                      Saved Courses
+                    </h3>
+                  </div>
+                  <span className="text-xs text-slate-400 font-bold">{savedCount} saved</span>
+                </div>
+
+                {savedItems.length > 0 ? (
+                  <div className="pw-saved-list">
+                    {savedItems.slice(0, 3).map((item) => {
+                      const uniCode = getUniversityCode(item.university);
+                      return (
+                        <div
+                          key={item.id}
+                          onClick={() => navigate('/after-al/saved')}
+                          className="py-3 flex items-start gap-3 hover:bg-slate-50/60 transition-colors rounded-xl px-2 -mx-2 cursor-pointer group/item"
+                        >
+                          <div className="w-7 h-7 rounded-lg bg-(--pine)/10 text-(--pine) flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+                            <Bookmark className="w-3.5 h-3.5" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-slate-900 text-sm wrap-anywhere group-hover/item:text-(--pine) transition-colors">
+                              {item.courseName} <span className="font-normal text-slate-400">—</span> {uniCode}
+                            </div>
+                            <div className="text-xs text-slate-400 mt-0.5">
+                              <span
+                                className={
+                                  item.status === 'Eligible'
+                                    ? 'text-emerald-600 font-semibold'
+                                    : item.status === 'Needs review'
+                                    ? 'text-amber-600 font-semibold'
+                                    : 'text-slate-500'
+                                }
+                              >
+                                {item.status === 'Needs review' ? 'Needs Aptitude' : item.status}
+                              </span>
+                              <span className="mx-1.5">·</span>
+                              <span>Saved recently</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="py-2 text-center text-slate-400 text-xs space-y-1">
+                    <p>No saved courses yet.</p>
+                    <button
+                      onClick={() => navigate('/after-al/courses')}
+                      className="text-xs font-bold text-(--pine) hover:underline cursor-pointer"
+                    >
+                      Browse University Courses
+                    </button>
+                  </div>
+                )}
+              </div>
 
             {/* Row 2: Eligibility Overview & Compare Courses Cards */}
             <div className="pw-dashboard-row">

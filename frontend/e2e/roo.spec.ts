@@ -331,6 +331,15 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
         : right.top >= left.bottom;
       return aligned && row.scrollWidth <= row.clientWidth + 1;
     }), width === 1440)).toBe(true);
+    const edges = await main.locator('.pw-al-overview > *').evaluateAll(nodes => nodes.map(node => {
+      const { left, right } = node.getBoundingClientRect();
+      return [left, right];
+    }));
+    for (const [left, right] of edges) {
+      expect(Math.abs(left - edges[0][0])).toBeLessThan(1);
+      expect(Math.abs(right - edges[0][1])).toBeLessThan(1);
+    }
+    await testInfo.attach('overview-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
     const scores = await main.locator('.pw-snapshot-course').evaluateAll(nodes => nodes.map(row => {
       const [name, score] = Array.from(row.children, el => el.getBoundingClientRect());
       return [score.right, score.top - name.top];
@@ -340,7 +349,9 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
       expect(Math.abs(delta)).toBeLessThan(1);
     }
     if (width === 1440) {
-      expect(await rows.first().evaluate(el => el.clientWidth)).toBeLessThanOrEqual(1040);
+      const positions = await main.locator('.pw-stat strong').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
+      expect(positions).toHaveLength(4);
+      expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(1);
       const heights = await main.locator('.pw-grade-list > div, .pw-compare-slots > div')
         .evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().height));
       expect(heights).toHaveLength(5);
@@ -388,7 +399,7 @@ test('Dashboard loading uses the campus banner and the same card widths', async 
       await expect(banner).toHaveCSS('background-image', 'none');
       await expect(banner).toHaveCSS('background-color', 'rgb(255, 241, 217)');
       expect(await banner.evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('results.webp');
-      expect(await loading.locator('.pw-dashboard-stats').evaluate(el => el.clientWidth)).toBeLessThanOrEqual(1040);
+      expect(await loading.locator('.pw-dashboard-stats').evaluate(el => el.offsetWidth)).toBe(await banner.evaluate(el => el.offsetWidth));
       expect(await loading.locator('.pw-dashboard-row').evaluateAll(rows => rows.every(row => row.scrollWidth <= row.clientWidth + 1))).toBe(true);
       expect(await banner.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width + 1);
       await testInfo.attach('loading-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });

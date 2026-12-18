@@ -137,7 +137,7 @@
 .pw-admin .pw-rail > div:first-child > div { gap:.45rem }
 [data-portal-theme] header { background:#fffaed; border-color:#e4d9bf }
 [data-portal-theme] header [aria-current] { color:var(--pine) }
-#portal-main:has(.pw-al-overview),.pw-admin main:has(.pw-control) { padding:0 1.2% 5rem; max-width:1650px }
+.pw-admin main:has(.pw-control) { padding:0 1.2% 5rem; max-width:1650px }
 .pw-campus,.pw-control > header {
   position:relative; isolation:isolate; background:#fff1d9; padding:2rem 1.6%;
   margin-inline:-1.25%; border:0; border-radius:0; box-shadow:none;
@@ -758,14 +758,37 @@
 [data-portal-theme="blue"] #portal-main :is(input,select):enabled:hover { border-color:var(--pine) }
 [data-portal-theme="blue"] #portal-main button:focus-visible { outline:2px solid var(--pine); outline-offset:2px }
 
-/* Keep dashboard content aligned while the campus artwork spans the portal. */
-.pw-dashboard-loading .pw-roo-loader { background:transparent; padding:1rem; font-size:1rem }
-:is(.pw-al-overview,.pw-dashboard-loading) > :is(.pw-dashboard-stats,.pw-dashboard-row,.pw-dashboard-universities) {
-  width:min(100%,65rem);
-  margin-inline:auto;
+/* Dashboard banner, statistics and cards share one responsive gutter. */
+#portal-main:has(.pw-al-overview) { max-width:1650px; padding:clamp(.8rem,1.75vw,2rem) clamp(.8rem,1.75vw,2rem) 5rem }
+.pw-al-overview,.pw-dashboard-loading { display:grid; grid-template-columns:minmax(0,1fr); gap:1.25rem }
+.pw-al-overview .pw-campus {
+  margin:0; border:1px solid var(--line); border-radius:1rem; overflow:hidden;
+  display:flex; flex-direction:column; justify-content:center; padding-inline:clamp(1rem,2cqi,2rem);
 }
-.pw-dashboard-row > div, .pw-dashboard-row > .grid > div { padding:1.25rem }
-.pw-dashboard-row > .grid { padding:0 }
+.pw-campus > h2 { font-size:clamp(1.8rem,3.65cqi,3.5rem); line-height:1.1 }
+.pw-campus > p { font-size:clamp(1rem,1.35cqi,1.25rem) }
+.pw-dashboard-stats { display:grid; gap:1rem; grid-template-columns:minmax(0,1fr) }
+.pw-stat {
+  display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:subgrid; grid-row:span 3;
+  column-gap:clamp(.65rem,1.35cqi,1.5rem); row-gap:.3rem; align-items:center;
+  padding:clamp(.875rem,1.45cqi,1.5rem); background:#fffaf0; color:var(--ink);
+  border:1px solid var(--line); border-radius:1rem; overflow-wrap:anywhere;
+}
+.pw-stat > :is(svg,.pw-stat-icon) {
+  grid-row:1/4; width:clamp(2.6rem,4.6cqi,4.25rem); aspect-ratio:1; height:auto;
+  padding:clamp(.5rem,1cqi,1rem); background:#e6eadb; color:var(--pine); border-radius:.85rem;
+}
+.pw-stat strong { font-size:clamp(1.8rem,2.65cqi,2.6rem); letter-spacing:-.035em; line-height:1.14 }
+.pw-saved-list { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)) }
+.pw-al-overview :is(.pw-dashboard-row > div,.pw-dashboard-saved,.pw-dashboard-universities) { border-color:var(--line) }
+.pw-dashboard-row h3 { font-size:clamp(1.125rem,1.7cqi,1.55rem); line-height:1.25 }
+.pw-snapshot-course > :last-child { font-size:1rem }
+@container (width < 45rem) {
+  .pw-campus > h2 { font-size:1.8rem }
+  .pw-campus > p { font-size:1rem }
+}
+.pw-dashboard-loading .pw-roo-loader { background:transparent; padding:1rem; font-size:1rem }
+.pw-dashboard-row > div { padding:1.25rem }
 .pw-dashboard-row .pw-grade-list { display:grid; align-content:center; flex:1 }
 .pw-compare-slots { display:grid; min-height:5.5rem; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem }
 @container (max-width: 24rem) {
@@ -781,11 +804,10 @@
 }
 .pw-university-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)) }
 @container (min-width: 56rem) {
-  .pw-dashboard-row { grid-template-columns:minmax(0,7fr) minmax(0,5fr) }
+  .pw-dashboard-row { grid-template-columns:minmax(0,52fr) minmax(0,48fr) }
 }
 @container (max-width: 35rem) {
-  .pw-dashboard-row > div, .pw-dashboard-row > .grid > div { padding:1rem }
-  .pw-dashboard-row > .grid { padding:0 }
+  .pw-dashboard-row > div { padding:1rem }
   .pw-evaluation { flex-direction:column; gap:.5rem }
   .pw-evaluation > span { margin-inline-start:1.35rem }
 }
