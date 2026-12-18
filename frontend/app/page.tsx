@@ -1,7 +1,6 @@
 'use client';
 
 import { Header } from '@/components/landing/Header';
-import { PwaInstallButton } from '@/components/common/PwaInstall';
 import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
 import { JourneySection } from '@/components/landing/JourneySection';
 import { AISection } from '@/components/landing/AISection';
@@ -28,7 +27,7 @@ export default function LandingPage() {
               {t('landing.heroSubtitle')}
             </p>
 
-            <div className="pw-paths flex flex-wrap justify-center items-center gap-3 sm:gap-4 mb-6">
+            <div className="pw-paths flex flex-wrap justify-center items-center gap-3 sm:gap-4">
               <button
                 type="button"
                 onClick={() => navigateWithAuth('/before-al')}
@@ -44,12 +43,6 @@ export default function LandingPage() {
                 {t('landing.afterAlBtn', 'After A/L')}
               </button>
             </div>
-
-            <PwaInstallButton />
-
-            <p className="text-sm text-secondary/80 font-medium">
-              {t('landing.trustedByStudents')}
-            </p>
           </div>
           <div aria-hidden="true" className="pw-hero-art" />
         </section>
