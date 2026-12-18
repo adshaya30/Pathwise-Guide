@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Building2, CheckCircle2 } from 'lucide-react';
+import { RooLoader } from '@/components/common/RooLoader';
+import { Building2, CheckCircle2 } from 'lucide-react';
 import { afterAlApiService, type CutoffItem } from '@/services/afterAlApiService';
 import { InputField } from '@/components/InputField';
 import { SelectField } from '@/components/SelectField';
@@ -202,10 +203,7 @@ export const UgcCutoffExplorerSection: FC = () => {
       {isSelectionComplete && (
         <div className="mt-6 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           {loading ? (
-            <div className="py-16 flex flex-col items-center justify-center text-slate-400">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
-              <p className="text-sm font-medium">Fetching official UGC cut-off records for {selectedDistrict}...</p>
-            </div>
+            <RooLoader label={`Fetching official UGC cut-off records for ${selectedDistrict}...`} />
           ) : filteredCutoffs.length === 0 ? (
             <div className="py-16 text-center px-4">
               <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">

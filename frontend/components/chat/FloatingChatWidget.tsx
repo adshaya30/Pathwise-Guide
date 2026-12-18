@@ -6,9 +6,9 @@ import {
   X,
   Send,
   Paperclip,
-  Loader2,
   RotateCcw,
 } from 'lucide-react';
+import { RooLoader } from '@/components/common/RooLoader';
 import { ChatMessageContent } from './ChatMessageContent';
 import { chatApiService, type ChatMessageData } from '@/services/chatApiService';
 import { afterAlApiService, type AlResultResponse } from '@/services/afterAlApiService';
@@ -396,19 +396,7 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
 
             {/* Typing Loader - only show while waiting for response to start streaming */}
             {loading && !messages.some((m, idx) => idx === messages.length - 1 && m.sender === 'AI' && m.content.length > 0) && (
-              <div className="flex items-start gap-2.5 animate-in fade-in duration-150">
-                <div className="pw-advisor-face w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center">
-                  <img
-                    src={avatarSrc}
-                    alt="Roo"
-                    className="pw-roo object-contain"
-                  />
-                </div>
-                <div className="flex items-center gap-2 pw-advisor-reply p-3 rounded-2xl rounded-tl-xs text-slate-600 shadow-2xs">
-                  <Loader2 className={`w-4 h-4 animate-spin text-[var(--pine)]`} />
-                  <span className="text-xs font-medium">Thinking...</span>
-                </div>
-              </div>
+              <RooLoader size="chat" label="Thinking..." />
             )}
 
             {/* Suggested Follow-ups */}
