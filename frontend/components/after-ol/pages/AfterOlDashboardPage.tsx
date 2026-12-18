@@ -1,210 +1,193 @@
 'use client';
 
-import type { FC } from 'react';
-import { Link, useNavigate } from '@/lib/routerCompat';
-import { Target, Compass, BookOpen, GraduationCap, Landmark, Sparkles, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { useState, useSyncExternalStore, type FC } from 'react';
+import { Link } from '@/lib/routerCompat';
+import { ArrowRight, Binoculars, BookOpen, Bookmark, ChevronRight, GraduationCap, Layers, Sparkles, Target } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { AfterOlLayout } from '../AfterOlLayout';
 import { useAuth } from '@/context/AuthContext';
+import { useSavedCourses } from '@/hooks/useSavedCourses';
+import { useAcademicCourses, useAcademicStreams } from '@/hooks/queries/useAfterOlQueries';
+import { getCourseTranslation, getStreamTranslation } from '@/utils/translationHelpers';
+
+interface Journey {
+  startingPoint: string;
+  courseCode: string;
+  courseName: string;
+  stream: string;
+  subjects: string[];
+}
+
+const emptyJourney: Journey = { startingPoint: '', courseCode: '', courseName: '', stream: '', subjects: [] };
+const emptySnapshot = JSON.stringify(emptyJourney);
+function readJourney() {
+  try {
+    const stored = localStorage.getItem('pathwise_ol_selected_subjects');
+    let subjects: string[] = [];
+    try {
+      const parsed: unknown = JSON.parse(stored || '[]');
+      if (Array.isArray(parsed)) subjects = parsed.filter((value): value is string => typeof value === 'string' && !!value.trim());
+    } catch { /* Ignore invalid stored selections. */ }
+    return JSON.stringify({
+      startingPoint: localStorage.getItem('pathwise_ol_starting_point') || '',
+      courseCode: localStorage.getItem('pathwise_ol_selected_course_code') || '',
+      courseName: localStorage.getItem('pathwise_ol_selected_course_name') || '',
+      stream: localStorage.getItem('pathwise_ol_selected_stream') || '',
+      subjects: [...new Set(subjects)].slice(0, 3),
+    });
+  } catch {
+    return emptySnapshot;
+  }
+}
+
+function subscribeJourney(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener('focus', callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener('focus', callback);
+  };
+}
+
+const panel = 'rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs';
+const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0D645B] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#084C45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700';
+const outlineButton = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#0D645B] px-4 py-2 text-sm font-semibold text-[#0D645B] transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700';
 
 export const AfterOlDashboardPage: FC = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const { t } = useTranslation();
+  const { savedCount, isLoading: savedLoading, error: savedError } = useSavedCourses();
+  const snapshot = useSyncExternalStore(subscribeJourney, readJourney, () => emptySnapshot);
+  const journey: Journey = JSON.parse(snapshot);
+  const [whatIfStream, setWhatIfStream] = useState('');
+  const { data: streams, isPending: streamsLoading, isError: streamsError } = useAcademicStreams();
+  const hasCareer = journey.startingPoint !== 'interests' && Boolean(journey.courseCode || journey.courseName);
+  const { data: courses } = useAcademicCourses(hasCareer && Boolean(journey.courseCode));
+  const chosenCourse = courses?.find(course => course.code === journey.courseCode);
+  const career = hasCareer ? getCourseTranslation(chosenCourse?.name || journey.courseName, t) : '';
+  const stream = getStreamTranslation(journey.stream, t);
+  const selectedCount = journey.subjects.length;
+  const d = (key: string, fallback: string) => t('afterOl.dashboard.' + key, fallback);
+  const notSelected = d('notSelected', 'Not selected');
+  const careerHref = '/before-al/career';
+  const interestsHref = '/before-al/interest';
+  const subjectHref = journey.courseCode && hasCareer
+    ? '/before-al/streams-and-subjects?' + new URLSearchParams({ courseCode: journey.courseCode }).toString()
+    : careerHref;
+  const coursesParams = new URLSearchParams({ stream: journey.stream, subjects: journey.subjects.join(',') });
+  if (hasCareer && journey.courseCode) coursesParams.set('courseCode', journey.courseCode);
+  else coursesParams.set('explore', '1');
+  const coursesHref = '/before-al/course?' + coursesParams.toString();
+  const continueHref = journey.stream && selectedCount === 3 ? coursesHref
+    : hasCareer ? subjectHref : journey.startingPoint === 'interests' ? interestsHref : careerHref;
+  const whatIfHref = '/before-al/course?' + new URLSearchParams({ stream: whatIfStream, explore: '1' }).toString();
+  const savedLabel = savedError ? d('unavailable', 'Unavailable') : savedLoading ? '…' : String(savedCount);
+  const planRows = [
+    { Icon: Target, label: d('careerGoal', 'Career goal'), value: career || notSelected },
+    { Icon: Layers, label: d('stream', 'Stream'), value: stream || notSelected },
+    { Icon: BookOpen, label: d('subjects', 'Subjects'), value: t('afterOl.dashboard.subjectsSelected', { count: selectedCount, defaultValue: '{{count}} selected' }) },
+    { Icon: Bookmark, label: t('nav.savedCourses', 'Saved Courses'), value: savedLabel },
+  ];
+  const roadmap = [
+    { Icon: Target, label: career || d('chooseCareer', 'Choose career'), href: careerHref },
+    { Icon: Layers, label: stream || d('chooseStream', 'Choose stream'), href: hasCareer ? subjectHref : interestsHref },
+    { Icon: BookOpen, label: d('threeSubjects', '3 A/L Subjects'), href: hasCareer ? subjectHref : interestsHref },
+    { Icon: GraduationCap, label: d('exploreDegrees', 'Explore Degrees'), href: journey.stream && selectedCount === 3 ? coursesHref : continueHref },
+  ];
+  const displayName = user?.fullName?.trim().split(/\s+/)[0];
 
   return (
-    <AfterOlLayout
-      title="O/L Pathways Dashboard"
-      subtitle="Map your career goals to A/L streams, subjects, and Sri Lankan state university degrees."
-    >
-      <div className="space-y-8 font-sans">
-        {/* Welcome Banner */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0D645B] via-[#0F766E] to-[#115E59] p-8 md:p-10 text-white shadow-md">
-          <div className="relative z-10 max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-semibold uppercase tracking-wider mb-4 text-teal-100">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Exploration Active</span>
+    <AfterOlLayout title={t('nav.dashboard', 'Dashboard')}>
+      <div className="space-y-5 font-sans">
+        <header>
+          <h1 className="font-heading text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{d('title', 'Plan your A/L journey')}</h1>
+          <p className="mt-1 text-sm text-slate-600 sm:text-base">{d('subtitle', 'Explore the pathways that fit your future.')}</p>
+        </header>
+
+        <div className="grid gap-5 xl:grid-cols-[1.8fr_1fr]">
+          <section className="relative isolate flex min-h-[240px] flex-col justify-center overflow-hidden rounded-2xl bg-gradient-to-r from-[#075754] to-[#138F81] p-6 text-white sm:p-8">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 hidden w-[47%] bg-cover bg-center sm:block"
+              style={{ backgroundImage: 'linear-gradient(to right, #075754 0%, transparent 27%), url(/images/pathwise-journey.webp)' }} />
+            <div className="relative max-w-lg sm:max-w-[64%]">
+              <h2 className="font-heading text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
+                {displayName ? t('afterOl.dashboard.welcomeName', { name: displayName, defaultValue: 'Welcome back, {{name}}!' }) : d('welcome', 'Welcome back!')}
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-teal-50 sm:text-base">{d('welcomeDescription', 'Find the right A/L pathway for your future.')}</p>
+              <Link to={continueHref} className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#0D645B] hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                {d('continueExploring', 'Continue exploring')} <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </Link>
             </div>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight mb-3 font-heading">
-              Welcome{user?.fullName ? `, ${user.fullName}` : ''}! Plan your A/L Journey.
-            </h1>
-            <p className="text-teal-100/90 text-sm md:text-base leading-relaxed mb-6 max-w-2xl">
-              Discover which A/L streams (Physical Science, Biological Science, Commerce, Technology, Arts) unlock your dream career without guessing.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => navigate('/before-al/career')}
-                className="px-5 py-2.5 bg-white text-[#0D645B] font-bold text-xs rounded-xl shadow-xs hover:bg-teal-50 transition-all cursor-pointer flex items-center gap-2"
-              >
-                <Target className="w-4 h-4" />
-                <span>Select / Change Career Goal</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/before-al/streams-and-subjects')}
-                className="px-5 py-2.5 bg-white/20 hover:bg-white/30 text-white font-semibold text-xs rounded-xl backdrop-blur-md transition-all cursor-pointer flex items-center gap-2"
-              >
-                <Compass className="w-4 h-4" />
-                <span>View A/L Streams</span>
-              </button>
-            </div>
-          </div>
+          </section>
+
+          <section className={panel}>
+            <h2 className="font-heading text-xl font-bold text-slate-900">{d('myPlan', 'My A/L Plan')}</h2>
+            <dl className="mt-2 divide-y divide-slate-200">
+              {planRows.map(({ Icon, label, value }) => (
+                <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 py-3 last:pb-0">
+                  <dt className="flex min-w-0 items-center gap-2 text-sm text-slate-700"><Icon className="h-5 w-5 shrink-0 text-[#0D645B]" aria-hidden="true" /><span>{label}</span></dt>
+                  <dd className="break-words text-sm font-semibold text-slate-900">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         </div>
 
-        {/* Explore Path Stages Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 sm:grid-cols-3 gap-5">
-          {/* Card 1: Goal */}
-          <Link
-            to="/before-al/career"
-            className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#0D645B]/50 transition-all flex flex-col justify-between group"
-          >
-            <div>
-              <div className="w-11 h-11 rounded-xl bg-[#D6F0EB] text-[#0D645B] flex items-center justify-center mb-4 group-hover:bg-[#0D645B] group-hover:text-white transition-colors">
-                <Target className="w-5 h-5 stroke-[2.2]" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1 group-hover:text-[#0D645B] transition-colors">
-                Career Goal
-              </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Choose or update your desired career (Doctor, Engineer, Software Engineer, Architect, etc.).
-              </p>
+        <div className="grid gap-5 xl:grid-cols-[2.2fr_1fr]">
+          <section className={panel}>
+            <h2 className="font-heading text-xl font-bold text-slate-900">{d('roadmap', 'My Career Roadmap')}</h2>
+            <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {roadmap.map(({ Icon, label, href }, index) => (
+                <div key={index} className="relative min-w-0">
+                  <Link to={href} className="flex h-full min-h-[72px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-900 hover:border-teal-300 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700">
+                    <Icon className="h-6 w-6 shrink-0 text-[#0D645B]" aria-hidden="true" /><span className="min-w-0 break-words">{label}</span>
+                  </Link>
+                  {index < roadmap.length - 1 && <ArrowRight className="absolute -right-3 top-1/2 z-10 hidden h-3 w-3 -translate-y-1/2 text-[#0D645B] lg:block" aria-hidden="true" />}
+                </div>
+              ))}
             </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
-              <span>Explore Goal</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
+            <div className="mt-5 flex justify-end"><Link to={continueHref} className={primaryButton}>{d('viewPathway', 'View pathway')} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></div>
+          </section>
 
-          {/* Card 2: A/L Stream */}
-          <Link
-            to="/before-al/streams-and-subjects"
-            className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#0D645B]/50 transition-all flex flex-col justify-between group"
-          >
-            <div>
-              <div className="w-11 h-11 rounded-xl bg-[#D6F0EB] text-[#0D645B] flex items-center justify-center mb-4 group-hover:bg-[#0D645B] group-hover:text-white transition-colors">
-                <Compass className="w-5 h-5 stroke-[2.2]" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1 group-hover:text-[#0D645B] transition-colors">
-                A/L Streams
-              </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                See all recognized A/L stream routes that lead toward your destination.
-              </p>
-            </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
-              <span>View Stream Routes</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
-
-          {/* Card 3: Subjects */}
-          <Link
-            to="/before-al/streams-and-subjects"
-            className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#0D645B]/50 transition-all flex flex-col justify-between group"
-          >
-            <div>
-              <div className="w-11 h-11 rounded-xl bg-[#D6F0EB] text-[#0D645B] flex items-center justify-center mb-4 group-hover:bg-[#0D645B] group-hover:text-white transition-colors">
-                <BookOpen className="w-5 h-5 stroke-[2.2]" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1 group-hover:text-[#0D645B] transition-colors">
-                Subject Combinations
-              </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Check mandatory 3-subject rules, baskets, and prerequisite requirements.
-              </p>
-            </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
-              <span>Explore Subjects</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
-
-          {/* Card 4: Courses */}
-          <Link
-            to="/before-al/course"
-            className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#0D645B]/50 transition-all flex flex-col justify-between group"
-          >
-            <div>
-              <div className="w-11 h-11 rounded-xl bg-[#D6F0EB] text-[#0D645B] flex items-center justify-center mb-4 group-hover:bg-[#0D645B] group-hover:text-white transition-colors">
-                <GraduationCap className="w-5 h-5 stroke-[2.2]" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1 group-hover:text-[#0D645B] transition-colors">
-                Course
-              </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Compare UGC state degrees, diplomas, TVEC vocational NVQ paths, and professional qualifications.
-              </p>
-            </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
-              <span>Compare Courses</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
-
-          {/* Card 5: Universities */}
-          <Link
-            to="/before-al/universities"
-            className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#0D645B]/50 transition-all flex flex-col justify-between group"
-          >
-            <div>
-              <div className="w-11 h-11 rounded-xl bg-[#D6F0EB] text-[#0D645B] flex items-center justify-center mb-4 group-hover:bg-[#0D645B] group-hover:text-white transition-colors">
-                <Landmark className="w-5 h-5 stroke-[2.2]" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1 group-hover:text-[#0D645B] transition-colors">
-                Universities
-              </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Explore faculties and state universities offering courses matching your stream.
-              </p>
-            </div>
-            <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
-              <span>Explore Campuses</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
-
-          {/* Card 6: AI Assistant */}
-          <Link
-            to="/before-al/pathwise-ai"
-            className="bg-gradient-to-br from-teal-50 to-white rounded-2xl p-6 border border-teal-200/80 shadow-2xs hover:shadow-md hover:border-[#0D645B] transition-all flex flex-col justify-between group"
-          >
-            <div>
-              <div className="w-11 h-11 rounded-xl bg-[#0D645B] text-white flex items-center justify-center mb-4 shadow-xs">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1 group-hover:text-[#0D645B] transition-colors">
-                PathWise AI Advisor
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Ask questions about subject combinations, O/L minimum requirements, and career possibilities.
-              </p>
-            </div>
-            <div className="mt-5 pt-3 border-t border-teal-100 flex flex-wrap gap-2 items-center justify-between text-xs font-bold text-[#0D645B]">
-              <span>Ask AI Advisor</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
+          <section className="rounded-2xl border border-teal-100 bg-[#DEF3F0] p-5 sm:p-6">
+            <h2 className="font-heading text-xl font-bold text-slate-900">{d('whatIf', 'What-if Explorer')}</h2>
+            <label htmlFor="what-if-stream" className="sr-only">{d('chooseStream', 'Choose stream')}</label>
+            <select id="what-if-stream" value={whatIfStream} onChange={event => setWhatIfStream(event.target.value)} disabled={streamsLoading || streamsError}
+              className="mt-5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-200">
+              <option value="">{streamsLoading ? d('loadingStreams', 'Loading streams…') : streamsError ? d('unavailable', 'Unavailable') : d('chooseStream', 'Choose stream')}</option>
+              {streams?.map(item => <option key={item.id} value={item.name}>{getStreamTranslation(item.name, t)}</option>)}
+            </select>
+            {whatIfStream ? <Link to={whatIfHref} className={primaryButton + ' mt-4 w-full'}>{d('explorePossibilities', 'Explore possibilities')} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+              : <button type="button" disabled className={primaryButton + ' mt-4 w-full cursor-not-allowed opacity-50'}>{d('explorePossibilities', 'Explore possibilities')} <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>}
+          </section>
         </div>
 
-        {/* Quick Tips Section */}
-        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-2xs">
-          <h2 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-[#0D645B]" />
-            <span>Sri Lankan O/L & A/L Selection Principles</span>
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-1 sm:grid-cols-3 gap-6 text-xs text-slate-600">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-              <span className="font-bold text-slate-800 block mb-1">1. Keep Prerequisites In Mind</span>
-              Certain degrees (e.g. Medicine, Engineering, Architecture) require specific high school subjects like Combined Maths, Chemistry, Physics, or Biology.
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-[1.2fr_1.2fr_0.9fr]">
+          <section className={panel + ' flex items-start gap-4'}>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#D6F0EB] text-[#0D645B]"><Binoculars className="h-6 w-6" aria-hidden="true" /></div>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-heading text-lg font-bold text-slate-900">{d('discoverInterests', 'Discover your interests')}</h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">{d('interestsDescription', 'Find out your interests and see matching career paths.')}</p>
+              <Link to={interestsHref} className={outlineButton + ' mt-4'}>{d('exploreInterests', 'Explore interests')} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
             </div>
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-              <span className="font-bold text-slate-800 block mb-1">2. 3-Subject Rule</span>
-              For state university eligibility in Sri Lanka, you must sit for 3 approved subjects within recognized stream baskets.
+          </section>
+
+          <section className={panel + ' flex items-start gap-4'}>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#D6F0EB] text-[#0D645B]"><Sparkles className="h-6 w-6" aria-hidden="true" /></div>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-heading text-lg font-bold text-slate-900">PathWise AI</h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">{d('aiDescription', 'Get personalized guidance on A/L subjects, careers, degrees and more.')}</p>
+              <Link to="/before-al/pathwise-ai" className={outlineButton + ' mt-4'}>{d('askQuestion', 'Ask a question')} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
             </div>
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-              <span className="font-bold text-slate-800 block mb-1">3. Alternate Study Pathways</span>
-              If state university cutoffs are high, recognized HND, NVQ, and BIT external degrees provide direct entry points.
+          </section>
+
+          <Link to="/before-al/saved-courses" className={panel + ' flex items-start gap-4 transition-colors hover:border-teal-300 hover:bg-teal-50/40 focus-visible:outline-2 focus-visible:outline-teal-700 md:col-span-2 xl:col-span-1'}>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#D6F0EB] text-[#0D645B]"><Bookmark className="h-6 w-6" aria-hidden="true" /></div>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-heading text-lg font-bold text-slate-900">{t('nav.savedCourses', 'Saved Courses')}</h2>
+              <p className="mt-1 text-sm text-slate-600">{savedError ? d('unavailable', 'Unavailable') : savedLoading ? d('loading', 'Loading…') : t('afterOl.dashboard.coursesSaved', { count: savedCount, defaultValue: '{{count}} courses saved' })}</p>
             </div>
-          </div>
+            <ChevronRight className="mt-2 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </AfterOlLayout>

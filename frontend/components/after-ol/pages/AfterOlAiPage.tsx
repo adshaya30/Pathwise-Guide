@@ -664,7 +664,7 @@ export const AfterOlAiPage: FC = () => {
                 onChange={(e) => setInputQuery(e.target.value)}
                 placeholder="Ask anything about A/L streams, subjects, university pathways..."
                 disabled={isLoading}
-                className="flex-1 bg-transparent px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none font-medium"
+                className="flex-1 bg-transparent px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:outline-none! font-medium"
               />
               <button
                 type="submit"

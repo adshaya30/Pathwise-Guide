@@ -25,6 +25,7 @@ export const AlStudyOptionsPage: FC = () => {
 
   const streamParam = searchParams.get('stream') || '';
   const courseCodeParam = searchParams.get('courseCode') || '';
+  const isWhatIf = searchParams.get('explore') === '1';
 
   const { data: coursesData, isPending } = useAcademicCourses();
   const courses = coursesData ?? [];
@@ -43,7 +44,7 @@ export const AlStudyOptionsPage: FC = () => {
       if (!stream) {
         stream = localStorage.getItem('pathwise_ol_selected_stream') || '';
       }
-      if (!targetCode) {
+      if (!targetCode && !isWhatIf) {
         targetCode = localStorage.getItem('pathwise_ol_selected_course_code') || '';
       }
     }
@@ -52,7 +53,7 @@ export const AlStudyOptionsPage: FC = () => {
       setActiveStream(stream.toLowerCase().replace(' stream', ''));
     }
     setTargetGoalCode(targetCode);
-  }, [streamParam, courseCodeParam]);
+  }, [streamParam, courseCodeParam, isWhatIf]);
 
   const targetCourse = useMemo(() => {
     if (!targetGoalCode || !courses.length) return null;
