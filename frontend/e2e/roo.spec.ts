@@ -165,3 +165,31 @@ for (const width of [375, 1440]) {
     await expect(page.locator('.pw-stream-matches')).toHaveCount(0);
   });
 }
+
+test('Landing sections align and the advisor fits the viewport', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  for (const width of [375, 768, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 860 });
+    const edges = await page.locator('header .pw-container, .pw-steps, .pw-filters, .pw-journeys, .pw-reader, .pw-footer-links')
+      .evaluateAll(nodes => nodes.map(node => {
+        const rect = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return [rect.left + parseFloat(style.paddingLeft), rect.right - parseFloat(style.paddingRight)];
+      }));
+    expect(edges).toHaveLength(6);
+    for (const [left, right] of edges) {
+      expect(Math.abs(left - edges[0][0]), String(width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(right - edges[0][1]), String(width)).toBeLessThanOrEqual(2);
+    }
+    await page.locator('.pw-chat').click();
+    await expect(page.locator('.pw-advisor-panel')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.pw-advisor-head')).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+    await expect(page.locator('.pw-advisor-face img').first()).toHaveAttribute('src', '/roo/roo.webp');
+    await page.getByTitle('Close chat').click();
+  }
+  await page.locator('footer a[href="#cutoff-explorer"]').click();
+  await expect(page.locator('#cutoff-explorer h2')).toBeInViewport();
+  await page.locator('.pw-footer-base a').click();
+  await expect(page.locator('.pw-hero h1')).toBeInViewport();
+});

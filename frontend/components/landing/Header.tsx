@@ -12,7 +12,7 @@ export function Header() {
   const { t } = useTranslation();
   return (
     <header className="w-full border-b border-gray-200 bg-bg-main/80 backdrop-blur-md sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-2 sm:px-6 min-h-16 py-2 flex items-center justify-between">
+      <div className="pw-container min-h-16 py-2 flex items-center justify-between">
         {/* Left: Brand */}
         <div className="flex items-center">
           <Link to="/" className="pw-brand text-lg sm:text-xl font-bold text-text-main font-heading">

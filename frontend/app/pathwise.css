@@ -32,7 +32,12 @@
 .pw-chat { background:var(--pine); border:2px solid var(--gold) }
 .pw-chat .pw-roo,.pw-rail .pw-roo { width:2.85rem; height:2.25rem }
 .pw-home > header { background:#fff1db; border:0; box-shadow:0 3px 18px #94500f1c }
-.pw-home > header > div,.pw-before header > div { max-width:1680px; padding-inline:3.2%; gap:.75rem }
+.pw-home { --pw-gutter:clamp(1rem,4vw,4rem) }
+.pw-container, #how-it-works {
+  width:100%; max-width:1680px; margin-inline:auto; padding-inline:var(--pw-gutter);
+}
+.pw-home > header > div { gap:.75rem }
+.pw-before header > div { max-width:1680px; padding-inline:3.2%; gap:.75rem }
 .pw-home header nav a { font-size:clamp(.86rem,1.17vw,1.15rem); color:var(--ink); font-weight:650 }
 .pw-home header nav a:hover { text-decoration:underline; text-underline-offset:.4em }
 .pw-home header a[href="/login"],.pw-hero-copy > .pw-paths > button:first-child {
@@ -44,7 +49,7 @@
 .pw-home header a:hover,.pw-before header a:hover,.pw-hero-copy button:hover { filter:brightness(.91) }
 .pw-home main { max-width:1920px }
 .pw-hero { position:relative; isolation:isolate; background:linear-gradient(120deg,#fff0d7,#fffbef); overflow:hidden }
-.pw-hero-copy { width:45%; padding:3vw 0 3vw 4%; position:relative }
+.pw-hero-copy { width:45%; padding:3vw 0 3vw max(var(--pw-gutter), calc((100% - 1680px) / 2 + var(--pw-gutter))); position:relative }
 .pw-hero-copy h1 { font:800 clamp(2.6rem,5.35vw,6.4rem)/1.04 var(--display); text-wrap:balance; letter-spacing:-.04em; margin-bottom:1.2rem }
 .pw-hero-copy h1 span { color:var(--ink) }
 .pw-hero-copy > p { color:#12261c; line-height:1.35; font-size:clamp(1rem,1.52vw,1.75rem); margin-bottom:1.45rem }
@@ -56,7 +61,7 @@
   background:url(/roo/guide.webp) center/100% 100% no-repeat;
   clip-path:polygon(21% 0,100% 0,100% 100%,0 100%,6% 90%,9.5% 75%,11% 64%,16% 54%,17% 42%,14% 25%,16% 12%);
 }
-#how-it-works { max-width:1680px; padding:1.5rem 2.4% 0; scroll-margin-top:8rem }
+#how-it-works { padding-top:1.5rem; scroll-margin-top:8rem }
 .pw-results h3,.pw-control h2,.pw-eyebrow { display:flex; align-items:center; gap:1rem; color:var(--ink) }
 .pw-results h3::after,.pw-control h2::after,.pw-eyebrow::before,.pw-eyebrow::after {
   content:""; flex:1; height:1px; background:#eba71a;
@@ -216,7 +221,7 @@
   .pw-hero-copy h1 { font-size:clamp(2rem,9.5vw,3rem) }
   .pw-hero-copy > .pw-paths > button { flex:1; padding-inline:.5rem }
   .pw-steps { grid-template-columns:1fr }
-  #how-it-works { padding-inline:1rem }
+
   .pw-before header > div { justify-content:space-between; gap:.4rem }
   .pw-before header a[href="/login"] { padding:.45rem .75rem; font-size:.88rem }
   .pw-before main { padding-inline:4%; padding-bottom:6rem }
@@ -495,3 +500,74 @@
   .pw-subject-search { flex-basis:100% }
   .pw-subject-count { flex:1; min-width:0 }
 }
+
+/* Floating advisor, including replies and the input composer */
+.pw-advisor-panel {
+  width:min(410px,calc(100vw - 3rem)); height:min(590px,85dvh);
+  background:var(--paper); border-color:var(--line); color:var(--ink);
+  --color-slate-400:#506653; --color-slate-700:var(--ink); --color-slate-800:var(--ink);
+  overflow-wrap:anywhere;
+}
+.pw-advisor-head,.pw-advisor-user,.pw-advisor-face { background:var(--pine) }
+.pw-advisor-head { border-bottom:3px solid var(--gold) }
+.pw-advisor-head h3 { font:700 1.15rem/1.25 var(--display); color:#fff8e8 }
+.pw-advisor-menu { background:#063725 }
+.pw-advisor-face { border:1px solid var(--gold) }
+.pw-advisor-face .pw-roo { width:1.8rem; height:1.45rem }
+.pw-advisor-reply { min-width:0; background:#fffdf5; border:1px solid var(--line); color:var(--ink) }
+.pw-advisor-question { background:#fffaf0; border-color:#b4c2a0; color:var(--ink); font-size:.83rem }
+.pw-advisor-question:is(:hover,:focus-visible) { border-color:#b57300; background:#ffe6a0 }
+.pw-advisor-compose { background:#fff9ed; border-top:1px solid var(--line) }
+.pw-advisor-input { border-color:#92a68a; background:#fffef8 }
+.pw-advisor-input:focus-within { border-color:var(--pine); box-shadow:0 0 0 2px #00452e22 }
+.pw-advisor-send { background:var(--gold); color:var(--ink) }
+.pw-advisor-send:enabled:hover { background:var(--pine); color:white }
+@media(max-width:520px) {
+  .pw-advisor { right:.75rem; bottom:max(.75rem,env(safe-area-inset-bottom)) }
+  .pw-advisor-panel { width:calc(100vw - 1.5rem); height:min(590px,88dvh) }
+  .pw-advisor-input input { font-size:1rem }
+  .pw-advisor-head h3 { font-size:1rem }
+}
+
+/* Landing footer */
+.pw-footer { background:var(--pine); color:#fff7e7; overflow-wrap:anywhere }
+.pw-footer::before {
+  display:block; content:""; height:clamp(3rem,8vw,10rem);
+  background:var(--paper) url('/roo/footer-hills.webp') center bottom/cover no-repeat;
+}
+.pw-footer-links { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:2rem; padding-block:2rem }
+.pw-footer-links > div { display:flex; flex-direction:column; align-items:flex-start; gap:.55rem; min-width:0 }
+.pw-footer .pw-brand { font-family:var(--display); font-weight:700; display:inline-flex }
+.pw-footer h2 { font:700 1.45rem/1.25 var(--display); color:var(--gold); margin-bottom:.25rem }
+.pw-footer :is(a,button) { cursor:pointer; text-align:left }
+.pw-footer :is(a,button):is(:hover,:focus-visible) { color:var(--gold); text-decoration:underline; text-underline-offset:.25em }
+.pw-footer-base {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem;
+  padding:1.2rem 5rem 1.6rem 0; border-top:1px solid #ffbd2288;
+}
+.pw-footer-base a { display:inline-flex; align-items:center; gap:.5rem; color:var(--gold); font-weight:650 }
+@media(max-width:760px) {
+  .pw-footer-links { grid-template-columns:1fr 1.2fr; gap:1.5rem 1rem; font-size:.9rem }
+  .pw-footer-links > div:first-child { grid-column:1/-1 }
+  .pw-footer h2 { font-size:1.2rem }
+  .pw-footer-base { padding-right:3.75rem; font-size:.9rem }
+}
+
+/* Draw the gold dividers outward as each section arrives. */
+@media(prefers-reduced-motion:no-preference) {
+  .pw-title.pw-entered::before, .pw-title.pw-entered::after { animation:pw-draw .75s ease-out }
+  .pw-title::before { transform-origin:right }
+  .pw-title::after { transform-origin:left }
+  .pw-footer.pw-entered .pw-footer-links > div { animation:pw-arrive .55s ease-out backwards }
+  .pw-footer.pw-entered .pw-footer-links > div:nth-child(2) { animation-delay:.1s }
+  .pw-footer.pw-entered .pw-footer-links > div:nth-child(3) { animation-delay:.2s }
+  .pw-advisor-panel { animation:pw-arrive .25s ease-out }
+  .pw-hero-copy > p, .pw-hero-copy > .pw-paths { animation:pw-arrive .5s .1s ease-out backwards }
+  .pw-hero-copy > .pw-paths { animation-delay:.2s }
+  @media(hover:hover) {
+    .pw-card button svg, .pw-reader button svg, .pw-step-art { transition:transform .22s ease }
+    .pw-card:hover button svg, .pw-reader button:hover svg { transform:translateX(5px) }
+    .pw-steps button:hover .pw-step-art { transform:translateY(-3px) rotate(-6deg) }
+  }
+}
+@keyframes pw-draw { from { transform:scaleX(0) } to { transform:scaleX(1) } }

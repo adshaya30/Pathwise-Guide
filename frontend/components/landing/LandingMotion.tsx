@@ -15,7 +15,7 @@ export function LandingMotion() {
         observer.unobserve(entry.target);
       }
     });
-    document.querySelectorAll('.pw-home :is(.pw-steps, #cutoff-explorer, .pw-journeys, .pw-reader)')
+    document.querySelectorAll('.pw-home :is(.pw-steps, #cutoff-explorer, .pw-journeys, .pw-reader, .pw-title, .pw-footer)')
       .forEach(section => observer.observe(section));
     return () => observer.disconnect();
   }, []);
