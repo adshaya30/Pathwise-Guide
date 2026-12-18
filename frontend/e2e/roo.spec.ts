@@ -106,3 +106,26 @@ test('Landing effects run once and respect reduced motion', async ({ page }) => 
   await expect(reader.locator('circle').first()).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.pw-card').first()).toHaveCSS('opacity', '1');
 });
+
+test('AI illustration stays clear of copy and aligns to the banner bottom', async ({ page }) => {
+  await page.goto('/');
+  const banner = page.locator('#ai-assistant');
+  await banner.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  for (const width of [320, 375, 470, 587, 700, 701, 768, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    const layout = await banner.evaluate(root => {
+      const art = root.querySelector('svg.pw-reader-art')!.getBoundingClientRect();
+      const copy = root.querySelector('.pw-reader-copy')!.getBoundingClientRect();
+      return {
+        visible: art.width > 0 && art.height > 0,
+        gap: Math.abs(root.getBoundingClientRect().bottom - art.bottom),
+        below: art.top >= copy.bottom - 1,
+        beside: art.left >= copy.right - 1,
+      };
+    });
+    expect(layout.visible, String(width)).toBe(true);
+    expect(layout.gap, String(width)).toBeLessThanOrEqual(1);
+    expect(width <= 700 ? layout.below : layout.beside, String(width)).toBe(true);
+  }
+});
