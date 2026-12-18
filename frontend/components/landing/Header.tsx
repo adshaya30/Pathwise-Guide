@@ -82,7 +82,7 @@ export function Header() {
 
         {/* Right: Actions (Language Selector, Log in, Get started) */}
         <div className="flex items-center gap-1 sm:gap-3">
-          <LanguageSelector />
+          <LanguageSelector variant="globe" />
           <Link 
             to="/login"
             className="px-2 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-text-main bg-white border border-gray-200 rounded-md hover:bg-gray-50 transition-colors shadow-sm"

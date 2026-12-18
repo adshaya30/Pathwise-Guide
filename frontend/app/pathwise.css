@@ -354,3 +354,19 @@
   .pw-auth-panel { border-radius:1rem }
   .pw-auth input:not([maxlength="1"]) { font-size:1rem }
 }
+
+/* Icon-only language switcher in the landing header */
+.pw-language > button {
+  width:44px; height:44px; justify-content:center; padding:0; border:0;
+  border-radius:50%; background:transparent; color:var(--pine); box-shadow:none;
+}
+.pw-language > button:is(:hover,[aria-expanded="true"]) { background:#ffe3a0 }
+.pw-language > div { background:#fff9eb; border:1px solid var(--line) }
+.pw-language button[lang] { min-height:44px; color:var(--ink); font-size:.95rem }
+.pw-language button[aria-pressed="true"] { background:#e6f2dd; color:var(--pine) }
+.pw-language button[lang] svg { color:var(--pine) }
+.pw-language button[lang]:hover { background:var(--gold) }
+.pw-language button:focus-visible { outline:2px solid var(--pine); outline-offset:1px }
+@media (max-width:680px) {
+  .pw-language > div { left:0; right:auto; transform-origin:top left }
+}

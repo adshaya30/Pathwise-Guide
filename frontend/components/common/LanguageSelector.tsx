@@ -12,7 +12,7 @@ import { API_BASE_URL } from '@/lib/apiConfig';
 
 interface LanguageSelectorProps {
   className?: string;
-  variant?: 'header' | 'compact' | 'sidebar';
+  variant?: 'header' | 'compact' | 'sidebar' | 'globe';
   themeColor?: 'blue' | 'teal' | 'admin';
 }
 
@@ -51,6 +51,13 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
 
   const currentLangCode = (i18n.language?.substring(0, 2) || 'en') as SupportedLanguage;
   const currentLang = SUPPORTED_LANGUAGES.find((l) => l.code === currentLangCode) || SUPPORTED_LANGUAGES[0];
+
+  const iconOnly = variant === 'globe';
+  const changeLabel = {
+    en: 'Change Language',
+    ta: 'மொழியை மாற்றவும்',
+    si: 'භාෂාව වෙනස් කරන්න',
+  }[currentLang.code];
 
   // Sync user preference on mount from backend if available
   useEffect(() => {
@@ -94,10 +101,14 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
     }
     document.addEventListener('keydown', handleEscape);
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   const handleSelectLanguage = async (code: SupportedLanguage) => {
+    triggerRef.current?.focus({ preventScroll: true });
     if (code === currentLangCode) {
       setIsOpen(false);
       return;
@@ -139,19 +150,23 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   };
 
   return (
-    <div className={`relative inline-block text-left ${className}`} ref={dropdownRef}>
+    <div className={`relative inline-block text-left ${iconOnly ? 'pw-language' : ''} ${className}`} ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 ${themeStyles.buttonHover} transition-colors shadow-xs focus:outline-none focus:ring-2 ${themeStyles.focusRing}`}
         ref={triggerRef}
-        aria-label="Select language"
+        aria-label={iconOnly ? changeLabel : "Select language"}
         aria-expanded={isOpen}
-        title="Select Language / மொழியைத் தெரிவுசெய்க / භාෂාව තෝරන්න"
+        title={iconOnly ? changeLabel : "Select Language / மொழியைத் தெரிவுசெய்க / භාෂාව තෝරන්න"}
       >
-        <Globe className={`w-3.5 h-3.5 ${themeStyles.iconColor}`} />
-        <span className="font-medium leading-relaxed">{currentLang.nativeName}</span>
-        <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        {iconOnly ? <Globe size={23} aria-hidden="true" /> : (
+          <>
+            <Globe className={`w-3.5 h-3.5 ${themeStyles.iconColor}`} />
+            <span className="font-medium leading-relaxed">{currentLang.nativeName}</span>
+            <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+          </>
+        )}
       </button>
 
       {isOpen && (
@@ -173,7 +188,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
                   }`}
                 >
                   <span className="leading-relaxed">{lang.nativeName}</span>
-                  {isSelected && <Check className={`w-3.5 h-3.5 ${themeStyles.checkColor}`} />}
+                  {isSelected && <Check aria-hidden="true" className={`w-3.5 h-3.5 ${themeStyles.checkColor}`} />}
                 </button>
               );
             })}

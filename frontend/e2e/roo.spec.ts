@@ -66,3 +66,28 @@ for (const width of [375, 1440]) {
     }
   });
 }
+
+for (const width of [375, 1440]) {
+  test('Landing language globe at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/');
+    const picker = page.locator('header .pw-language');
+    const globe = page.locator('header .pw-language > button');
+    await expect(globe).toHaveAccessibleName('Change Language');
+    await expect(globe).toHaveText('');
+    await globe.click();
+    await expect(picker.locator('button[lang]')).toHaveText(['English', 'தமிழ்', 'සිංහල']);
+    await expect(picker.locator('button[lang="ta"]')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(globe).toBeFocused();
+    await expect(globe).toHaveAttribute('aria-expanded', 'false');
+    for (const code of ['ta', 'si', 'en']) {
+      await globe.click();
+      await picker.locator('button[lang="' + code + '"]').click();
+      await expect(globe).toHaveAttribute('aria-expanded', 'false');
+      await globe.click();
+      await expect(picker.locator('[aria-pressed="true"]')).toHaveAttribute('lang', code);
+      await page.keyboard.press('Escape');
+    }
+  });
+}
