@@ -27,7 +27,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+function LoginRouteTiming() {
   const pathname = usePathname();
   useEffect(() => {
     if (!pathname || pathname === '/login') return;
@@ -38,6 +38,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       performance.measure('pathwise.login.submit_to_route', { start: mark.startTime });
     }
   }, [pathname]);
+  return null;
+}
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   useEffect(() => {
@@ -176,6 +180,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
       }}
     >
+      <React.Suspense fallback={null}><LoginRouteTiming /></React.Suspense>
       {children}
     </AuthContext.Provider>
   );
