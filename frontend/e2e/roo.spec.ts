@@ -16,7 +16,7 @@ for (const width of [375, 768, 1024, 1440]) {
     for (const [path, selector] of [
       ['/', '.pw-hero-art'],
       ['/before-al', '.pw-choice'],
-      ['/after-al/dashboard', '.pw-results-start'],
+      ['/after-al/dashboard', '.pw-campus'],
       ['/after-al/results', '.pw-results form'],
       ['/admin', '.pw-modules'],
     ]) {
@@ -53,12 +53,13 @@ for (const width of [375, 768, 1024, 1440]) {
         await expect(page.locator('header .pw-language button[lang]')).toHaveCount(3);
         await globe.click();
         await expect(page.locator('header .pw-profile-initials')).toHaveCSS('background-color', 'rgb(0, 69, 46)');
-        await expect(page.locator('.pw-results-start button')).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+        await expect(page.locator('.pw-campus button')).toHaveCSS('background-color', 'rgb(0, 69, 46)');
         if (width === 375 || width === 1440) {
           await testInfo.attach('dashboard-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
         }
       }
       if (path === '/after-al/results') {
+        await expect(page.locator('.pw-campus')).toHaveCount(0);
         await expect(page.locator('form button[type=submit]')).toBeVisible();
         const fields = page.locator('.pw-results input[role="combobox"]');
         await expect(fields).toHaveCount(3);
@@ -311,6 +312,13 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
   }
   await expect(active).toHaveText('3');
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/after-al/dashboard');
+  await expect(main.locator('.pw-campus h2')).toHaveText('Your University Options');
+  await expect(main.locator('.pw-campus button')).toHaveCount(2);
+  await expect.poll(() => main.locator('.pw-campus').evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('results.webp');
+  await main.getByRole('button', { name: 'Update A/L Results', exact: true }).first().click();
+  await expect(main.locator('.pw-results form')).toBeVisible();
+  await expect(main.locator('.pw-campus')).toHaveCount(0);
   for (const route of ['courses', 'compare', 'zscore']) {
     await page.goto('/after-al/' + route);
     const content = main.locator(route === 'courses' ? 'h3' : 'table').first();

@@ -9,7 +9,6 @@ import {
   Bookmark,
   ArrowRight,
   Calculator,
-  GraduationCap,
   FileText,
   BarChart3,
   Pencil,
@@ -33,7 +32,6 @@ export const AlOverviewPage: FC = () => {
   const districtCutoffs = districtCutoffsData ?? [];
 
 
-  const displayName = result?.userEmail?.split('@')[0] || 'Student';
   const district = result?.district || 'Not set';
   const examYear = result?.examYear || '2025/26';
 
@@ -213,58 +211,48 @@ export const AlOverviewPage: FC = () => {
     return byUniversity.slice(0, 3);
   }, [byUniversity]);
 
+  const campusBanner = (
+    <section className="pw-campus" aria-labelledby="dashboard-welcome">
+      <h2 id="dashboard-welcome">
+        {hasResult ? 'Your University Options' : 'Find Your University Path'}
+      </h2>
+      <p>
+        {hasResult
+          ? 'Check which courses match your A/L results and compare universities.'
+          : 'Add your A/L results and district to see which courses you qualify for.'}
+      </p>
+      <div className="flex flex-wrap gap-3 mt-5">
+        <button
+          type="button"
+          onClick={() => navigate(hasResult ? '/after-al/eligibility' : '/after-al/results')}
+          className="inline-flex items-center gap-2 px-5 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-xl text-sm font-bold transition-colors cursor-pointer"
+        >
+          {hasResult ? `View Eligible Courses (${counts.eligible})` : 'Go to My A/L Results'}
+          <ArrowRight className="w-4 h-4 text-(--gold)" />
+        </button>
+        {hasResult && (
+          <button
+            type="button"
+            onClick={() => navigate('/after-al/results')}
+            className="px-5 py-3 border border-(--pine) text-(--pine) hover:bg-[#ffebac] font-bold text-sm rounded-xl transition-colors cursor-pointer"
+          >
+            Update A/L Results
+          </button>
+        )}
+      </div>
+    </section>
+  );
+
   return (
     <AfterAlLayout title="Dashboard" subtitle="Your After A/L overview — matched degrees, universities, and eligibility at a glance.">
       <div className="pw-al-overview space-y-6">
         {isLoading ? (
           <DashboardSkeleton />
         ) : !hasResult ? (
-          <div className="pw-results-start space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-(--gold) text-(--ink) flex items-center justify-center">
-              <GraduationCap className="w-8 h-8" />
-            </div>
-            <div className="max-w-md">
-              <h2 className="text-3xl font-bold text-(--ink) font-heading">Enter Your A/L Results to Get Started</h2>
-              <p className="text-sm text-slate-500 mt-2 leading-relaxed">
-                Save your stream, district, subjects, and Z-Score to unlock eligibility insights across all universities.
-              </p>
-            </div>
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => navigate('/after-al/results')}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
-              >
-                <span>Go to My A/L Results</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          campusBanner
         ) : (
           <>
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-(--pine) via-[#006443] to-(--ink) p-8 md:p-10 text-white shadow-md">
-              <div className="relative z-10 max-w-3xl">
-                <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight mb-6 font-heading">
-                  Hello{displayName ? `, ${displayName}` : ''}! Explore Your Options.
-                </h2>
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/after-al/results')}
-                    className="px-5 py-2.5 bg-[#fffdf6] text-(--pine) font-bold text-xs rounded-xl shadow-xs hover:bg-[#ffeab0] transition-all cursor-pointer flex items-center gap-2"
-                  >
-                    <span>Update A/L Results</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/after-al/eligibility')}
-                    className="px-5 py-2.5 bg-white/20 hover:bg-white/30 text-white font-semibold text-xs rounded-xl backdrop-blur-md transition-all cursor-pointer flex items-center gap-2"
-                  >
-                    <span>View Eligible Courses ({counts.eligible})</span>
-                  </button>
-                </div>
-              </div>
-            </div>
+            {campusBanner}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {quickStats.map((stat) => {

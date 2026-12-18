@@ -200,10 +200,6 @@ export const MyAlResultsPage: FC = () => {
       subtitle={t('results.pageSubtitle')}
     >
       <div className="pw-results space-y-6">
-        <div className="pw-campus" aria-hidden="true">
-          <div>{t('results.pageTitle')}</div>
-          <p>{t('results.pageSubtitle')}</p>
-        </div>
         {/* Error Toast */}
         {errorMessage && (
           <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-center gap-3 animate-in fade-in">
