@@ -22,6 +22,19 @@ for (const width of [375, 768, 1024, 1440]) {
       if (path === '/admin') role = 'ADMIN';
       await page.goto(path);
       await expect(page.locator(selector).first()).toBeVisible();
+      if (path === '/') {
+        await expect(page.locator('#journey button')).toHaveCount(2);
+        await expect(page.locator('#ai-assistant button')).toBeVisible();
+        const hint = page.locator('.pw-cutoff-hint');
+        await expect(hint).toBeVisible();
+        const filters = page.locator('#cutoff-explorer select');
+        await filters.nth(0).selectOption({ index: 1 });
+        await expect(hint).toBeVisible();
+        await filters.nth(1).selectOption({ index: 1 });
+        await expect(hint).toBeHidden();
+        await filters.nth(0).selectOption({ index: 0 });
+        await expect(hint).toBeVisible();
+      }
       if (path === '/before-al') {
         await expect(page.locator('.pw-choice img')).toHaveCount(3);
         await page.locator('.pw-choice img').evaluateAll(images =>
