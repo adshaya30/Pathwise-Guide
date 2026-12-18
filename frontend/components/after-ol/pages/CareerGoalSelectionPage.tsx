@@ -5,10 +5,10 @@ import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from '@/lib/routerCompat';
 import { Search, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
+import { RooLoader } from '@/components/common/RooLoader';
 import { AfterOlLayout } from '../AfterOlLayout';
 import { getCourseTranslation } from '@/utils/translationHelpers';
 import {
-  afterOlApiService,
   AcademicCourseDto,
 } from '@/services/afterOlApiService';
 import { useAcademicCourses } from '@/hooks/queries/useAfterOlQueries';
@@ -131,63 +131,39 @@ export const CareerGoalSelectionPage: FC = () => {
       title={t('afterOl.goal.title', 'Career Goals')}
       subtitle={t('afterOl.goal.subtitle', 'Select your dream career goal to discover the required A/L stream and degree pathways.')}
     >
-      <div className="space-y-6">
-        {/* Search Input Bar */}
-        <div className="max-w-xl">
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-              <Search className="w-5 h-5" />
-            </div>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('afterOl.goal.searchPlaceholder', 'Search career goals (e.g. Software Engineer, Doctor, Architect, Accountant)...')}
-              className="w-full pl-11 pr-4 py-3 bg-white border border-slate-200/90 rounded-2xl text-[14.5px] text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0D645B]/20 focus:border-[#0D645B] shadow-2xs transition-all"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-xs text-slate-400 hover:text-slate-600 font-semibold cursor-pointer"
-              >
-                {t('afterOl.common.clear', 'Clear')}
-              </button>
-            )}
-          </div>
+      <div className="pw-career space-y-5">
+        <div className="pw-subject-search">
+          <Search className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label={t('afterOl.goal.title', 'Career Goals')}
+            placeholder={t('afterOl.goal.searchPlaceholder', 'Search career goals (e.g. Software Engineer, Doctor, Architect, Accountant)...')}
+          />
+          {searchQuery && (
+            <button type="button" onClick={() => setSearchQuery('')} className="text-sm font-semibold hover:underline">
+              {t('afterOl.common.clear', 'Clear')}
+            </button>
+          )}
         </div>
 
-        {/* Loading Spinner */}
         {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3">
-            <div className="w-8 h-8 border-3 border-teal-600 border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs font-semibold text-slate-500">{t('afterOl.common.loadingCareers', 'Loading career goals from database...')}</span>
-          </div>
+          <RooLoader label={t('afterOl.common.loadingCareers', 'Loading career goals from database...')} />
         ) : (
           <>
-            {/* Career Goal Grid (3 Columns) - Clean Format with Enhanced Card Height */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-5">
-              {displayedGoals.map((course) => {
-                const isSelected = selectedGoalId === course.code;
-
-                return (
-                  <div
-                    key={course.code}
-                    onClick={() => handleSelectAndProceed(course.code)}
-                    className={`flex items-center justify-between p-4.5 md:py-5 md:px-6 rounded-2xl border transition-all duration-150 cursor-pointer select-none shadow-2xs group min-h-[70px] md:min-h-[76px] ${
-                      isSelected
-                        ? 'bg-[#E6F5F2] border-[#0D645B] text-[#0D645B] shadow-xs ring-2 ring-[#0D645B]/20 font-bold'
-                        : 'bg-white border-slate-200/90 hover:border-[#B3E5DC] hover:bg-[#E6F5F2]/60 hover:text-[#0D645B] hover:shadow-xs text-[#1E293B]'
-                    }`}
-                  >
-                    {/* Title */}
-                    <span className="text-[15.5px] font-bold tracking-tight font-heading">
-                      {getCourseTranslation(course.name, t)}
-                    </span>
-                    <ArrowRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity text-[#0D645B]" />
-                  </div>
-                );
-              })}
+            <div className="pw-career-grid">
+              {displayedGoals.map((course) => (
+                <button
+                  key={course.code}
+                  type="button"
+                  data-selected={selectedGoalId === course.code}
+                  onClick={() => handleSelectAndProceed(course.code)}
+                >
+                  <span>{getCourseTranslation(course.name, t)}</span>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </button>
+              ))}
             </div>
 
             {/* Explore More Careers / Show Fewer Button - Left-aligned, no box */}
@@ -195,8 +171,9 @@ export const CareerGoalSelectionPage: FC = () => {
               <div className="pt-2 flex justify-start">
                 <button
                   type="button"
+                  aria-expanded={showAllCareers}
                   onClick={() => setShowAllCareers((prev) => !prev)}
-                  className="inline-flex items-center gap-2 text-sm font-bold text-[#0D645B] hover:text-[#0A4E46] transition-colors cursor-pointer group hover:underline underline-offset-4"
+                  className="inline-flex items-center gap-2 text-sm font-bold text-(--pine) hover:text-(--ink) transition-colors cursor-pointer group hover:underline underline-offset-4"
                 >
                   <span>
                     {showAllCareers
@@ -216,7 +193,7 @@ export const CareerGoalSelectionPage: FC = () => {
 
         {/* If no match found */}
         {!loading && filteredGoals.length === 0 && (
-          <div className="text-center py-12 bg-white rounded-3xl border border-slate-200/90 shadow-2xs">
+          <div className="text-center py-12 bg-[#fffbf0] rounded-2xl border border-slate-200/90 shadow-2xs">
             <p className="text-sm font-semibold text-slate-700 mb-1">
               {t('afterOl.goal.noMatch', { query: searchQuery, defaultValue: `No career goals matched "${searchQuery}"` })}
             </p>
@@ -226,7 +203,7 @@ export const CareerGoalSelectionPage: FC = () => {
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="px-4 py-2 text-xs font-bold text-[#0D645B] bg-teal-50 rounded-xl hover:bg-teal-100 transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-bold text-(--pine) bg-[#ffebac] rounded-xl hover:bg-(--gold) transition-colors cursor-pointer"
             >
               {t('afterOl.goal.showAll', 'Show all career goals')}
             </button>

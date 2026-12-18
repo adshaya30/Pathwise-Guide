@@ -410,3 +410,37 @@ test('Dashboard loading uses the campus banner and the same card widths', async 
   await expect(loading).toBeHidden();
   await expect(page.locator('.pw-campus h2')).toBeVisible();
 });
+
+test('Before A/L career cards match the student theme and open the chosen pathway', async ({ page }, testInfo) => {
+  const careers = ['Medicine', 'Engineering', 'Computer Science', 'Software Engineering', 'Management', 'Law',
+    'Architecture', 'Dental Surgery', 'Biological Science', 'Agriculture', 'Physical Science', 'Quantity Surveying',
+    'Accountancy', 'Accounting', 'Business Information Systems', 'Nursing', 'Pharmacy', 'Information Technology', 'History'];
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/academic/courses')) return route.fulfill({ json: careers.map((name, i) => ({ id: i + 1, name, code: 'T' + i })) });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/before-al/career');
+  const cards = page.locator('.pw-career-grid button');
+  const search = page.locator('.pw-career input');
+  await expect(cards).toHaveCount(18);
+  await expect(cards.first()).toHaveCSS('font-family', /Plus Jakarta Sans/);
+  for (const width of [375, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await cards.first().hover();
+    await expect(cards.first()).toHaveCSS('background-color', 'rgb(255, 240, 199)');
+    await expect(cards.nth(1)).toHaveCSS('background-color', 'rgb(255, 251, 240)');
+    expect(await page.locator('.pw-career').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await testInfo.attach('careers-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+  }
+  await page.locator('.pw-career button[aria-expanded]').click();
+  await expect(cards).toHaveCount(19);
+  await search.fill('Software Engineering');
+  await expect(cards).toHaveCount(1);
+  await cards.first().press('Enter');
+  await expect(page).toHaveURL(/streams-and-subjects\?courseCode=T3/);
+});
