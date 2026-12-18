@@ -159,6 +159,7 @@ export const AdminSidebar: React.FC = () => {
         return (
           <Link
             key={item.href}
+            aria-current={isActive ? 'page' : undefined}
             href={item.href}
             onClick={onItemClick}
             className={`group flex items-center px-3 py-2 text-[13.5px] rounded-xl transition-all duration-150 cursor-pointer ${
@@ -178,19 +179,7 @@ export const AdminSidebar: React.FC = () => {
   const renderBrandHeader = (showCloseButton = false) => (
     <div className="h-[64px] sm:h-[74px] px-5 sm:px-6 flex items-center justify-between border-b border-slate-200/80 gap-3">
       <div className="flex items-center gap-3 min-w-0">
-        <div className="relative w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-xl overflow-hidden flex items-center justify-center bg-blue-50 border border-blue-200 shadow-2xs shrink-0">
-          <Image
-            src="/images/admin-logo.png"
-            alt="PathWise Admin"
-            width={32}
-            height={32}
-            className="object-contain"
-            onError={(e) => {
-              (e.target as HTMLElement).style.display = 'none';
-            }}
-          />
-          <span className="font-extrabold text-[#2563eb] text-xs sm:text-sm font-heading">PW</span>
-        </div>
+        <Image src="/roo/roo.webp" alt="" width={46} height={36} className="pw-roo" />
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 sm:gap-2">
             <h1 className="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 font-heading">PathWise</h1>
@@ -270,7 +259,7 @@ export const AdminSidebar: React.FC = () => {
           />
 
           {/* Drawer content */}
-          <div className="relative flex flex-col w-72 max-w-[85vw] bg-white h-full z-10 shadow-2xl animate-in slide-in-from-left duration-200 select-none">
+          <div className="pw-rail relative flex flex-col w-72 max-w-[85vw] bg-white h-full z-10 shadow-2xl animate-in slide-in-from-left duration-200 select-none">
             {renderBrandHeader(true)}
             {renderNavLinks(() => setIsMobileOpen(false))}
             {renderFooter()}
@@ -279,7 +268,7 @@ export const AdminSidebar: React.FC = () => {
       )}
 
       {/* Desktop Persistent Sidebar (>= lg) */}
-      <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col flex-shrink-0 h-screen sticky top-0 z-40 select-none">
+      <aside className="pw-rail hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col flex-shrink-0 h-screen sticky top-0 z-40 select-none">
         {renderBrandHeader(false)}
         {renderNavLinks()}
         {renderFooter()}

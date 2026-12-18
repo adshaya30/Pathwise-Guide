@@ -31,7 +31,7 @@ export default function AdminDashboardPage() {
   const error = queryError instanceof Error ? queryError.message : null;
 
   return (
-    <div className="space-y-7">
+    <div className="pw-control space-y-7">
       <AdminHeader
         title="Admin Control Center"
         description="University Grants Commission (UGC) Handbook Extraction & Academic Data Management"
@@ -75,7 +75,7 @@ export default function AdminDashboardPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7 gap-3.5">
+        <div className="pw-metrics grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7 gap-3.5">
           {/* Total Uploaded */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between">
             <div className="flex items-center justify-between">
@@ -219,7 +219,7 @@ export default function AdminDashboardPage() {
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="pw-modules grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Upload Handbook */}
           <Link
             href="/admin/documents"

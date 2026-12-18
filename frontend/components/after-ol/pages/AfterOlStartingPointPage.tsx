@@ -2,7 +2,7 @@
 
 import type { FC } from 'react';
 import { useNavigate, Link } from '@/lib/routerCompat';
-import { Target, BookOpen, Compass, ArrowRight, ArrowLeft } from 'lucide-react';
+import { ArrowRight, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { FloatingChatWidget } from '@/components/chat/FloatingChatWidget';
 
@@ -13,7 +13,6 @@ export const AfterOlStartingPointPage: FC = () => {
   const options = [
     {
       id: 'destination',
-      icon: Target,
       badge: 'I HAVE A DESTINATION',
       title: 'I know what I want to become',
       description: "I have a career or study goal, but I'm not sure which A/L path can lead me there.",
@@ -22,7 +21,6 @@ export const AfterOlStartingPointPage: FC = () => {
     },
     {
       id: 'interests',
-      icon: BookOpen,
       badge: 'I KNOW WHAT ENERGISES ME',
       title: 'I know what I like',
       description: "I enjoy certain subjects or areas, but I'm not sure what I can study at university.",
@@ -31,7 +29,6 @@ export const AfterOlStartingPointPage: FC = () => {
     },
     {
       id: 'discover',
-      icon: Compass,
       badge: 'I WANT ROOM TO DISCOVER',
       title: "I'm not sure yet",
       description: "I don't know what I want to become. Help me explore possible paths without pressure.",
@@ -41,16 +38,16 @@ export const AfterOlStartingPointPage: FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FBFBF9] text-slate-800 flex flex-col selection:bg-teal-100 selection:text-teal-900 font-sans">
+    <div className="pw-before min-h-screen text-slate-800 flex flex-col selection:bg-teal-100 selection:text-teal-900 font-sans">
       {/* Top Header */}
       <header className="w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="text-xl font-bold text-slate-900 font-heading tracking-tight flex items-center gap-2">
               <img
-                src="/images/after-ol-logo.png"
+                src="/roo/roo.webp"
                 alt="PathWise"
-                className="w-8 h-8 object-contain"
+                className="pw-roo w-8 h-8 object-contain"
               />
               <span>PathWise</span>
             </Link>
@@ -104,9 +101,9 @@ export const AfterOlStartingPointPage: FC = () => {
         {/* 3 Pathway Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
           {options.map((option) => {
-            const Icon = option.icon;
             return (
-              <div
+              <button
+                type="button"
                 key={option.id}
                 onClick={() => {
                   const mode = option.id === 'destination' ? 'goal' : option.id;
@@ -115,36 +112,15 @@ export const AfterOlStartingPointPage: FC = () => {
                   }
                   navigate(option.path);
                 }}
-                className="bg-white rounded-2xl p-8 md:p-9 border border-[#E2E8F0] shadow-xs hover:shadow-xl hover:border-[#0D645B]/40 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group cursor-pointer"
+                className="pw-choice"
               >
-                <div>
-                  {/* Icon Box */}
-                  <div className="w-13 h-13 rounded-2xl bg-[#D6F0EB] text-[#0D645B] flex items-center justify-center mb-8 group-hover:bg-[#0D645B] group-hover:text-white transition-colors duration-200">
-                    <Icon className="w-6.5 h-6.5 stroke-[2.2]" />
-                  </div>
+                <img src={`/roo/${option.id}.webp`} width={450} height={230} alt="" />
+                <span className="pw-eyebrow">{option.badge}</span>
+                <span className="pw-choice-title">{option.title}</span>
+                <span className="pw-description">{option.description}</span>
+                <span className="pw-action">{option.actionText} <span aria-hidden="true">→</span></span>
+              </button>
 
-                  {/* Subtitle Badge */}
-                  <div className="text-[11.5px] font-bold text-[#64748B] uppercase tracking-[0.12em] mb-3">
-                    {option.badge}
-                  </div>
-
-                  {/* Title */}
-                  <h2 className="text-[22px] md:text-[24px] font-extrabold text-[#0F172A] mb-3.5 group-hover:text-[#0D645B] transition-colors leading-[1.3] font-heading">
-                    {option.title}
-                  </h2>
-
-                  {/* Description */}
-                  <p className="text-[14.5px] text-[#475569] leading-relaxed font-normal">
-                    {option.description}
-                  </p>
-                </div>
-
-                {/* Bottom Action Link */}
-                <div className="pt-8 mt-6 flex items-center gap-1.5 text-[15px] font-bold text-[#0D645B] group-hover:text-[#0A4E46] transition-colors">
-                  <span>{option.actionText}</span>
-                  <span className="text-base font-bold transition-transform group-hover:translate-x-1.5">→</span>
-                </div>
-              </div>
             );
           })}
         </div>

@@ -295,13 +295,13 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="w-16 h-16 rounded-full bg-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center relative group"
+          className="pw-chat w-16 h-16 rounded-full bg-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center relative group"
           title="Chat with PathWise Advisor"
         >
           <img
-            src={avatarSrc}
+            src="/roo/roo.webp"
             alt="PathWise Advisor"
-            className="w-full h-full object-contain p-1"
+            className="pw-roo object-contain"
           />
           <span className="absolute bottom-1 right-1 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full shadow-xs"></span>
         </button>
