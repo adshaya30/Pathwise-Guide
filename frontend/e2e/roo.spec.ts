@@ -239,6 +239,20 @@ for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const)
     await expect(chat.getByTitle('Send question')).toBeEnabled();
     await expect(chat.getByTitle('Send question')).toHaveCSS('background-color', 'rgb(255, 189, 34)');
     if (width >= 768) await chat.getByTitle('Open chat history').click();
+    // Resize the same conversation, including a landscape phone and both sides of md.
+    for (const [w, h] of [[1440, 900], [768, 820], [767, 820], [320, 568], [667, 320], [1024, 768], [width, 900]]) {
+      await page.setViewportSize({ width: w, height: h });
+      if (w < 768) await expect(history).toBeHidden();
+      else await expect(history).toBeVisible();
+      await expect(chat.locator('input')).toHaveValue('A/L');
+      await expect(chat.getByTitle('Send question')).toBeInViewport({ ratio: 1 });
+      await expect(chat).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => chat.locator('.pw-ai-thread').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      if (w === 667) {
+        await chat.getByTitle('Open chat history').click();
+        await expect(history).toBeVisible();
+      }
+    }
     await testInfo.attach(portal, { body: await chat.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
   });
 }

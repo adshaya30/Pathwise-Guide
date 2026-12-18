@@ -668,7 +668,7 @@
 .pw-ai :is(button,input):focus-visible { outline: 2px solid var(--pine); outline-offset: 2px }
 .pw-ai-history button:focus-visible { outline-color: var(--gold) }
 .pw-ai form input:focus-visible { outline: none }
-@media (max-width: 767px) {
+@media (width < 48rem) {
   .pw-ai-history:not([inert]) + div { visibility: hidden }
   .pw-ai-thread { padding: .85rem }
   .pw-ai h2 { font-size: 1.35rem }
@@ -692,3 +692,29 @@
   color: currentColor;
 }
 .pw-ai-thread + div { border-top: 1px solid #e7dcc2; padding-top: .85rem }
+
+/* Size the chat from the space left by the actual portal header. */
+#portal-main:has(> .pw-ai) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: clamp(.5rem, 1.6vw, 1.5rem);
+}
+.pw-ai-suggestions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+.pw-ai-prompt { overflow-wrap: anywhere }
+.pw-ai-thread { overscroll-behavior: contain }
+@media (width < 30rem) {
+  [data-portal-theme]:has(.pw-ai) header [aria-label="Select language"] :is(span,svg:last-child) { display: none }
+  .pw-ai-thread + div { padding: .5rem }
+  .pw-ai form { padding-inline: .5rem }
+  .pw-ai form input { font-size: 1rem }
+}
+@media (height < 32rem) {
+  #portal-main:has(> .pw-ai) { padding-block: .25rem }
+  .pw-ai-thread + div { padding-block: .3rem }
+  .pw-ai-thread + div p { margin-top: .2rem; line-height: 1.2 }
+  .pw-ai-thread + div form { padding-block: .2rem }
+  .pw-ai-history + div > div:first-child { padding-block: .25rem }
+}

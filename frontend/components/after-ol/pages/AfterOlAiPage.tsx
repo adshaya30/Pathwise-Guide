@@ -18,6 +18,7 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import { AfterOlLayout } from '../AfterOlLayout';
+import { useChatHistoryPanel } from '@/hooks/useChatHistoryPanel';
 import { RooLoader } from '@/components/common/RooLoader';
 import { ChatMessageContent } from '@/components/chat/ChatMessageContent';
 import { askAdvisor, AdvisorChatResponse } from '@/services/advisorApi';
@@ -57,20 +58,13 @@ export const AfterOlAiPage: FC = () => {
   const [inputQuery, setInputQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const { isSidebarOpen, toggleSidebar, closeDrawer } = useChatHistoryPanel(AFTER_OL_SIDEBAR_KEY);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Load sidebar preference and sessions on mount
+  // Load sessions on mount
   useEffect(() => {
     try {
-      const storedSidebar = localStorage.getItem(AFTER_OL_SIDEBAR_KEY);
-      if (storedSidebar !== null) {
-        setIsSidebarOpen(storedSidebar === 'true');
-      } else if (typeof window !== 'undefined' && window.innerWidth < 768) {
-        setIsSidebarOpen(false);
-      }
-
       const storedSessions = localStorage.getItem(AFTER_OL_SESSIONS_KEY);
       let parsedSessions: ChatSession[] = [];
       if (storedSessions) {
@@ -133,19 +127,6 @@ export const AfterOlAiPage: FC = () => {
     }
   }, [activeSessionId]);
 
-  // Save sidebar preference
-  const toggleSidebar = () => {
-    setIsSidebarOpen((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(AFTER_OL_SIDEBAR_KEY, String(next));
-      } catch {
-        // Ignore
-      }
-      return next;
-    });
-  };
-
   const activeSession = useMemo(() => {
     return sessions.find((s) => s.id === activeSessionId) || null;
   }, [sessions, activeSessionId]);
@@ -170,9 +151,7 @@ export const AfterOlAiPage: FC = () => {
   const handleCreateNewChat = () => {
     setActiveSessionId(null);
     setInputQuery('');
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      setIsSidebarOpen(false);
-    }
+    closeDrawer();
   };
 
   const handleDeleteSession = (sessionId: string, e: React.MouseEvent) => {
@@ -369,12 +348,12 @@ export const AfterOlAiPage: FC = () => {
       backLabel="Back"
       maxWidthClass="max-w-[1750px]"
     >
-      <div className="pw-ai w-full rounded-3xl border border-(--line) flex h-[calc(100dvh-140px)] min-h-[360px] overflow-hidden relative">
+      <div className="pw-ai w-full rounded-3xl border border-(--line) flex flex-1 min-h-0 overflow-hidden relative">
         {/* Conversation history */}
         <aside
           inert={!isSidebarOpen}
-          className={`pw-ai-history max-md:absolute max-md:inset-y-0 max-md:left-0 flex flex-col transition-all duration-200 ease-in-out shrink-0 z-20 ${
-            isSidebarOpen ? 'w-full md:w-64 lg:w-72' : 'w-0 overflow-hidden'
+          className={`pw-ai-history max-md:absolute max-md:inset-y-0 max-md:left-0 flex flex-col md:transition-[width] duration-200 ease-in-out shrink-0 z-20 ${
+            isSidebarOpen ? 'w-full md:w-64 lg:w-72' : 'w-0 overflow-hidden invisible'
           }`}
         >
           {/* Sidebar Top: New Chat Button & Close Icon */}
@@ -419,9 +398,7 @@ export const AfterOlAiPage: FC = () => {
                           key={session.id}
                           onClick={() => {
                             setActiveSessionId(session.id);
-                            if (typeof window !== 'undefined' && window.innerWidth < 768) {
-                              setIsSidebarOpen(false);
-                            }
+                            closeDrawer();
                           }}
                           className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl cursor-pointer transition-all ${
                             isActive
@@ -516,7 +493,7 @@ export const AfterOlAiPage: FC = () => {
                 </p>
 
                 {/* 4 Interactive Starter Prompt Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full text-left">
+                <div className="pw-ai-suggestions grid gap-3.5 w-full text-left">
                   {starterCards.map((item, idx) => {
                     const Icon = item.icon;
                     return (
