@@ -63,23 +63,23 @@ export const Pagination: React.FC<PaginationProps> = ({
   const endItem = totalItems ? Math.min(currentPage * itemsPerPage, totalItems) : currentPage * itemsPerPage;
 
   return (
-    <div className={`flex flex-col sm:flex-row items-center justify-between gap-4 py-4 px-6 border-t border-slate-100 bg-slate-50/50 ${className}`}>
+    <div className={`pw-pagination flex flex-wrap items-center justify-between gap-4 py-4 px-3 sm:px-6 border-t border-(--line) bg-[#fff8e9] ${className}`}>
       {/* Item count text */}
       {showItemCount && totalItems !== undefined ? (
-        <div className="text-xs font-medium text-slate-500">
-          Showing <span className="font-bold text-slate-800">{startItem}</span> to{' '}
-          <span className="font-bold text-slate-800">{endItem}</span> of{' '}
-          <span className="font-bold text-slate-800">{totalItems}</span> results
+        <div className="text-xs font-medium text-[#435e50]">
+          Showing <span className="font-bold text-(--ink)">{startItem}</span> to{' '}
+          <span className="font-bold text-(--ink)">{endItem}</span> of{' '}
+          <span className="font-bold text-(--ink)">{totalItems}</span> results
         </div>
       ) : (
-        <div className="text-xs font-medium text-slate-500">
-          Page <span className="font-bold text-slate-800">{currentPage}</span> of{' '}
-          <span className="font-bold text-slate-800">{totalPages}</span>
+        <div className="text-xs font-medium text-[#435e50]">
+          Page <span className="font-bold text-(--ink)">{currentPage}</span> of{' '}
+          <span className="font-bold text-(--ink)">{totalPages}</span>
         </div>
       )}
 
       {/* Pagination Controls */}
-      <div className="flex items-center gap-1.5">
+      <div className="pw-page-controls flex items-center gap-1.5">
         {/* Previous Button */}
         <button
           type="button"
@@ -87,8 +87,8 @@ export const Pagination: React.FC<PaginationProps> = ({
           disabled={currentPage === 1}
           className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
             currentPage === 1
-              ? 'text-slate-300 bg-white border border-slate-100 cursor-not-allowed'
-              : 'text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:text-[#1b497d] shadow-2xs cursor-pointer'
+              ? 'text-[#68766a] bg-[#f2eddf] border border-[#dedbc9] cursor-not-allowed'
+              : 'text-(--pine) bg-[#fffdf7] border border-(--line) hover:bg-[#ffebac] hover:text-(--ink) hover:border-(--gold) shadow-2xs cursor-pointer'
           }`}
           aria-label="Previous Page"
         >
@@ -103,7 +103,7 @@ export const Pagination: React.FC<PaginationProps> = ({
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="px-2 py-1 text-xs text-slate-400 font-bold select-none"
+                  className="px-2 py-1 text-xs text-[#435e50] font-bold select-none"
                 >
                   ...
                 </span>
@@ -120,8 +120,8 @@ export const Pagination: React.FC<PaginationProps> = ({
                 onClick={() => onPageChange(pageNum)}
                 className={`min-w-[32px] h-8 px-2 rounded-xl text-xs font-bold transition-all ${
                   isActive
-                    ? 'bg-[#1b497d] text-white shadow-sm shadow-[#1b497d]/20'
-                    : 'text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 hover:text-[#1b497d] hover:border-[#1b497d]/30 shadow-2xs'
+                    ? 'bg-(--pine) text-(--paper) ring-2 ring-(--gold) shadow-sm'
+                    : 'text-(--pine) bg-[#fffdf7] border border-(--line) hover:bg-[#ffebac] hover:text-(--ink) hover:border-(--gold) shadow-2xs'
                 }`}
                 aria-current={isActive ? 'page' : undefined}
               >
@@ -138,8 +138,8 @@ export const Pagination: React.FC<PaginationProps> = ({
           disabled={currentPage === totalPages}
           className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
             currentPage === totalPages
-              ? 'text-slate-300 bg-white border border-slate-100 cursor-not-allowed'
-              : 'text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:text-[#1b497d] shadow-2xs cursor-pointer'
+              ? 'text-[#68766a] bg-[#f2eddf] border border-[#dedbc9] cursor-not-allowed'
+              : 'text-(--pine) bg-[#fffdf7] border border-(--line) hover:bg-[#ffebac] hover:text-(--ink) hover:border-(--gold) shadow-2xs cursor-pointer'
           }`}
           aria-label="Next Page"
         >

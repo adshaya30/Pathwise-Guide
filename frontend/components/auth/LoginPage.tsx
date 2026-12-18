@@ -1,4 +1,5 @@
 'use client';
+import { AuthLayout } from './AuthLayout';
 import { useTranslation } from 'react-i18next';
 
 import React, { useState } from 'react';
@@ -109,7 +110,7 @@ export function LoginPage() {
   const registerLink = redirectQuery ? `/register?redirect=${encodeURIComponent(redirectQuery)}` : '/register';
 
   return (
-    <div className="min-h-screen bg-bg-main flex flex-col justify-center items-center px-4 py-12 relative font-sans">
+    <AuthLayout>
       {/* Back to Home Button */}
       <Link 
         to="/" 
@@ -193,7 +194,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3.5 px-4 bg-deep-blue hover:bg-[#153860] disabled:opacity-70 disabled:cursor-not-allowed text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all active:scale-[0.99] mt-2 text-[15px] flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3.5 px-4 bg-deep-blue hover:bg-deep-blue-hover disabled:opacity-70 disabled:cursor-not-allowed text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all active:scale-[0.99] mt-2 text-[15px] flex items-center justify-center gap-2 cursor-pointer"
           >
             {isLoading ? (
               <>
@@ -252,6 +253,6 @@ export function LoginPage() {
           </p>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

@@ -1,13 +1,12 @@
 'use client';
 
-import { useMemo, type FC, type ReactNode } from 'react';
+import { type FC, type ReactNode } from 'react';
 import { DashboardLayout } from '../common/DashboardLayout';
 import { Link, useLocation } from '@/lib/routerCompat';
 import { House, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { afterAlNavSections } from '@/config/navigationConfigs';
 import { useStudentEligibility } from '@/context/StudentEligibilityContext';
-import type { NavSection } from '@/types/navigation';
 
 interface AfterAlLayoutProps {
   title?: string;
@@ -38,23 +37,9 @@ export const AfterAlLayout: FC<AfterAlLayoutProps> = ({
   maxWidthClass,
   children,
 }) => {
-  const { result, counts, hasResult } = useStudentEligibility();
+  const { result } = useStudentEligibility();
   const location = useLocation();
   const { t } = useTranslation();
-
-  const sections: NavSection[] = useMemo(() => {
-    const eligibleBadge = hasResult && counts.eligible > 0 ? counts.eligible : undefined;
-
-    return afterAlNavSections.map((section) => ({
-      ...section,
-      items: section.items.map((item) => {
-        if (item.path === '/after-al/eligibility' && eligibleBadge !== undefined) {
-          return { ...item, badge: eligibleBadge };
-        }
-        return item;
-      }),
-    }));
-  }, [counts.eligible, hasResult]);
 
   const routeLabels: Record<string, string> = {
     '/after-al/dashboard': t('nav.dashboard', 'Dashboard'),
@@ -70,7 +55,7 @@ export const AfterAlLayout: FC<AfterAlLayoutProps> = ({
   const isDashboard = location.pathname === '/after-al/dashboard';
 
   const breadcrumb = showSidebar ? (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 text-xs sm:text-sm">
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 text-base sm:text-lg font-semibold">
       {isDashboard ? (
         <House className="w-4 h-4 shrink-0 text-slate-500" aria-hidden="true" />
       ) : (
@@ -78,7 +63,7 @@ export const AfterAlLayout: FC<AfterAlLayoutProps> = ({
           to="/after-al/dashboard"
           aria-label={t('nav.dashboard', 'Dashboard')}
           title={t('nav.dashboard', 'Dashboard')}
-          className="shrink-0 p-1 rounded-md text-slate-500 hover:text-[#1b497d] hover:bg-[#e8edf4] transition-colors"
+          className="shrink-0 p-1 rounded-md text-slate-500 hover:text-(--pine) hover:bg-[#ffebac] transition-colors"
         >
           <House className="w-4 h-4" aria-hidden="true" />
         </Link>
@@ -94,9 +79,9 @@ export const AfterAlLayout: FC<AfterAlLayoutProps> = ({
     <DashboardLayout
       brandTitle="PathWise"
       portalBadge="After A/L Portal"
-      badgeBgColor="text-[#1b497d]"
+      badgeBgColor="text-(--pine)"
       themeColor="blue"
-      sections={sections}
+      sections={afterAlNavSections}
       showUserProfile={true}
       userStream={result?.stream}
       userYear={result?.examYear}

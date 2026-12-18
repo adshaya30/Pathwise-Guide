@@ -200,10 +200,6 @@ export const MyAlResultsPage: FC = () => {
       subtitle={t('results.pageSubtitle')}
     >
       <div className="pw-results space-y-6">
-        <div className="pw-campus" aria-hidden="true">
-          <div>{t('results.pageTitle')}</div>
-          <p>{t('results.pageSubtitle')}</p>
-        </div>
         {/* Error Toast */}
         {errorMessage && (
           <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-center gap-3 animate-in fade-in">
@@ -218,7 +214,7 @@ export const MyAlResultsPage: FC = () => {
           /* Main Results Form Card */
           <form
             onSubmit={handleSubmit}
-            className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs p-6 md:p-8 space-y-7"
+            className="bg-[#fffdf6] rounded-3xl border border-slate-200/90 shadow-2xs p-6 md:p-8 space-y-7"
         >
           {/* Row 1: Stream, Exam Year & District */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -449,7 +445,7 @@ export const MyAlResultsPage: FC = () => {
             <button
               type="submit"
               disabled={isSaving || contextLoading}
-              className="w-full py-3.5 bg-[#1b497d] hover:bg-[#153860] active:bg-[#0f2a4a] disabled:opacity-70 text-white font-bold rounded-xl shadow-md shadow-[#1b497d]/20 hover:shadow-lg hover:shadow-[#1b497d]/30 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
+              className="w-full py-3.5 bg-(--pine) hover:bg-(--ink) active:bg-(--ink) disabled:opacity-70 text-white font-bold rounded-xl shadow-md shadow-(--pine)/20 hover:shadow-lg hover:shadow-(--pine)/30 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
             >
               {isSaving ? (
                 <>

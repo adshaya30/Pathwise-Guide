@@ -45,7 +45,7 @@ export function SelectField({
           } pr-10 ${
             error
               ? 'border-red-400 bg-red-50/30 focus:ring-2 focus:ring-red-200 focus:border-red-500'
-              : 'border-slate-200 focus:ring-2 focus:ring-[#1b497d]/20 focus:border-[#1b497d]'
+              : 'border-slate-200 focus:ring-2 focus:ring-(--pine)/20 focus:border-(--pine)'
           } ${className}`}
           {...props}
         >
@@ -195,7 +195,7 @@ export function SearchableSelectField({
           placeholder={placeholder}
           autoComplete="off"
           disabled={disabled}
-          className={`w-full py-3 pl-11 pr-10 bg-slate-50/75 hover:bg-slate-100/80 focus:bg-white border-0 rounded-xl text-slate-900 font-medium text-sm focus:outline-none transition-all placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60 focus:ring-2 focus:ring-[#1b497d]/20 ${className}`}
+          className={`w-full py-3 pl-11 pr-10 bg-slate-50/75 hover:bg-slate-100/80 focus:bg-white border-0 rounded-xl text-slate-900 font-medium text-sm focus:outline-none transition-all placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60 focus:ring-2 focus:ring-(--pine)/20 ${className}`}
         />
 
         {value && !disabled ? (
@@ -221,6 +221,9 @@ export function SearchableSelectField({
 
         {isOpen && (
           <div
+            id={listId}
+            role="listbox"
+            aria-label={label || placeholder}
             onMouseDown={(event) => event.preventDefault()}
             className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl"
           >
@@ -232,6 +235,7 @@ export function SearchableSelectField({
                   type="button"
                   role="option"
                   aria-selected={option === value}
+                  data-active={index === safeActiveIndex}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => handleSelect(option)}
                   className={`flex w-full items-center rounded-lg px-3 py-2 text-left text-sm transition-colors ${

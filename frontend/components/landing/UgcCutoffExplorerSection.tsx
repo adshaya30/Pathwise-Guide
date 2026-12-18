@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, useMemo, type FC } from 'react';
-import { Loader2, Building2, CheckCircle2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { RooLoader } from '@/components/common/RooLoader';
+import { Building2, CheckCircle2 } from 'lucide-react';
 import { afterAlApiService, type CutoffItem } from '@/services/afterAlApiService';
 import { InputField } from '@/components/InputField';
 import { SelectField } from '@/components/SelectField';
@@ -24,6 +26,7 @@ const STREAM_SELECT_OPTIONS = [
 ];
 
 export const UgcCutoffExplorerSection: FC = () => {
+  const { t } = useTranslation();
   const [selectedDistrict, setSelectedDistrict] = useState<string>('');
   const [selectedStream, setSelectedStream] = useState<string>('');
   const [selectedYear, setSelectedYear] = useState<string>('2025/26');
@@ -126,41 +129,32 @@ export const UgcCutoffExplorerSection: FC = () => {
   const hasUserZScore = !isNaN(parsedUserZ) && parsedUserZ > 0;
 
   return (
-    <section id="cutoff-explorer" className="w-full max-w-6xl mx-auto my-16 scroll-mt-24">
-      {/* Header Title */}
-      <div className="mb-6">
-        <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900 font-heading tracking-tight">
-          UGC Cut-Off Marks Explorer
-        </h2>
-        <p className="text-base text-slate-600 mt-1 max-w-3xl">
-          Search published minimum Z-Score cut-off marks for Sri Lankan state universities by district, stream, university, examination year, or enter your own Z-score to check eligibility.
-        </p>
-      </div>
-
-      {/* Main Filter Box */}
-      <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+    <section id="cutoff-explorer" className="pw-block">
+      <h2 className="pw-title">UGC Cut-Off Marks Explorer</h2>
+      <div className="pw-filters">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
           {/* District */}
           <SelectField
             label="District *"
+            aria-label="District *"
             value={selectedDistrict}
             onChange={(e) => setSelectedDistrict(e.target.value)}
             options={DISTRICT_SELECT_OPTIONS}
-            className={!selectedDistrict ? 'border-[#1b497d]/30 bg-blue-50/20' : ''}
           />
 
           {/* A/L Stream */}
           <SelectField
             label="A/L Stream *"
+            aria-label="A/L Stream *"
             value={selectedStream}
             onChange={(e) => setSelectedStream(e.target.value)}
             options={STREAM_SELECT_OPTIONS}
-            className={!selectedStream ? 'border-[#1b497d]/30 bg-blue-50/20' : ''}
           />
 
           {/* Examination Year */}
           <SelectField
             label="Examination Year"
+            aria-label="Examination Year"
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}
             options={ACADEMIC_YEAR_OPTIONS}
@@ -169,14 +163,19 @@ export const UgcCutoffExplorerSection: FC = () => {
           {/* Z-Score Input */}
           <InputField
             label="Z-Score"
+            aria-label="Z-Score"
             type="number"
             step="0.0001"
             value={userZScore}
             onChange={(e) => setUserZScore(e.target.value)}
             placeholder="e.g. 1.7453"
-            className="bg-blue-50/50 border-blue-200 font-semibold text-blue-900"
           />
         </div>
+        {!isSelectionComplete && (
+          <div className="pw-cutoff-hint">
+            <p>{t('landing.cutoffHint')}</p>
+          </div>
+        )}
       </div>
 
       {/* Info Status Bar */}
@@ -201,43 +200,10 @@ export const UgcCutoffExplorerSection: FC = () => {
         </div>
       )}
 
-      {/* Results Table & Pagination Card OR Empty Selection Prompt */}
-      {!isSelectionComplete ? (
-        <div className="mt-6 bg-white rounded-3xl border border-dashed border-[#1b497d]/40 p-12 text-center shadow-2xs">
-          <h3 className="text-lg font-bold text-slate-900 font-heading">
-            Select Your District and A/L Stream
-          </h3>
-          <p className="text-sm text-slate-500 mt-2 max-w-md mx-auto leading-relaxed">
-            Please select both your <strong>District</strong> and <strong>A/L Stream</strong> above to view relevant state university cut-off marks and verify eligibility.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">
-            <span
-              className={`px-3.5 py-1.5 rounded-full border transition-all ${
-                selectedDistrict
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 font-bold'
-                  : 'bg-blue-50 text-deep-blue border-blue-200/80 font-bold'
-              }`}
-            >
-              {selectedDistrict ? `✓ District: ${selectedDistrict}` : '1. Choose District'}
-            </span>
-            <span
-              className={`px-3.5 py-1.5 rounded-full border transition-all ${
-                selectedStream
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 font-bold'
-                  : 'bg-blue-50 text-deep-blue border-blue-200/80 font-bold'
-              }`}
-            >
-              {selectedStream ? `✓ Stream: ${selectedStream}` : '2. Choose A/L Stream'}
-            </span>
-          </div>
-        </div>
-      ) : (
+      {isSelectionComplete && (
         <div className="mt-6 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           {loading ? (
-            <div className="py-16 flex flex-col items-center justify-center text-slate-400">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
-              <p className="text-sm font-medium">Fetching official UGC cut-off records for {selectedDistrict}...</p>
-            </div>
+            <RooLoader label={`Fetching official UGC cut-off records for ${selectedDistrict}...`} />
           ) : filteredCutoffs.length === 0 ? (
             <div className="py-16 text-center px-4">
               <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">

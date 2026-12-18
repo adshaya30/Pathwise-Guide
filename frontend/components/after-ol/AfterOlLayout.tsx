@@ -84,7 +84,7 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
   const showCareerCrumb = location.pathname === '/before-al/streams-and-subjects' && effectiveStartingPoint === 'goal';
 
   const breadcrumb = showSidebar ? (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 text-xs sm:text-sm">
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 text-base sm:text-lg font-semibold">
       {isDashboard ? (
         <House className="w-4 h-4 shrink-0 text-slate-500" aria-hidden="true" />
       ) : (
@@ -92,7 +92,7 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
           to="/before-al/dashboard"
           aria-label={t('nav.dashboard', 'Dashboard')}
           title={t('nav.dashboard', 'Dashboard')}
-          className="shrink-0 p-1 rounded-md text-slate-500 hover:text-[#0D645B] hover:bg-teal-50 transition-colors"
+          className="shrink-0 p-1 rounded-md text-slate-500 hover:text-(--pine) hover:bg-[#ffebac] transition-colors"
         >
           <House className="w-4 h-4" aria-hidden="true" />
         </Link>
@@ -100,7 +100,7 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
       <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" aria-hidden="true" />
       {showCareerCrumb && (
         <>
-          <Link to="/before-al/career" className="hidden sm:block shrink-0 text-slate-500 hover:text-[#0D645B] transition-colors">
+          <Link to="/before-al/career" className="hidden sm:block shrink-0 text-slate-500 hover:text-(--pine) transition-colors">
             {t('nav.career', 'Career')}
           </Link>
           <ChevronRight className="hidden sm:block w-3.5 h-3.5 text-slate-300 shrink-0" aria-hidden="true" />
@@ -116,7 +116,7 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
     <DashboardLayout
       brandTitle="PathWise"
       portalBadge="Before A/L Portal"
-      badgeBgColor="text-[#0D645B]"
+      badgeBgColor="text-(--pine)"
       themeColor="teal"
       sections={dynamicSections}
       showUserProfile={true}

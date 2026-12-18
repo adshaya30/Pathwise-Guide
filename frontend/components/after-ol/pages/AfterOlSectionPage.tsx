@@ -67,7 +67,7 @@ export const AfterOlSectionPage: FC = () => {
               {savedCourses.map((c) => (
                 <div
                   key={c.code}
-                  className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-[#0D645B]/40 hover:shadow-sm transition-all flex flex-col justify-between"
+                  className="bg-[#fffbf0] rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-(--pine)/40 hover:shadow-sm transition-all flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-3 mb-2">
@@ -78,7 +78,7 @@ export const AfterOlSectionPage: FC = () => {
                     </div>
 
                     {c.streamName && (
-                      <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold mb-3">
+                      <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-semibold mb-3">
                         {getStreamTranslation(c.streamName, t)}
                       </span>
                     )}
@@ -92,7 +92,7 @@ export const AfterOlSectionPage: FC = () => {
 
                   <Link
                     to={`/before-al/universities?courseCode=${c.code}`}
-                    className="inline-flex items-center justify-center gap-1.5 w-full px-4 py-2 bg-[#0D645B] hover:bg-[#0A4E46] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 w-full px-4 py-2 bg-(--pine) hover:bg-(--ink) text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer"
                   >
                     <Building2 className="w-3.5 h-3.5" />
                     <span>{t('afterOl.saved.viewOfferings', 'View University Offerings')}</span>
@@ -102,12 +102,12 @@ export const AfterOlSectionPage: FC = () => {
               ))}
             </div>
           ) : (
-            <div className="bg-white rounded-3xl p-10 md:p-14 border border-slate-200/90 shadow-2xs text-center max-w-2xl mx-auto my-8 font-sans">
-              <div className="w-16 h-16 rounded-2xl bg-[#D6F0EB] text-[#0D645B] flex items-center justify-center mx-auto mb-5 shadow-xs">
+            <div className="bg-[#fffbf0] rounded-3xl p-10 md:p-14 border border-slate-200/90 shadow-2xs text-center max-w-2xl mx-auto my-8 font-sans">
+              <div className="w-16 h-16 rounded-2xl bg-[#ffebac] text-(--pine) flex items-center justify-center mx-auto mb-5 shadow-xs">
                 <Bookmark className="w-8 h-8 stroke-[2.2]" />
               </div>
 
-              <div className="inline-block text-[11px] font-bold text-[#0D645B] uppercase tracking-wider font-mono mb-2">
+              <div className="inline-block text-xs font-bold text-(--pine) uppercase tracking-wider font-sans mb-2">
                 {t('nav.savedCourses', 'Saved Courses')}
               </div>
 
@@ -122,14 +122,14 @@ export const AfterOlSectionPage: FC = () => {
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <Link
                   to="/before-al/universities"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0D645B] hover:bg-[#0A4E46] text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-(--pine) hover:bg-(--ink) text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
                 >
                   <Building2 className="w-4 h-4" />
                   <span>{t('nav.universities', 'Explore Universities')}</span>
                 </Link>
                 <Link
                   to="/before-al/course"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#fffbf0] border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
                 >
                   <span>{t('afterOl.saved.browseCourses', 'Browse Courses')}</span>
                 </Link>
@@ -143,12 +143,12 @@ export const AfterOlSectionPage: FC = () => {
 
   return (
     <AfterOlLayout title={title} subtitle={subtitle}>
-      <div className="bg-white rounded-3xl p-10 md:p-14 border border-slate-200/90 shadow-2xs text-center max-w-2xl mx-auto my-8 font-sans">
-        <div className="w-16 h-16 rounded-2xl bg-[#D6F0EB] text-[#0D645B] flex items-center justify-center mx-auto mb-5 shadow-xs">
+      <div className="bg-[#fffbf0] rounded-3xl p-10 md:p-14 border border-slate-200/90 shadow-2xs text-center max-w-2xl mx-auto my-8 font-sans">
+        <div className="w-16 h-16 rounded-2xl bg-[#ffebac] text-(--pine) flex items-center justify-center mx-auto mb-5 shadow-xs">
           <Icon className="w-8 h-8 stroke-[2.2]" />
         </div>
 
-        <div className="inline-block text-[11px] font-bold text-[#0D645B] uppercase tracking-wider font-mono mb-2">
+        <div className="inline-block text-xs font-bold text-(--pine) uppercase tracking-wider font-sans mb-2">
           Before A/L Module
         </div>
 
@@ -163,14 +163,14 @@ export const AfterOlSectionPage: FC = () => {
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link
             to="/before-al/dashboard"
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0D645B] hover:bg-[#0A4E46] text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-(--pine) hover:bg-(--ink) text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Go to Dashboard</span>
           </Link>
           <Link
             to="/before-al/career"
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#fffbf0] border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             <span>Change Career Goal</span>
           </Link>

@@ -1,7 +1,8 @@
 'use client';
 
+import { LandingMotion } from '@/components/landing/LandingMotion';
+import { LandingFooter } from '@/components/landing/LandingFooter';
 import { Header } from '@/components/landing/Header';
-import { PwaInstallButton } from '@/components/common/PwaInstall';
 import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
 import { JourneySection } from '@/components/landing/JourneySection';
 import { AISection } from '@/components/landing/AISection';
@@ -15,7 +16,7 @@ export default function LandingPage() {
   const { t } = useTranslation();
 
   return (
-    <div className="pw-home min-h-screen relative flex flex-col font-sans">
+    <div id="top" className="pw-home min-h-screen relative flex flex-col font-sans">
       <Header />
       <main className="flex-1 w-full mx-auto">
         <section className="pw-hero">
@@ -28,7 +29,7 @@ export default function LandingPage() {
               {t('landing.heroSubtitle')}
             </p>
 
-            <div className="pw-paths flex flex-wrap justify-center items-center gap-3 sm:gap-4 mb-6">
+            <div className="pw-paths flex flex-wrap justify-center items-center gap-3 sm:gap-4">
               <button
                 type="button"
                 onClick={() => navigateWithAuth('/before-al')}
@@ -44,21 +45,15 @@ export default function LandingPage() {
                 {t('landing.afterAlBtn', 'After A/L')}
               </button>
             </div>
-
-            <PwaInstallButton />
-
-            <p className="text-sm text-secondary/80 font-medium">
-              {t('landing.trustedByStudents')}
-            </p>
           </div>
-          <div aria-hidden="true" className="pw-hero-art" />
+          <LandingMotion />
         </section>
 
         {/* How It Works Section */}
         <HowItWorksSection />
 
         {/* UGC Cut-Off Marks Explorer Section */}
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="pw-container">
           <UgcCutoffExplorerSection />
 
           {/* Two Journeys Section */}
@@ -68,6 +63,7 @@ export default function LandingPage() {
           <AISection />
         </div>
       </main>
+      <LandingFooter />
 
       {/* Floating PathWise AI Advisor */}
       <FloatingChatWidget themeColor="teal" />

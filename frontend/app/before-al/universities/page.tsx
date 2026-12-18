@@ -5,7 +5,7 @@ import { AlUniversitiesPage } from '@/components/after-ol/pages/AlUniversitiesPa
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#F8FAFC]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-(--paper)" />}>
       <AlUniversitiesPage />
     </Suspense>
   );

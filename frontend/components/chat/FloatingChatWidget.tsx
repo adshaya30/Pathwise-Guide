@@ -6,9 +6,9 @@ import {
   X,
   Send,
   Paperclip,
-  Loader2,
   RotateCcw,
 } from 'lucide-react';
+import { RooLoader } from '@/components/common/RooLoader';
 import { ChatMessageContent } from './ChatMessageContent';
 import { chatApiService, type ChatMessageData } from '@/services/chatApiService';
 import { afterAlApiService, type AlResultResponse } from '@/services/afterAlApiService';
@@ -41,7 +41,7 @@ export interface FloatingChatWidgetProps {
 export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = 'teal' }) => {
   const isTeal = themeColor === 'teal';
   const isAdmin = themeColor === 'admin';
-  const avatarSrc = isTeal || isAdmin ? '/images/advisor-avatar.png' : '/images/advisor-avatar-blue.png';
+  const avatarSrc = '/roo/roo.webp';
   const sessionKey = isTeal
     ? 'pathwise_ol_floating_chat_session_id'
     : isAdmin
@@ -52,45 +52,6 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
     : isAdmin
     ? ADMIN_STARTER_PROMPTS
     : AL_STARTER_PROMPTS;
-
-  const theme = isTeal
-    ? {
-        primary: '#0D645B',
-        headerBg: 'bg-[#0D645B]',
-        menuBg: 'bg-[#094E47]',
-        launcherRing: 'ring-[#0D645B]/25 hover:ring-[#0D645B]/45',
-        userBubble: 'bg-[#0D645B]',
-        sendBtn: 'bg-[#0D645B] hover:bg-[#094E47]',
-        spinner: 'text-[#0D645B]',
-        suggestedHover: 'hover:border-[#0D645B] hover:bg-teal-50/40',
-        followUpBtn: 'border-teal-200 text-[#0D645B] hover:bg-teal-50',
-        inputFocus: 'focus-within:border-[#0D645B] focus-within:ring-[#0D645B]/20',
-      }
-    : isAdmin
-    ? {
-        primary: '#2563eb',
-        headerBg: 'bg-[#2563eb]',
-        menuBg: 'bg-[#1d4ed8]',
-        launcherRing: 'ring-[#2563eb]/25 hover:ring-[#2563eb]/45',
-        userBubble: 'bg-[#2563eb]',
-        sendBtn: 'bg-[#2563eb] hover:bg-[#1d4ed8]',
-        spinner: 'text-[#2563eb]',
-        suggestedHover: 'hover:border-[#2563eb] hover:bg-blue-50/40',
-        followUpBtn: 'border-blue-200 text-[#2563eb] hover:bg-blue-50',
-        inputFocus: 'focus-within:border-[#2563eb] focus-within:ring-[#2563eb]/20',
-      }
-    : {
-        primary: '#1b497d',
-        headerBg: 'bg-[#1b497d]',
-        menuBg: 'bg-[#153860]',
-        launcherRing: 'ring-[#1b497d]/25 hover:ring-[#1b497d]/45',
-        userBubble: 'bg-[#1b497d]',
-        sendBtn: 'bg-[#1b497d] hover:bg-[#153860]',
-        spinner: 'text-[#1b497d]',
-        suggestedHover: 'hover:border-[#1b497d] hover:bg-blue-50/40',
-        followUpBtn: 'border-blue-200 text-[#1b497d] hover:bg-blue-50',
-        inputFocus: 'focus-within:border-[#1b497d] focus-within:ring-[#1b497d]/20',
-      };
 
   const [isOpen, setIsOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -289,7 +250,7 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="pw-advisor fixed bottom-6 right-6 z-50">
       {/* Floating Launcher Button with PathWise Avatar */}
       {!isOpen && (
         <button
@@ -309,9 +270,9 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
 
       {/* Chat Popup Window */}
       {isOpen && (
-        <div className="w-[360px] sm:w-[410px] h-[590px] max-h-[85vh] bg-white rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-6 duration-200 font-sans">
+        <div className="pw-advisor-panel rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-6 duration-200 font-sans">
           {/* Header */}
-          <div className={`${theme.headerBg} px-4 py-3.5 text-white flex items-center justify-between shadow-xs transition-colors`}>
+          <div className={`pw-advisor-head px-4 py-3.5 text-white flex items-center justify-between shadow-xs transition-colors`}>
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -338,7 +299,7 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
 
           {/* Options Dropdown Menu */}
           {isMenuOpen && (
-            <div className={`${theme.menuBg} px-4 py-2.5 flex items-center justify-between text-xs text-white/90 border-b border-white/10 animate-in fade-in slide-in-from-top-2 duration-150`}>
+            <div className={`pw-advisor-menu px-4 py-2.5 flex items-center justify-between text-xs text-white/90 border-b border-white/10 animate-in fade-in slide-in-from-top-2 duration-150`}>
               <span className="font-semibold text-white/80">Options</span>
               <button
                 type="button"
@@ -355,7 +316,7 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
           )}
 
           {/* Messages Body */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-4 bg-white text-xs">
+          <div className="flex-1 min-h-0 p-4 overflow-y-auto space-y-4 text-xs">
             {/* Timestamp Header */}
             <div className="text-center my-1">
               <span className="text-[11.5px] font-medium text-slate-400">
@@ -367,14 +328,14 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
             {messages.length === 0 && (
               <div className="space-y-3 animate-in fade-in duration-200">
                 <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 border border-slate-200 shadow-2xs bg-white flex items-center justify-center">
+                  <div className="pw-advisor-face w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center">
                     <img
                       src={avatarSrc}
-                      alt="Advisor"
-                      className="w-full h-full object-contain p-0.5"
+                      alt="Roo"
+                      className="pw-roo object-contain"
                     />
                   </div>
-                  <div className="bg-[#EEF2F6] text-slate-800 text-[13.5px] p-3.5 rounded-2xl rounded-tl-xs leading-relaxed max-w-[85%] font-normal shadow-2xs">
+                  <div className="pw-advisor-reply text-slate-800 text-[13.5px] p-3.5 rounded-2xl rounded-tl-xs leading-relaxed max-w-[85%] font-normal shadow-2xs">
                     {isAdmin
                       ? 'Hi 👋, how can I assist you with UGC data, cut-offs, streams, or student records today?'
                       : 'Hi 👋 , need help with PathWise pathways & admissions?'}
@@ -382,7 +343,7 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
                 </div>
 
                 {/* Suggested Questions */}
-                <div className="pl-10 space-y-1.5 pt-1">
+                <div className="space-y-2 pt-1">
                   <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
                     Suggested Questions:
                   </p>
@@ -391,7 +352,7 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
                       key={idx}
                       type="button"
                       onClick={() => handleSend(prompt)}
-                      className={`w-full text-left p-2.5 bg-white border border-slate-200/90 ${theme.suggestedHover} rounded-xl text-xs text-slate-700 font-medium transition-all cursor-pointer shadow-2xs`}
+                      className={`w-full text-left p-2.5 bg-white border border-slate-200/90 pw-advisor-question rounded-xl text-xs text-slate-700 font-medium transition-all cursor-pointer shadow-2xs`}
                     >
                       {prompt}
                     </button>
@@ -411,20 +372,20 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
                 <div key={idx} className="space-y-1">
                   {msg.sender === 'USER' ? (
                     <div className="flex justify-end">
-                      <div className={`max-w-[82%] ${theme.userBubble} text-white p-3.5 rounded-2xl rounded-br-xs shadow-xs text-[13.5px] font-normal leading-relaxed`}>
+                      <div className={`max-w-[82%] pw-advisor-user text-white p-3.5 rounded-2xl rounded-br-xs shadow-xs text-[13.5px] font-normal leading-relaxed`}>
                         {msg.content}
                       </div>
                     </div>
                   ) : (
                     <div className="flex items-start gap-2.5">
-                      <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 border border-slate-200 shadow-2xs bg-white flex items-center justify-center">
+                      <div className="pw-advisor-face w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center">
                         <img
                           src={avatarSrc}
-                          alt="Advisor"
-                          className="w-full h-full object-contain p-0.5"
+                          alt="Roo"
+                          className="pw-roo object-contain"
                         />
                       </div>
-                      <div className="max-w-[85%] bg-[#EEF2F6] text-slate-800 p-3.5 rounded-2xl rounded-tl-xs shadow-2xs text-[13.5px] leading-relaxed space-y-2">
+                      <div className="max-w-[85%] pw-advisor-reply text-slate-800 p-3.5 rounded-2xl rounded-tl-xs shadow-2xs text-[13.5px] leading-relaxed space-y-2">
                         <ChatMessageContent content={msg.content} className="text-[13.5px]" />
                       </div>
                     </div>
@@ -435,19 +396,7 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
 
             {/* Typing Loader - only show while waiting for response to start streaming */}
             {loading && !messages.some((m, idx) => idx === messages.length - 1 && m.sender === 'AI' && m.content.length > 0) && (
-              <div className="flex items-start gap-2.5 animate-in fade-in duration-150">
-                <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 border border-slate-200 shadow-2xs bg-white flex items-center justify-center">
-                  <img
-                    src={avatarSrc}
-                    alt="Advisor"
-                    className="w-full h-full object-contain p-0.5"
-                  />
-                </div>
-                <div className="flex items-center gap-2 bg-[#EEF2F6] p-3 rounded-2xl rounded-tl-xs text-slate-600 shadow-2xs">
-                  <Loader2 className={`w-4 h-4 animate-spin ${theme.spinner}`} />
-                  <span className="text-xs font-medium">Thinking...</span>
-                </div>
-              </div>
+              <RooLoader size="chat" label="Thinking..." />
             )}
 
             {/* Suggested Follow-ups */}
@@ -462,7 +411,7 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
                       key={i}
                       type="button"
                       onClick={() => handleSend(q)}
-                      className={`px-2.5 py-1.5 bg-white border ${theme.followUpBtn} font-semibold text-[11px] rounded-lg transition-colors cursor-pointer shadow-2xs`}
+                      className={`px-2.5 py-1.5 bg-white border pw-advisor-question font-semibold text-[11px] rounded-lg transition-colors cursor-pointer shadow-2xs`}
                     >
                       {q}
                     </button>
@@ -475,13 +424,13 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
           </div>
 
           {/* Footer Input Bar with Paperclip */}
-          <div className="p-3.5 bg-white border-t border-slate-100">
+          <div className="pw-advisor-compose p-3">
             <form
               onSubmit={(e: FormEvent) => {
                 e.preventDefault();
                 handleSend();
               }}
-              className={`w-full border border-slate-300 rounded-2xl p-2 sm:p-2.5 bg-white flex items-center gap-2 shadow-2xs ${theme.inputFocus} focus-within:ring-2 transition-all`}
+              className={`w-full border border-slate-300 rounded-2xl p-2 sm:p-2.5 bg-white flex items-center gap-2 shadow-2xs pw-advisor-input focus-within:ring-2 transition-all`}
             >
               <button
                 type="button"
@@ -496,12 +445,12 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
                 placeholder="Ask a detailed question..."
-                className="flex-1 bg-transparent border-none text-[13.5px] text-slate-800 placeholder-slate-400 focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent border-none text-[13.5px] text-slate-800 placeholder-slate-400 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!inputMessage.trim() || loading}
-                className={`p-2 ${theme.sendBtn} text-white rounded-xl disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer shadow-xs shrink-0`}
+                className={`p-2 pw-advisor-send rounded-xl disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer shadow-xs shrink-0`}
                 title="Send message"
               >
                 <Send className="w-4 h-4" />

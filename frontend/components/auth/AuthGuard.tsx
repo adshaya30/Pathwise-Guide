@@ -1,5 +1,6 @@
 'use client';
 
+import { RooLoader } from '@/components/common/RooLoader';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from '@/lib/routerCompat';
 import { useAuth } from '@/context/AuthContext';
@@ -38,14 +39,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children, adminOnly = fals
   }, [mounted, isLoading, isAuthenticated, isAdmin, adminOnly, navigate]);
 
   if (!mounted || isLoading || !isAuthenticated || (adminOnly && !isAdmin)) {
-    return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-deep-blue/20 border-t-deep-blue rounded-full animate-spin" />
-          <p className="text-sm font-semibold text-slate-600">Verifying access...</p>
-        </div>
-      </div>
-    );
+    return <RooLoader size="page" label="Verifying access..." />;
   }
 
   return <>{children}</>;

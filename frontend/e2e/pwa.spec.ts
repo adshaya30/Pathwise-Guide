@@ -47,19 +47,11 @@ test('offline navigation displays a public fallback without caching private page
   }
 });
 
-test('install action invokes the browser prompt when available', async ({ page }) => {
+test('landing page leaves installation to the browser', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-  await page.evaluate(() => {
-    const event = new Event('beforeinstallprompt', { cancelable: true });
-    Object.assign(event, {
-      prompt: async () => { document.documentElement.dataset.installInvoked = 'true'; },
-      userChoice: Promise.resolve({ outcome: 'accepted' }),
-    });
-    window.dispatchEvent(event);
-  });
-  const install = page.getByRole('button', { name: 'Install PathWise App' });
-  await expect(install).toBeVisible();
-  await install.click();
-  await expect(page.locator('html')).toHaveAttribute('data-install-invoked', 'true');
+  const allowed = await page.evaluate(() =>
+    window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })));
+  expect(allowed).toBe(true);
+  await expect(page.getByRole('button', { name: 'Install PathWise App' })).toHaveCount(0);
 });

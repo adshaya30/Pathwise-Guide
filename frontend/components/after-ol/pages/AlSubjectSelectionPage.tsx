@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Target,
 } from 'lucide-react';
+import { RooLoader } from '@/components/common/RooLoader';
 import { AfterOlLayout } from '../AfterOlLayout';
 import {
   getStreamTranslation,
@@ -286,10 +287,7 @@ const AlSubjectSelectionContent: FC = () => {
     >
       <div className="space-y-6 font-sans">
         {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3">
-            <div className="w-8 h-8 border-3 border-teal-600 border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs font-semibold text-slate-500">{t('afterOl.common.loadingStreams', 'Loading stream pathways...')}</span>
-          </div>
+          <RooLoader label={t('afterOl.common.loadingStreams', 'Loading stream pathways...')} />
         ) : !hasSelectedStream ? (
           /* Show the available streams before the student makes a selection. */
           <section className="space-y-3" aria-labelledby="stream-picker-heading">
@@ -302,12 +300,12 @@ const AlSubjectSelectionContent: FC = () => {
                   type="button"
                   key={stream.id}
                   onClick={() => handleStreamChange(stream.name)}
-                  className="w-full min-h-28 md:min-h-32 text-left bg-white rounded-2xl px-6 py-6 border border-slate-200/90 hover:border-[#0D645B] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D645B] transition-all cursor-pointer flex items-center justify-between group"
+                  className="w-full min-h-16 text-left bg-[#fffbf0] rounded-2xl px-4 py-4 border border-slate-200/90 hover:border-(--gold) hover:bg-[#fff0c7] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--pine) transition-all cursor-pointer flex items-center justify-between group"
                 >
-                  <span className="text-base font-bold text-slate-900 group-hover:text-[#0D645B] transition-colors font-heading">
+                  <span className="text-base font-bold text-slate-900 group-hover:text-(--pine) transition-colors font-heading">
                     {getStreamTranslation(stream.name, t)}
                   </span>
-                  <ArrowRight className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-[#0D645B] group-hover:translate-x-1 transition-all" aria-hidden="true" />
+                  <ArrowRight className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-(--pine) group-hover:translate-x-1 transition-all" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -324,7 +322,7 @@ const AlSubjectSelectionContent: FC = () => {
                 <button
                   type="button"
                   onClick={handleClearStream}
-                  className="text-[11px] font-bold text-[#0D645B] hover:text-[#0A4E46] hover:underline cursor-pointer"
+                  className="text-xs font-bold text-(--pine) hover:text-(--ink) hover:underline cursor-pointer"
                 >
                   {t('afterOl.pathways.clearSelection', 'Clear Selection')}
                 </button>
@@ -342,8 +340,8 @@ const AlSubjectSelectionContent: FC = () => {
                       onClick={() => handleStreamChange(stream.name)}
                       className={`w-full text-left p-4 rounded-2xl border transition-all duration-150 cursor-pointer select-none shadow-2xs group flex items-center justify-between ${
                         isSelected
-                          ? 'bg-[#E6F5F2] border-[#0D645B] text-[#0D645B] shadow-xs ring-2 ring-[#0D645B]/20 font-bold'
-                          : 'bg-white border-slate-200/90 hover:border-[#B3E5DC] hover:bg-[#E6F5F2]/60 hover:text-[#0D645B] hover:shadow-xs text-[#1E293B]'
+                          ? 'bg-[#ffebac] border-(--pine) text-(--pine) shadow-xs ring-2 ring-(--pine)/20 font-bold'
+                          : 'bg-[#fffbf0] border-slate-200/90 hover:border-(--gold) hover:bg-[#fff0c7] hover:text-(--pine) hover:shadow-xs text-(--ink)'
                       }`}
                     >
                       <span className="text-[14px] font-bold tracking-tight font-heading">
@@ -352,8 +350,8 @@ const AlSubjectSelectionContent: FC = () => {
                       <ArrowRight
                         className={`w-4 h-4 transition-transform ${
                           isSelected
-                            ? 'text-[#0D645B] translate-x-0.5 opacity-100'
-                            : 'opacity-40 group-hover:opacity-100 text-[#0D645B]'
+                            ? 'text-(--pine) translate-x-0.5 opacity-100'
+                            : 'opacity-40 group-hover:opacity-100 text-(--pine)'
                         }`}
                       />
                     </button>
@@ -363,12 +361,12 @@ const AlSubjectSelectionContent: FC = () => {
             </div>
 
             {/* RIGHT SIDE: Subject Selection for Selected Stream */}
-            <div className="flex-1 min-w-0 w-full bg-white border border-slate-200/90 rounded-3xl p-6 md:p-8 space-y-6 shadow-2xs">
+            <div className="flex-1 min-w-0 w-full bg-[#fffbf0] border border-slate-200/90 rounded-3xl p-6 md:p-8 space-y-6 shadow-2xs">
               {/* Section Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="px-2.5 py-0.5 rounded-full bg-teal-800 text-white font-mono text-[11px] font-bold">
+                    <span className="px-2.5 py-0.5 rounded-full bg-(--pine) text-white font-sans text-xs font-bold">
                       {activeStreamTitle}
                     </span>
                   </div>
@@ -380,9 +378,9 @@ const AlSubjectSelectionContent: FC = () => {
                 {/* Counter & Status */}
                 <div className="flex items-center gap-3">
                   <div
-                    className={`px-3 py-1 rounded-full font-mono text-xs font-bold ${
+                    className={`px-3 py-1 rounded-full font-sans text-xs font-bold ${
                       selectedSubjects.length === 3
-                        ? 'bg-teal-700 text-white'
+                        ? 'bg-(--pine) text-white'
                         : 'bg-slate-200 text-slate-700'
                     }`}
                   >
@@ -395,7 +393,7 @@ const AlSubjectSelectionContent: FC = () => {
               {eligibilityBreakdown.mandatorySubjects.length > 0 && (
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-mono text-[10px] font-bold">
+                    <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-sans text-[10px] font-bold">
                       {t('afterOl.pathways.mandatorySubjects', 'MANDATORY SUBJECTS')}
                     </span>
                     <span className="text-xs text-slate-500 font-medium">
@@ -418,10 +416,10 @@ const AlSubjectSelectionContent: FC = () => {
                           className={`h-24 p-4 flex flex-col items-start justify-center text-left rounded-2xl border transition-all cursor-pointer select-none ${
                             isSelected
                               ? 'border-emerald-600 bg-emerald-50/50 ring-2 ring-emerald-500/20 shadow-xs'
-                              : 'border-slate-200 bg-white hover:border-emerald-400'
+                              : 'border-slate-200 bg-[#fffbf0] hover:border-emerald-400'
                           }`}
                         >
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-mono text-[10px] font-bold inline-block mb-1.5">
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-sans text-[10px] font-bold inline-block mb-1.5">
                             {t('afterOl.pathways.mandatory', 'MANDATORY')}
                           </span>
                           <span className="text-sm font-extrabold text-slate-900">
@@ -449,8 +447,8 @@ const AlSubjectSelectionContent: FC = () => {
                           onClick={() => handleToggleSubject(subName)}
                           className={`h-24 p-4 flex flex-col items-start justify-center text-left rounded-2xl border transition-all cursor-pointer select-none ${
                             isSelected
-                              ? 'border-[#0D645B] bg-teal-50/40 ring-2 ring-[#0D645B]/20 shadow-xs'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
+                              ? 'border-(--pine) bg-[#fff0c7]/40 ring-2 ring-(--pine)/20 shadow-xs'
+                              : 'border-slate-200 bg-[#fffbf0] hover:border-slate-300'
                           }`}
                         >
                           <span className="text-sm font-extrabold text-slate-900">
@@ -479,7 +477,7 @@ const AlSubjectSelectionContent: FC = () => {
           <div className="flex items-center gap-3">
             {!discoverMode && <Link
               to="/before-al/career"
-              className="inline-flex items-center gap-1.5 font-bold text-slate-600 hover:text-[#0D645B] transition-colors"
+              className="inline-flex items-center gap-1.5 font-bold text-slate-600 hover:text-(--pine) transition-colors"
             >
               <Target className="w-3.5 h-3.5" />
               <span>{t('afterOl.pathways.chooseDifferentGoal', 'Choose a different career goal')}</span>
@@ -490,7 +488,7 @@ const AlSubjectSelectionContent: FC = () => {
                 type="button"
                 onClick={handleProceedToCourses}
                 disabled={selectedSubjects.length < 3}
-                className="px-5 py-2.5 rounded-xl bg-[#0D645B] hover:bg-[#094741] text-white text-xs font-bold shadow-xs hover:shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-5 py-2.5 rounded-xl bg-(--pine) hover:bg-(--ink) text-white text-xs font-bold shadow-xs hover:shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span>{t('afterOl.pathways.viewCoursesInDegrees', 'View Courses in Courses & Degrees')}</span>
                 <ArrowRight className="w-4 h-4" />

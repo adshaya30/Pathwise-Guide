@@ -285,8 +285,8 @@ export const CompareCoursesPage: FC = () => {
         {isLoading || (hasResult && !hasInitializedSelection) ? (
           <ComparisonSkeleton columns={3} />
         ) : !hasResult ? (
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-10 md:p-14 text-center space-y-4">
-            <div className="w-16 h-16 rounded-3xl bg-[#e8edf4] text-[#1b497d] flex items-center justify-center mx-auto shadow-inner">
+          <div className="bg-[#fffdf6] rounded-3xl border border-slate-200/80 shadow-2xs p-10 md:p-14 text-center space-y-4">
+            <div className="w-16 h-16 rounded-3xl bg-[#ffebac] text-(--pine) flex items-center justify-center mx-auto shadow-inner">
               <GraduationCap className="w-8 h-8" />
             </div>
             <div className="max-w-md mx-auto">
@@ -302,7 +302,7 @@ export const CompareCoursesPage: FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/after-al/results')}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#1b497d] hover:bg-[#153860] text-white rounded-2xl text-sm font-bold shadow-md shadow-[#1b497d]/20 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
               >
                 <span>Go to My A/L Results</span>
                 <ArrowRight className="w-4 h-4" />
@@ -310,7 +310,7 @@ export const CompareCoursesPage: FC = () => {
             </div>
           </div>
         ) : (
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
+          <div className="bg-[#fffdf6] rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[850px]">
                 <thead>
@@ -319,7 +319,7 @@ export const CompareCoursesPage: FC = () => {
                       ATTRIBUTE
                     </th>
                     {selectedCourses.map((course) => (
-                      <th key={course.id} className="py-6 px-6 text-sm md:text-[15px] font-extrabold text-slate-900 min-w-[220px] relative font-heading">
+                      <th key={course.id} className="py-6 px-6 text-base font-bold text-slate-900 min-w-[220px] relative font-heading">
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate">{formatDegreeName(course.courseName)}</span>
                           {selectedCourses.length > 1 && (
@@ -341,7 +341,7 @@ export const CompareCoursesPage: FC = () => {
                         <button
                           type="button"
                           onClick={() => setIsAddModalOpen(true)}
-                          className="py-2.5 px-4 border border-dashed border-slate-200 hover:border-[#1b497d]/40 hover:bg-[#1b497d]/5 rounded-xl flex items-center justify-center gap-1.5 text-slate-500 hover:text-[#1b497d] transition-all cursor-pointer text-xs font-bold shadow-2xs"
+                          className="py-2.5 px-4 border border-(--pine) bg-(--pine) text-white hover:bg-(--ink) rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-sm font-bold"
                         >
                           <Plus className="w-4 h-4" />
                           <span>Add Course</span>
@@ -406,7 +406,7 @@ export const CompareCoursesPage: FC = () => {
                       return (
                         <td key={course.id} className="py-5 px-6">
                           {ol ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200/80">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#fff0c6] text-[#724700] border border-[#eacb76]/80">
                               {ol}
                             </span>
                           ) : (
@@ -458,7 +458,7 @@ export const CompareCoursesPage: FC = () => {
                     </td>
                     {selectedCourses.map((course) => (
                       <td key={course.id} className="py-5 px-6">
-                        <span className="font-bold text-slate-900 text-[15px] font-mono">
+                        <span className="font-bold text-slate-900 text-base tabular-nums">
                           {course.cutoff.toFixed(4)}
                         </span>
                       </td>
@@ -503,7 +503,7 @@ export const CompareCoursesPage: FC = () => {
 
         {isAddModalOpen && (
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
-            <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-100">
+            <div className="bg-[#fffdf6] rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-100">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-bold text-slate-900">Select Degree Program to Compare</h3>
@@ -527,7 +527,7 @@ export const CompareCoursesPage: FC = () => {
                   value={courseSearchQuery}
                   onChange={(e) => setCourseSearchQuery(e.target.value)}
                   placeholder="Search by degree name, uni-code (e.g. 026G), or university..."
-                  className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1b497d]/20 focus:border-[#1b497d]"
+                  className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-(--pine)/20 focus:border-(--pine)"
                 />
                 {courseSearchQuery && (
                   <button
@@ -552,13 +552,13 @@ export const CompareCoursesPage: FC = () => {
                     >
                       <div>
                         <h4 className="text-xs font-bold text-slate-900">{c.courseName}</h4>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-xs text-slate-400">
                           {c.university} · {c.uniCode}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-[11px] font-mono font-bold text-slate-700">{c.cutoff.toFixed(4)}</span>
-                        <div className="text-[10px] text-slate-400">Cutoff</div>
+                        <span className="text-xs tabular-nums font-bold text-slate-700">{c.cutoff.toFixed(4)}</span>
+                        <div className="text-xs text-slate-400">Cutoff</div>
                       </div>
                     </div>
                   ))

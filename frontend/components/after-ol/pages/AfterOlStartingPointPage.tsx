@@ -15,7 +15,6 @@ export const AfterOlStartingPointPage: FC = () => {
       id: 'destination',
       badge: 'I HAVE A DESTINATION',
       title: 'I know what I want to become',
-      description: "I have a career or study goal, but I'm not sure which A/L path can lead me there.",
       actionText: 'Explore my goal',
       path: '/before-al/career',
     },
@@ -23,7 +22,6 @@ export const AfterOlStartingPointPage: FC = () => {
       id: 'interests',
       badge: 'I KNOW WHAT ENERGISES ME',
       title: 'I know what I like',
-      description: "I enjoy certain subjects or areas, but I'm not sure what I can study at university.",
       actionText: 'Explore my interests',
       path: '/before-al/interest',
     },
@@ -31,14 +29,13 @@ export const AfterOlStartingPointPage: FC = () => {
       id: 'discover',
       badge: 'I WANT ROOM TO DISCOVER',
       title: "I'm not sure yet",
-      description: "I don't know what I want to become. Help me explore possible paths without pressure.",
       actionText: 'Help me discover',
       path: '/before-al/discover',
     },
   ];
 
   return (
-    <div className="pw-before min-h-screen text-slate-800 flex flex-col selection:bg-teal-100 selection:text-teal-900 font-sans">
+    <div className="pw-before min-h-screen text-slate-800 flex flex-col selection:bg-[#fff0c7] selection:text-(--ink) font-sans">
       {/* Top Header */}
       <header className="w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
@@ -51,7 +48,7 @@ export const AfterOlStartingPointPage: FC = () => {
               />
               <span>PathWise</span>
             </Link>
-            <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200/70 font-mono text-[11px] font-bold">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#fff0c7] text-(--pine) border border-(--gold)/70 font-sans text-xs font-bold">
               Before A/L Portal
             </span>
           </div>
@@ -59,7 +56,7 @@ export const AfterOlStartingPointPage: FC = () => {
           <div className="flex items-center gap-3">
             <Link
               to="/after-al/results"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#1b497d] transition-colors px-3 py-1.5 rounded-xl hover:bg-slate-100/70"
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-(--pine) transition-colors px-3 py-1.5 rounded-xl hover:bg-slate-100/70"
             >
               <span>Switch to After A/L Portal</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -67,7 +64,7 @@ export const AfterOlStartingPointPage: FC = () => {
 
             {isAuthenticated ? (
               <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
-                <div className="w-8 h-8 rounded-full bg-teal-700 text-white font-semibold text-xs flex items-center justify-center shadow-2xs">
+                <div className="w-8 h-8 rounded-full bg-(--pine) text-white font-semibold text-xs flex items-center justify-center shadow-2xs">
                   {user?.fullName?.charAt(0) || 'U'}
                 </div>
                 <span className="text-xs font-semibold text-slate-700 hidden md:inline truncate max-w-[120px]">
@@ -77,7 +74,7 @@ export const AfterOlStartingPointPage: FC = () => {
             ) : (
               <Link
                 to="/login"
-                className="px-4 py-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 shadow-2xs transition-all"
+                className="px-4 py-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 bg-[#fffbf0] border border-slate-200 rounded-xl hover:bg-slate-50 shadow-2xs transition-all"
               >
                 Sign in
               </Link>
@@ -90,10 +87,10 @@ export const AfterOlStartingPointPage: FC = () => {
       <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-12 md:py-20 flex flex-col justify-center">
         {/* Section Header */}
         <div className="mb-10 md:mb-14">
-          <div className="text-[12px] font-bold text-[#0D645B] uppercase tracking-[0.14em] mb-3">
+          <div className="text-[12px] font-bold text-(--pine) uppercase tracking-[0.14em] mb-3">
             YOUR STARTING POINT
           </div>
-          <h1 className="text-3xl sm:text-4xl md:text-[44px] font-extrabold text-[#0F172A] tracking-tight leading-tight font-heading">
+          <h1 className="text-3xl sm:text-4xl md:text-[44px] font-extrabold text-(--ink) tracking-tight leading-tight font-heading">
             What do you already know?
           </h1>
         </div>
@@ -116,8 +113,7 @@ export const AfterOlStartingPointPage: FC = () => {
               >
                 <img src={`/roo/${option.id}.webp`} width={450} height={230} alt="" />
                 <span className="pw-eyebrow">{option.badge}</span>
-                <span className="pw-choice-title">{option.title}</span>
-                <span className="pw-description">{option.description}</span>
+                <span className="pw-choice-title pb-4">{option.title}</span>
                 <span className="pw-action">{option.actionText} <span aria-hidden="true">→</span></span>
               </button>
 

@@ -5,7 +5,7 @@ import { AfterOlStartingPointPage } from '@/components/after-ol/pages/AfterOlSta
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#FBFBF9]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-(--paper)" />}>
       <AfterOlStartingPointPage />
     </Suspense>
   );

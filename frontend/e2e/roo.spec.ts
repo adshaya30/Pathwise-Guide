@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 for (const width of [375, 768, 1024, 1440]) {
-  test('PathWise portal layouts at ' + width + 'px', async ({ page }) => {
+  test('PathWise portal layouts at ' + width + 'px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 960 });
     let role = 'USER';
     await page.route('**/backend-api/**', async route => {
@@ -16,20 +16,465 @@ for (const width of [375, 768, 1024, 1440]) {
     for (const [path, selector] of [
       ['/', '.pw-hero-art'],
       ['/before-al', '.pw-choice'],
+      ['/after-al/dashboard', '.pw-campus h2'],
       ['/after-al/results', '.pw-results form'],
       ['/admin', '.pw-modules'],
     ]) {
       if (path === '/admin') role = 'ADMIN';
       await page.goto(path);
       await expect(page.locator(selector).first()).toBeVisible();
+      if (path === '/') {
+        await expect(page.locator('.pw-hero h1')).toHaveText('Find Your University Path');
+        await expect(page.locator('.pw-hero button')).toHaveCount(2);
+        await expect(page.locator('#how-it-works button')).toHaveCount(4);
+        await expect(page.locator('#how-it-works h2')).toHaveText('How PathWise Works');
+        await expect(page.locator('#journey button')).toHaveCount(2);
+        await expect(page.locator('#ai-assistant button')).toBeVisible();
+        const hint = page.locator('.pw-cutoff-hint');
+        await expect(hint).toBeVisible();
+        const filters = page.locator('#cutoff-explorer select');
+        await filters.nth(0).selectOption({ index: 1 });
+        await expect(hint).toBeVisible();
+        await filters.nth(1).selectOption({ index: 1 });
+        await expect(hint).toBeHidden();
+        await filters.nth(0).selectOption({ index: 0 });
+        await expect(hint).toBeVisible();
+      }
       if (path === '/before-al') {
         await expect(page.locator('.pw-choice img')).toHaveCount(3);
         await page.locator('.pw-choice img').evaluateAll(images =>
           Promise.all(images.map(image => (image as HTMLImageElement).decode())));
       }
-      if (path === '/after-al/results') await expect(page.locator('form button[type=submit]')).toBeVisible();
+      if (path === '/after-al/dashboard') {
+        const globe = page.locator('header .pw-language > button');
+        await expect(globe).toHaveText('');
+        await expect(globe.locator('svg')).toHaveCount(1);
+        await globe.click();
+        await expect(page.locator('header .pw-language button[lang]')).toHaveCount(3);
+        await globe.click();
+        await expect(page.locator('header .pw-profile-initials')).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+        await expect(page.locator('.pw-campus button')).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+        if (width === 375 || width === 1440) {
+          await testInfo.attach('dashboard-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+        }
+      }
+      if (path === '/after-al/results') {
+        await expect(page.locator('.pw-campus')).toHaveCount(0);
+        await expect(page.locator('form button[type=submit]')).toBeVisible();
+        const fields = page.locator('.pw-results input[role="combobox"]');
+        await expect(fields).toHaveCount(3);
+        for (const input of await fields.all()) {
+          await expect(input).toHaveCSS('border-top-width', '1px');
+          await expect(input).toHaveCSS('border-top-color', 'rgb(96, 114, 104)');
+        }
+        const subject = fields.first();
+        await subject.click();
+        const options = page.locator('.pw-results [role="listbox"] [role="option"]');
+        await options.nth(1).hover();
+        await expect(options.nth(1)).toHaveCSS('background-color', 'rgb(255, 228, 160)');
+        await subject.press('ArrowDown');
+        await expect(options.nth(2)).toHaveCSS('background-color', 'rgb(255, 228, 160)');
+        const name = await options.nth(2).innerText();
+        await subject.fill(name);
+        const selected = page.locator('.pw-results [role="option"][aria-selected="true"]');
+        await expect(selected).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+        await selected.click();
+        await expect(subject).toHaveValue(name);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width + 2);
       expect(await page.locator(selector).first().evaluate(el => el.getBoundingClientRect().right), path).toBeLessThanOrEqual(width + 2);
     }
   });
 }
+
+for (const width of [375, 1440]) {
+  test('Account screens use the PathWise theme at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.route('**/backend-api/**', route => route.fulfill({ status: 204 }));
+    for (const path of ['/login', '/register', '/forgot-password', '/reset-password']) {
+      await page.goto(path);
+      await expect(page.locator('.pw-auth .pw-brand')).toHaveText('PathWise');
+      await expect(page.locator('.pw-auth h1')).toBeVisible();
+      await expect(page.locator('.pw-auth')).toHaveCSS('background-color', 'rgb(255, 243, 223)');
+      await expect(page.locator('.pw-auth form button.bg-deep-blue').first())
+        .toHaveCSS('background-color', 'rgb(0, 69, 46)');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width + 2);
+    }
+  });
+}
+
+for (const width of [375, 1440]) {
+  test('Landing language globe at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/');
+    const picker = page.locator('header .pw-language');
+    const globe = page.locator('header .pw-language > button');
+    await expect(globe).toHaveAccessibleName('Change Language');
+    await expect(globe).toHaveText('');
+    await globe.click();
+    await expect(picker.locator('button[lang]')).toHaveText(['English', 'தமிழ்', 'සිංහල']);
+    await expect(picker.locator('button[lang="ta"]')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(globe).toBeFocused();
+    await expect(globe).toHaveAttribute('aria-expanded', 'false');
+    for (const code of ['ta', 'si', 'en']) {
+      await globe.click();
+      await picker.locator('button[lang="' + code + '"]').click();
+      await expect(globe).toHaveAttribute('aria-expanded', 'false');
+      await globe.click();
+      await expect(picker.locator('[aria-pressed="true"]')).toHaveAttribute('lang', code);
+      await page.keyboard.press('Escape');
+    }
+  });
+}
+
+test('Landing effects run once and respect reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const trail = page.locator('.pw-trail');
+  await expect(trail).toHaveCSS('animation-name', 'pw-travel');
+  const reader = page.locator('.pw-reader');
+  await reader.scrollIntoViewIfNeeded();
+  await expect(reader).toHaveClass(/pw-entered/);
+  await expect(reader.locator('circle').first()).toHaveCSS('animation-name', 'pw-glow');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(trail).toHaveCSS('animation-name', 'none');
+  await expect(reader.locator('circle').first()).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.pw-card').first()).toHaveCSS('opacity', '1');
+});
+
+test('AI illustration stays clear of copy and aligns to the banner bottom', async ({ page }) => {
+  await page.goto('/');
+  const banner = page.locator('#ai-assistant');
+  await banner.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  for (const width of [320, 375, 470, 587, 700, 701, 768, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    const layout = await banner.evaluate(root => {
+      const art = root.querySelector('svg.pw-reader-art')!.getBoundingClientRect();
+      const copy = root.querySelector('.pw-reader-copy')!.getBoundingClientRect();
+      return {
+        visible: art.width > 0 && art.height > 0,
+        gap: Math.abs(root.getBoundingClientRect().bottom - art.bottom),
+        below: art.top >= copy.bottom - 1,
+        beside: art.left >= copy.right - 1,
+      };
+    });
+    expect(layout.visible, String(width)).toBe(true);
+    expect(layout.gap, String(width)).toBeLessThanOrEqual(1);
+    expect(width <= 700 ? layout.below : layout.beside, String(width)).toBe(true);
+  }
+});
+
+for (const width of [375, 768, 1440, 1920]) {
+  test('Subject picker keeps three choices and resets at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route('**/backend-api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/auth/me')) {
+        const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+        return route.fulfill({ json: { success: true, data: { user } } });
+      }
+      if (path.endsWith('/academic/streams')) return route.fulfill({ json: [
+        { id: 1, name: 'Biological Science Stream', description: 'Biology, Chemistry, Physics, Agricultural Science' },
+      ] });
+      return route.fulfill({ json: [] });
+    });
+    await page.goto('/before-al/interests');
+    const grid = page.locator('.pw-subject-grid');
+    const search = page.locator('.pw-subject-search input');
+    const columns = () => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    const expectedColumns = width === 375 ? 1 : width === 768 ? 2 : 3;
+    await expect.poll(columns).toBe(expectedColumns);
+    await grid.getByRole('button', { name: 'Biology' }).click();
+    await search.fill('chem');
+    await expect(grid.getByRole('button')).toHaveCount(1);
+    await grid.getByRole('button').press('Enter');
+    await expect(page.locator('.pw-picked button')).toHaveCount(2);
+    await page.locator('.pw-subject-search button').click();
+    await grid.getByRole('button', { name: 'Physics' }).click();
+    await expect(page.locator('.pw-stream-matches')).toBeVisible();
+    await expect.poll(columns).toBe(expectedColumns);
+    await grid.getByRole('button', { name: 'Agricultural Science' }).click();
+    await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(3);
+    await expect(grid.getByRole('button', { name: 'Biology' })).toHaveAttribute('aria-pressed', 'false');
+    const picker = page.locator('.pw-interests');
+    expect(await picker.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.locator('.pw-subject-reset').click();
+    await expect(grid.locator('[aria-pressed="true"]')).toHaveCount(0);
+    await expect(page.locator('.pw-stream-matches')).toHaveCount(0);
+  });
+}
+
+test('Landing sections align and the advisor fits the viewport', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  for (const width of [375, 768, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 860 });
+    const footerEdge = width >= 768 ? '.pw-footer' : '.pw-footer-links';
+    // Wait for responsive gutters to settle after resizing across breakpoints.
+    await expect(async () => {
+      const edges = await page.locator('header .pw-container, .pw-steps, .pw-filters, .pw-journeys, .pw-reader, ' + footerEdge)
+        .evaluateAll(nodes => nodes.map(node => {
+          const rect = node.getBoundingClientRect();
+          const style = getComputedStyle(node);
+          return [rect.left + parseFloat(style.paddingLeft), rect.right - parseFloat(style.paddingRight)];
+        }));
+      expect(edges).toHaveLength(6);
+      for (const [left, right] of edges) {
+        expect(Math.abs(left - edges[0][0]), String(width)).toBeLessThanOrEqual(2);
+        expect(Math.abs(right - edges[0][1]), String(width)).toBeLessThanOrEqual(2);
+      }
+    }).toPass({ timeout: 3000 });
+    const footer = page.locator('.pw-footer');
+    await expect(footer).toBeVisible();
+    expect(await footer.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(page.locator('.pw-steps .lucide-list-checks')).toBeVisible();
+    await page.locator('.pw-chat').click();
+    await expect(page.locator('.pw-advisor-panel')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.pw-advisor-head')).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+    await expect(page.locator('.pw-advisor-face img').first()).toHaveAttribute('src', '/roo/roo.webp');
+    await page.getByTitle('Close chat').click();
+  }
+  await page.locator('footer a[href="#cutoff-explorer"]').click();
+  await expect(page.locator('#cutoff-explorer h2')).toBeInViewport();
+  await page.locator('.pw-footer-base a').click();
+  await expect(page.locator('.pw-hero h1')).toBeInViewport();
+});
+
+for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const) {
+  test('Roo chat in ' + portal, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route('**/backend-api/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/auth/me')) {
+        const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: "USER", emailVerified: true, accountLocked: false };
+        return route.fulfill({ json: { success: true, data: { user } } });
+      }
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto('/' + portal + '/ai');
+    const chat = page.locator('.pw-ai');
+    await expect(chat.locator('.pw-ai-avatar')).toBeVisible();
+    const history = chat.locator('aside');
+    if (width < 768) await chat.getByTitle('Open chat history').click();
+    await expect(history).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+    await chat.getByTitle('Close history sidebar').click();
+    await expect(history).toHaveCSS('width', '0px');
+    await expect(chat.locator('.pw-ai-prompt').first()).toBeVisible();
+    await chat.locator('input').fill('A/L');
+    await expect(chat.getByTitle('Send question')).toBeEnabled();
+    await expect(chat.getByTitle('Send question')).toHaveCSS('background-color', 'rgb(255, 189, 34)');
+    if (width >= 768) await chat.getByTitle('Open chat history').click();
+    // Resize the same conversation, including a landscape phone and both sides of md.
+    for (const [w, h] of [[1440, 900], [768, 820], [767, 820], [320, 568], [667, 320], [1024, 768], [width, 900]]) {
+      await page.setViewportSize({ width: w, height: h });
+      if (w < 768) await expect(history).toBeHidden();
+      else await expect(history).toBeVisible();
+      await expect(chat.locator('input')).toHaveValue('A/L');
+      await expect(chat.getByTitle('Send question')).toBeInViewport({ ratio: 1 });
+      await expect(chat).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => chat.locator('.pw-ai-thread').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      if (w === 667) {
+        await chat.getByTitle('Open chat history').click();
+        await expect(history).toBeVisible();
+      }
+    }
+    await testInfo.attach(portal, { body: await chat.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+  });
+}
+
+test('Eligibility pagination keeps the portal palette across page changes', async ({ page }, testInfo) => {
+  const courses = Array.from({ length: 95 }, (_, i) => ({
+    uniCode: 'T' + i, courseName: i === 50 ? 'Information Communication Technology' : 'Course ' + i, universityName: 'University of Colombo',
+    cutoffZScore: i < 50 ? 1.5 : 1.9, proposedIntake: 75, mediumOfInstruction: 'English',
+  }));
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/after-al/results')) return route.fulfill({ json: { zScore: 1.74, district: 'Colombo', examYear: 2025, stream: 'Physical Science', subject1: 'Combined Mathematics', subject1Grade: 'A', subject2: 'Physics', subject2Grade: 'B', subject3: 'Chemistry', subject3Grade: 'B' } });
+    if (path.endsWith('/after-al/cutoffs')) return route.fulfill({ json: [{ degree: 'Course 0', university: 'University of Colombo', district: 'Colombo', academicYear: '2025', zScore: 1.9321 }] });
+    if (path.endsWith('/after-al/universities')) return route.fulfill({ json: { universities: [{ code: 'UOC', name: 'University of Colombo', courses }] } });
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/after-al/eligibility');
+  const pager = page.locator('.pw-pagination');
+  const active = pager.locator('[aria-current="page"]');
+  await expect(active).toHaveText('1');
+  const main = page.locator('#portal-main');
+  await expect(main.getByText(/UGC · Code:|Intake: 75|^English$/)).toHaveCount(0);
+  await expect(page.locator('.pw-rail a[href="/after-al/eligibility"]').first()).not.toContainText('50');
+  await expect(page.locator('header nav[aria-label="Breadcrumb"]')).toHaveCSS('font-size', '18px');
+  await expect(main.locator('h3').first()).toHaveCSS('font-family', /Plus Jakarta Sans/);
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 850 });
+    await pager.getByLabel('Next Page').click();
+    await expect(active).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+    await expect(active).toHaveCSS('color', 'rgb(255, 243, 223)');
+    expect(await pager.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await testInfo.attach('eligibility-' + width, { body: await pager.screenshot(), contentType: 'image/png' });
+  }
+  await expect(active).toHaveText('3');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/after-al/dashboard');
+  await expect(main.locator('.pw-campus h2')).toHaveText('Your University Options');
+  await expect(main.locator('.pw-campus button')).toHaveCount(2);
+  await expect.poll(() => main.locator('.pw-campus').evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('results.webp');
+  for (const width of [375, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const rows = main.locator('.pw-dashboard-row');
+    await expect(rows).toHaveCount(2);
+    await expect(main.locator('.pw-snapshot-course')).toHaveCount(3);
+    await expect.poll(() => rows.evaluateAll((nodes, desktop) => nodes.every(row => {
+      const [left, right] = Array.from(row.children, el => el.getBoundingClientRect());
+      const aligned = desktop
+        ? Math.abs(left.bottom - right.bottom) < 1 && Math.abs(left.top - right.top) < 1
+        : right.top >= left.bottom;
+      return aligned && row.scrollWidth <= row.clientWidth + 1;
+    }), width === 1440)).toBe(true);
+    const edges = await main.locator('.pw-al-overview > *').evaluateAll(nodes => nodes.map(node => {
+      const { left, right } = node.getBoundingClientRect();
+      return [left, right];
+    }));
+    for (const [left, right] of edges) {
+      expect(Math.abs(left - edges[0][0])).toBeLessThan(1);
+      expect(Math.abs(right - edges[0][1])).toBeLessThan(1);
+    }
+    await testInfo.attach('overview-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    const scores = await main.locator('.pw-snapshot-course').evaluateAll(nodes => nodes.map(row => {
+      const [name, score] = Array.from(row.children, el => el.getBoundingClientRect());
+      return [score.right, score.top - name.top];
+    }));
+    for (const [right, delta] of scores) {
+      expect(Math.abs(right - scores[0][0])).toBeLessThan(1);
+      expect(Math.abs(delta)).toBeLessThan(1);
+    }
+    if (width === 1440) {
+      const positions = await main.locator('.pw-stat strong').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
+      expect(positions).toHaveLength(4);
+      expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(1);
+      const heights = await main.locator('.pw-grade-list > div, .pw-compare-slots > div')
+        .evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().height));
+      expect(heights).toHaveLength(5);
+      expect(Math.max(...heights)).toBeLessThan(110);
+      for (const index of [0, 1]) {
+        await testInfo.attach('dashboard-row-' + index, { body: await rows.nth(index).screenshot(), contentType: 'image/png' });
+      }
+    }
+  }
+  await main.getByRole('button', { name: 'Update A/L Results', exact: true }).first().click();
+  await expect(main.locator('.pw-results form')).toBeVisible();
+  await expect(page).toHaveURL(/\/after-al\/results$/);
+  await expect(main.locator('.pw-campus')).toBeHidden();
+  await expect(main.locator('.pw-results .pw-campus')).toHaveCount(0);
+  await testInfo.attach('results-after-navigation', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+  for (const route of ['courses', 'compare', 'zscore']) {
+    await page.goto('/after-al/' + route);
+    const content = main.locator(route === 'courses' ? 'h3' : 'table').first();
+    await expect(content).toBeVisible();
+    await expect(content).toHaveCSS('font-family', /Plus Jakarta Sans/);
+    if (route === 'zscore') await expect(main.getByText('1.9321')).toHaveCSS('color', 'rgb(0, 69, 46)');
+    await testInfo.attach(route, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+  }
+});
+
+test('Dashboard loading uses the campus banner and the same card widths', async ({ page }, testInfo) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/backend-api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/after-al/results')) await pending;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/after-al/dashboard', { waitUntil: 'domcontentloaded' });
+  const loading = page.locator('.pw-dashboard-loading');
+  try {
+    await expect(loading.locator('.pw-roo')).toBeVisible();
+    for (const width of [375, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const banner = loading.locator('.pw-campus');
+      await expect(banner).toHaveCSS('background-image', 'none');
+      await expect(banner).toHaveCSS('background-color', 'rgb(255, 241, 217)');
+      expect(await banner.evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('results.webp');
+      expect(await loading.locator('.pw-dashboard-stats').evaluate(el => el.offsetWidth)).toBe(await banner.evaluate(el => el.offsetWidth));
+      expect(await loading.locator('.pw-dashboard-row').evaluateAll(rows => rows.every(row => row.scrollWidth <= row.clientWidth + 1))).toBe(true);
+      expect(await banner.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width + 1);
+      await testInfo.attach('loading-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    }
+  } finally {
+    release();
+  }
+  await expect(loading).toBeHidden();
+  await expect(page.locator('.pw-campus h2')).toBeVisible();
+});
+
+test('Before A/L career cards match the student theme and open the chosen pathway', async ({ page }, testInfo) => {
+  const careers = ['Medicine', 'Engineering', 'Computer Science', 'Software Engineering', 'Management', 'Law',
+    'Architecture', 'Dental Surgery', 'Biological Science', 'Agriculture', 'Physical Science', 'Quantity Surveying',
+    'Accountancy', 'Accounting', 'Business Information Systems', 'Nursing', 'Pharmacy', 'Information Technology', 'History'];
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/academic/courses')) return route.fulfill({ json: careers.map((name, i) => ({ id: i + 1, name, code: 'T' + i })) });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/before-al/career');
+  const cards = page.locator('.pw-career-grid button');
+  const search = page.locator('.pw-career input');
+  await expect(cards).toHaveCount(18);
+  await expect(cards.first()).toHaveCSS('font-family', /Plus Jakarta Sans/);
+  for (const width of [375, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await cards.first().hover();
+    await expect(cards.first()).toHaveCSS('background-color', 'rgb(255, 240, 199)');
+    await expect(cards.nth(1)).toHaveCSS('background-color', 'rgb(255, 251, 240)');
+    expect(await page.locator('.pw-career').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await testInfo.attach('careers-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+  }
+  await page.locator('.pw-career button[aria-expanded]').click();
+  await expect(cards).toHaveCount(19);
+  await search.fill('Software Engineering');
+  await expect(cards).toHaveCount(1);
+  await cards.first().press('Enter');
+  await expect(page).toHaveURL(/streams-and-subjects\?courseCode=T3/);
+});
+
+test('Before A/L keeps PathWise colours across dashboard, courses and university details', async ({ page }, testInfo) => {
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/academic/courses')) return route.fulfill({ json: [
+      { id: 1, code: '001', name: 'Software Engineering', streamName: 'Physical Science', minimumEligibility: 'Three passes' },
+    ] });
+    return route.fulfill({ json: [] });
+  });
+  for (const [route, selector, colour] of [
+    ['dashboard', '.pw-plan-hero', 'rgb(0, 69, 46)'],
+    ['course', '.pw-career-grid button', 'rgb(255, 251, 240)'],
+    ['universities?courseCode=001', '.pw-degree-header', 'rgb(0, 69, 46)'],
+  ]) {
+    await page.mouse.move(0, 0);
+    await page.goto('/before-al/' + route);
+    const panel = page.locator(selector).first();
+    await expect(panel).toHaveCSS('background-color', colour);
+    await expect(panel).toHaveCSS('background-image', 'none');
+    for (const width of [375, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await testInfo.attach(route.split('?')[0] + '-' + width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    }
+  }
+});

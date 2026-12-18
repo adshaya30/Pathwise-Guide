@@ -1,4 +1,5 @@
 'use client';
+import { AuthLayout } from './AuthLayout';
 import { useTranslation } from 'react-i18next';
 
 import React, { useState, useEffect } from 'react';
@@ -223,7 +224,7 @@ export function RegisterPage() {
   const firstName = fullName.trim().split(' ')[0] || 'Student';
 
   return (
-    <div className="min-h-screen bg-bg-main flex flex-col justify-center items-center px-4 py-12 relative font-sans">
+    <AuthLayout>
       {/* Back to Home Button */}
       <Link 
         to="/" 
@@ -337,7 +338,7 @@ export function RegisterPage() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3.5 px-4 bg-deep-blue hover:bg-[#153860] disabled:opacity-70 text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all active:scale-[0.99] mt-2 flex items-center justify-center gap-2 text-[15px] cursor-pointer"
+                className="w-full py-3.5 px-4 bg-deep-blue hover:bg-deep-blue-hover disabled:opacity-70 text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all active:scale-[0.99] mt-2 flex items-center justify-center gap-2 text-[15px] cursor-pointer"
               >
                 {isLoading ? (
                   <>
@@ -428,7 +429,7 @@ export function RegisterPage() {
                   value={digit}
                   onChange={(e) => handleOtpChange(idx, e.target.value)}
                   onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                  className={`w-12 h-14 text-center text-2xl font-bold text-text-main bg-white border rounded-xl focus:outline-none transition-all shadow-xs ${
+                  className={`w-12 min-w-0 h-14 text-center text-2xl font-bold text-text-main bg-white border rounded-xl focus:outline-none transition-all shadow-xs ${
                     otpError
                       ? 'border-red-400 focus:ring-2 focus:ring-red-200'
                       : 'border-slate-200 focus:ring-2 focus:ring-deep-blue focus:border-deep-blue'
@@ -457,7 +458,7 @@ export function RegisterPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 px-4 bg-deep-blue hover:bg-[#153860] disabled:opacity-70 text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all active:scale-[0.99] flex items-center justify-center gap-2 text-[15px] mt-2 cursor-pointer"
+              className="w-full py-3.5 px-4 bg-deep-blue hover:bg-deep-blue-hover disabled:opacity-70 text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all active:scale-[0.99] flex items-center justify-center gap-2 text-[15px] mt-2 cursor-pointer"
             >
               {isLoading ? (
                 <>
@@ -517,12 +518,12 @@ export function RegisterPage() {
                 onClick={() => setEducationStage('ol')}
                 className={`p-4 md:p-5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
                   educationStage === 'ol'
-                    ? 'border-deep-blue bg-blue-50/30 ring-1 ring-deep-blue shadow-xs'
+                    ? 'border-deep-blue bg-emerald-50/30 ring-1 ring-deep-blue shadow-xs'
                     : 'border-slate-200 bg-white hover:border-slate-300'
                 }`}
               >
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-blue-50 text-deep-blue flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-emerald-50 text-deep-blue flex items-center justify-center shrink-0">
                     <AlignLeft size={22} />
                   </div>
                   <div>
@@ -555,7 +556,7 @@ export function RegisterPage() {
                 onClick={() => setEducationStage('al')}
                 className={`p-4 md:p-5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
                   educationStage === 'al'
-                    ? 'border-deep-blue bg-blue-50/30 ring-1 ring-deep-blue shadow-xs'
+                    ? 'border-deep-blue bg-emerald-50/30 ring-1 ring-deep-blue shadow-xs'
                     : 'border-slate-200 bg-white hover:border-slate-300'
                 }`}
               >
@@ -593,7 +594,7 @@ export function RegisterPage() {
                 onClick={() => setEducationStage('exploring')}
                 className={`p-4 md:p-5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
                   educationStage === 'exploring'
-                    ? 'border-deep-blue bg-blue-50/30 ring-1 ring-deep-blue shadow-xs'
+                    ? 'border-deep-blue bg-emerald-50/30 ring-1 ring-deep-blue shadow-xs'
                     : 'border-slate-200 bg-white hover:border-slate-300'
                 }`}
               >
@@ -629,7 +630,7 @@ export function RegisterPage() {
 
             <button
               type="submit"
-              className="w-full py-3.5 px-4 bg-deep-blue hover:bg-[#153860] text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all active:scale-[0.99] text-[15px] cursor-pointer"
+              className="w-full py-3.5 px-4 bg-deep-blue hover:bg-deep-blue-hover text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all active:scale-[0.99] text-[15px] cursor-pointer"
             >
               {t('authUi.k30')}
             </button>
@@ -703,6 +704,6 @@ export function RegisterPage() {
           </form>
         )}
       </div>
-    </div>
+    </AuthLayout>
   );
 }
