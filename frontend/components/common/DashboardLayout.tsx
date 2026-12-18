@@ -21,6 +21,7 @@ export interface DashboardLayoutProps {
   userYear?: string;
   title?: string;
   subtitle?: string;
+  breadcrumb?: ReactNode;
   showSearch?: boolean;
   searchPlaceholder?: string;
   onSearchChange?: (query: string) => void;
@@ -49,6 +50,7 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({
   userYear,
   title = 'Dashboard',
   subtitle,
+  breadcrumb,
   showSearch = false,
   searchPlaceholder,
   onSearchChange,
@@ -92,6 +94,7 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({
           onMenuClick={showSidebar ? () => setIsMobileOpen(true) : undefined}
           title={title}
           subtitle={subtitle}
+          breadcrumb={breadcrumb}
           portalBadge={portalBadge}
           themeColor={themeColor}
           showSearch={showSearch}

@@ -11,6 +11,7 @@ export interface AppHeaderProps {
   onMenuClick?: () => void;
   title?: string;
   subtitle?: string;
+  breadcrumb?: ReactNode;
   portalBadge?: string;
   themeColor?: 'blue' | 'teal' | 'admin';
   showSearch?: boolean;
@@ -27,6 +28,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
   onMenuClick,
   title = 'Dashboard',
   subtitle,
+  breadcrumb,
   portalBadge: _portalBadge,
   themeColor = 'blue',
   showSearch = false,
@@ -122,12 +124,22 @@ export const AppHeader: FC<AppHeaderProps> = ({
             <Menu className="w-5 h-5" />
           </button>
         ) : null}
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-sm sm:text-xl font-bold text-slate-900 truncate font-heading">{title}</h1>
-          </div>
-          {subtitle && (
-            <p className="text-xs text-slate-500 truncate hidden sm:block mt-0.5">{subtitle}</p>
+        <div className={breadcrumb ? 'min-w-0 flex-1' : 'min-w-0'}>
+          {breadcrumb ? (
+            <>
+              <h1 className="sr-only">{title}</h1>
+              {subtitle && <p className="sr-only">{subtitle}</p>}
+              {breadcrumb}
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-sm sm:text-xl font-bold text-slate-900 truncate font-heading">{title}</h1>
+              </div>
+              {subtitle && (
+                <p className="text-xs text-slate-500 truncate hidden sm:block mt-0.5">{subtitle}</p>
+              )}
+            </>
           )}
         </div>
       </div>
