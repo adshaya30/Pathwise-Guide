@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, ClipboardCheck, Compass, SlidersHorizontal } from 'lucide-react';
+import { BookOpen, ListChecks, Compass, SlidersHorizontal } from 'lucide-react';
 import type { FC } from 'react';
 import { useAuthNavigation } from '@/hooks/useAuthNavigation';
 import { useTranslation } from 'react-i18next';
@@ -23,7 +23,7 @@ export const HowItWorksSection: FC = () => {
       targetPath: '/before-al',
     },
     {
-      Icon: ClipboardCheck,
+      Icon: ListChecks,
       title: t('landing.step3Title'),
       description: t('landing.step3Desc'),
       targetPath: '/after-al/results',

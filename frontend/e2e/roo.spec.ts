@@ -192,7 +192,8 @@ test('Landing sections align and the advisor fits the viewport', async ({ page }
   await page.goto('/');
   for (const width of [375, 768, 1440, 1920]) {
     await page.setViewportSize({ width, height: 860 });
-    const edges = await page.locator('header .pw-container, .pw-steps, .pw-filters, .pw-journeys, .pw-reader, .pw-footer-links')
+    const footerEdge = width >= 768 ? '.pw-footer' : '.pw-footer-links';
+    const edges = await page.locator('header .pw-container, .pw-steps, .pw-filters, .pw-journeys, .pw-reader, ' + footerEdge)
       .evaluateAll(nodes => nodes.map(node => {
         const rect = node.getBoundingClientRect();
         const style = getComputedStyle(node);
@@ -203,6 +204,10 @@ test('Landing sections align and the advisor fits the viewport', async ({ page }
       expect(Math.abs(left - edges[0][0]), String(width)).toBeLessThanOrEqual(2);
       expect(Math.abs(right - edges[0][1]), String(width)).toBeLessThanOrEqual(2);
     }
+    const footer = page.locator('.pw-footer');
+    await expect(footer).toBeVisible();
+    expect(await footer.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(page.locator('.pw-steps .lucide-list-checks')).toBeVisible();
     await page.locator('.pw-chat').click();
     await expect(page.locator('.pw-advisor-panel')).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.pw-advisor-head')).toHaveCSS('background-color', 'rgb(0, 69, 46)');

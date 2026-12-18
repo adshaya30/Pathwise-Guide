@@ -75,6 +75,8 @@
 .pw-steps button { display:flex; align-items:center; cursor:pointer; text-align:left; gap:.85rem; padding:1rem .85rem; font-size:.96rem; line-height:1.42 }
 .pw-step-art { width:clamp(2.5rem,4vw,4rem); height:auto; flex:none; color:var(--pine); fill:#fff1bd }
 .pw-step-art :is(circle,rect), .pw-step-art.lucide-compass path { fill:var(--gold) }
+.pw-step-art.lucide-list-checks { fill:none; stroke-width:2 }
+.pw-step-art.lucide-list-checks path:nth-child(-n+2) { stroke:#b77400 }
 .pw-step-art.lucide-compass circle { fill:#fff7e6 }
 .pw-steps button > span { border-left:1px solid var(--line); padding-left:.8rem; overflow-wrap:anywhere }
 .pw-steps .pw-step-title { margin-bottom:.35rem; line-height:1.25 }
@@ -552,6 +554,14 @@
 }
 
 /* Compact navigation footer */
+@media (min-width: 768px) {
+  .pw-footer {
+    width: calc(min(100%, 1680px) - 2 * var(--pw-gutter));
+    margin-inline: auto;
+    border-radius: 1.25rem 1.25rem 0 0;
+  }
+  .pw-footer .pw-container { padding-inline: clamp(1rem, 2vw, 2rem) }
+}
 .pw-footer { color:var(--ink); background:#fffaef; border-top:1px solid #d5c9a7; overflow-wrap:anywhere }
 .pw-footer-links {
   display:grid; grid-template-columns:minmax(13rem,1fr) minmax(0,2fr) auto;
