@@ -10,112 +10,78 @@ import { SelectField } from '@/components/SelectField';
 import { Pagination } from '@/components/Pagination';
 import { SRI_LANKA_DISTRICTS } from '@/constants/districts';
 import { formatUniversityName, formatDegreeName } from '@/constants/universities';
-import { SRI_LANKA_AL_STREAMS, getStreamForDegree } from '@/constants/streams';
-import { ACADEMIC_YEAR_OPTIONS } from '@/constants/academicYears';
+import { AL_RESULTS_STREAMS, getStreamForDegree } from '@/constants/streams';
+import { getDistrictTranslation, getStreamTranslation } from '@/utils/translationHelpers';
 
 const ITEMS_PER_PAGE = 10;
 
-const DISTRICT_SELECT_OPTIONS = [
-  { label: 'Select District', value: '' },
-  ...SRI_LANKA_DISTRICTS.map((d) => ({ label: d, value: d })),
-];
-
-const STREAM_SELECT_OPTIONS = [
-  { label: 'Select A/L Stream', value: '' },
-  ...SRI_LANKA_AL_STREAMS.map((s) => ({ label: s, value: s })),
-];
+function matchesStream(item: CutoffItem, selected: string) {
+  const stream = item.streamName?.trim() || getStreamForDegree(item.degree);
+  const name = stream.toLowerCase().replace(/\s+stream$/, '');
+  if (['engineering technology', 'biosystems technology', 'bio systems technology'].includes(name)) {
+    return selected === 'Technology';
+  }
+  if (['other', 'other streams', 'general'].includes(name)) return selected === 'Other Stream';
+  return name === selected.toLowerCase();
+}
 
 export const UgcCutoffExplorerSection: FC = () => {
   const { t } = useTranslation();
   const [selectedDistrict, setSelectedDistrict] = useState<string>('');
   const [selectedStream, setSelectedStream] = useState<string>('');
-  const [selectedYear, setSelectedYear] = useState<string>('2025/26');
   const [userZScore, setUserZScore] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
 
   const [cutoffs, setCutoffs] = useState<CutoffItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
 
-  const isSelectionComplete = Boolean(selectedDistrict && selectedStream);
+  const parsedUserZ = Number(userZScore);
+  const validScore = /^-?(?:\d+(?:\.\d{1,4})?|\.\d{1,4})$/.test(userZScore) && Number.isFinite(parsedUserZ);
+  const isSelectionComplete = validScore && SRI_LANKA_DISTRICTS.some(d => d === selectedDistrict)
+    && AL_RESULTS_STREAMS.some(s => s === selectedStream);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!selectedDistrict || !selectedStream) {
-      setCutoffs([]);
-      setLoading(false);
-      return;
-    }
-
-    const fetchCutoffs = async () => {
-      setLoading(true);
+    setCutoffs([]);
+    setFailed(false);
+    setLoading(isSelectionComplete);
+    if (!isSelectionComplete) return;
+    let active = true;
+    const timer = setTimeout(async () => {
       try {
-        const data = await afterAlApiService.getCutoffMarks({
-          district: selectedDistrict,
-          academicYear: selectedYear !== 'All' ? selectedYear : undefined,
-        });
-
-        setCutoffs(data || []);
-      } catch (err) {
-        console.error('Error fetching real cutoff marks:', err);
-        setCutoffs([]);
+        const data = await afterAlApiService.getCutoffMarks({ district: selectedDistrict, reportErrors: true });
+        if (active) setCutoffs(data);
+      } catch {
+        if (active) setFailed(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
-    };
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [selectedDistrict, isSelectionComplete]);
 
-    const timer = setTimeout(fetchCutoffs, 250);
-    return () => clearTimeout(timer);
-  }, [selectedDistrict, selectedStream, selectedYear]);
-
-  // Reset to page 1 whenever filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedDistrict, selectedStream, selectedYear, userZScore]);
+  }, [selectedDistrict, selectedStream, userZScore]);
 
-  // Filter list locally by stream, district, year and sort descending by Z-score
-  const filteredCutoffs = useMemo(() => {
-    if (!isSelectionComplete) return [];
-
-    return cutoffs
-      .filter((item) => {
-        // Filter corrupted/OCR rows
-        if (!item.degree || item.degree.includes('---') || item.degree.startsWith(':') || item.degree.length < 2) {
-          return false;
-        }
-        if (item.university && (item.university.includes('---') || item.university.startsWith(':'))) {
-          return false;
-        }
-
-        // Filter out non-Z-Score values (e.g. intake seat quotas like 5, 8, 10 from Table 2/3)
-        if (item.zScore !== null && item.zScore !== undefined) {
-          const zNum = Number(item.zScore);
-          if (zNum > 3.0 || zNum < -1.0) {
-            return false;
-          }
-        }
-
-        const matchesDistrict =
-          !selectedDistrict ||
-          (item.district && item.district.toLowerCase() === selectedDistrict.toLowerCase());
-
-        const degreeStream = getStreamForDegree(item.degree);
-        const matchesStream =
-          !selectedStream ||
-          degreeStream.toLowerCase() === selectedStream.toLowerCase();
-
-        const matchesYear =
-          selectedYear === 'All' ||
-          item.academicYear === selectedYear ||
-          (selectedYear === '2025/26' && item.academicYear === '2025/2026') ||
-          (selectedYear === '2024/25' && item.academicYear === '2024/2025');
-
-        return matchesDistrict && matchesStream && matchesYear;
-      })
-      .sort((a, b) => {
-        const aVal = a.zScore !== null && a.zScore !== undefined ? Number(a.zScore) : -Infinity;
-        const bVal = b.zScore !== null && b.zScore !== undefined ? Number(b.zScore) : -Infinity;
-        return bVal - aVal;
-      });
-  }, [cutoffs, isSelectionComplete, selectedDistrict, selectedStream, selectedYear]);
+  const { filteredCutoffs, year } = useMemo(() => {
+    const published = cutoffs.filter(item =>
+      item.district?.trim().toLowerCase() === selectedDistrict.toLowerCase()
+      && item.degree?.length > 1 && !/---|^:/.test(item.degree)
+      && !/---|^:/.test(item.university || '')
+      && item.zScore != null && Number(item.zScore) >= -1 && Number(item.zScore) <= 3
+      && /^\d{4}(?:[/-](?:\d{2}|\d{4}))?$/.test(item.academicYear?.trim())
+    );
+    // Treat short and long year labels such as 2025/26 and 2025/2026 as one intake.
+    const startYear = (row: CutoffItem) => Number(row.academicYear.trim().slice(0, 4));
+    const latest = published.reduce((max, row) => Math.max(max, startYear(row)), 0);
+    const current = published.filter(row => startYear(row) === latest);
+    return {
+      year: current[0]?.academicYear,
+      filteredCutoffs: current.filter(row => matchesStream(row, selectedStream))
+        .sort((a, b) => Number(b.zScore) - Number(a.zScore)),
+    };
+  }, [cutoffs, selectedDistrict, selectedStream]);
 
   const totalPages = Math.ceil(filteredCutoffs.length / ITEMS_PER_PAGE) || 1;
 
@@ -125,21 +91,20 @@ export const UgcCutoffExplorerSection: FC = () => {
     return filteredCutoffs.slice(startIndex, startIndex + ITEMS_PER_PAGE);
   }, [filteredCutoffs, currentPage]);
 
-  const parsedUserZ = parseFloat(userZScore);
-  const hasUserZScore = !isNaN(parsedUserZ) && parsedUserZ > 0;
-
   return (
     <section id="cutoff-explorer" className="pw-block">
       <h2 className="pw-title">UGC Cut-Off Marks Explorer</h2>
       <div className="pw-filters">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
           {/* District */}
           <SelectField
             label="District *"
             aria-label="District *"
             value={selectedDistrict}
             onChange={(e) => setSelectedDistrict(e.target.value)}
-            options={DISTRICT_SELECT_OPTIONS}
+            required
+            options={[{ value: '', label: t('results.selectDistrict', 'Select district') },
+              ...SRI_LANKA_DISTRICTS.map(value => ({ value, label: getDistrictTranslation(value, t) }))]}
           />
 
           {/* A/L Stream */}
@@ -148,26 +113,20 @@ export const UgcCutoffExplorerSection: FC = () => {
             aria-label="A/L Stream *"
             value={selectedStream}
             onChange={(e) => setSelectedStream(e.target.value)}
-            options={STREAM_SELECT_OPTIONS}
+            required
+            options={[{ value: '', label: t('results.selectStream', 'Select stream') },
+              ...AL_RESULTS_STREAMS.map(value => ({ value, label: getStreamTranslation(value, t) }))]}
           />
 
-          {/* Examination Year */}
-          <SelectField
-            label="Examination Year"
-            aria-label="Examination Year"
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(e.target.value)}
-            options={ACADEMIC_YEAR_OPTIONS}
-          />
-
-          {/* Z-Score Input */}
           <InputField
-            label="Z-Score"
-            aria-label="Z-Score"
-            type="number"
-            step="0.0001"
+            label="Z-Score *"
+            aria-label="Z-Score *"
+            required
+            inputMode="decimal"
             value={userZScore}
-            onChange={(e) => setUserZScore(e.target.value)}
+            onChange={(e) => setUserZScore(e.target.value.trim())}
+            error={userZScore && !validScore ? t('landing.cutoffScoreError') : undefined}
+            aria-invalid={!!userZScore && !validScore}
             placeholder="e.g. 1.7453"
           />
         </div>
@@ -178,40 +137,27 @@ export const UgcCutoffExplorerSection: FC = () => {
         )}
       </div>
 
-      {/* Info Status Bar */}
-      {isSelectionComplete && (
-        <div className="mt-6 mb-4 flex flex-wrap items-center justify-between gap-3 px-2">
-          <div className="text-sm font-medium text-slate-700">
-            Showing <span className="font-bold text-slate-900">{filteredCutoffs.length}</span> official cut-off marks for{' '}
-            <span className="font-bold text-deep-blue">{selectedDistrict}</span> district in{' '}
-            <span className="font-bold text-slate-900">{selectedStream}</span> stream.
-          </div>
-          {hasUserZScore && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-800">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-              <span>
-                {filteredCutoffs.filter(item => {
-                  const z = item.zScore !== null && item.zScore !== undefined ? Number(item.zScore) : null;
-                  return z !== null && parsedUserZ >= z;
-                }).length} programs match your Z-Score of <strong>{parsedUserZ.toFixed(4)}</strong>
-              </span>
-            </div>
-          )}
+      {isSelectionComplete && !loading && !failed && year && (
+        <div role="status" className="my-4 px-2 text-sm text-(--ink)">
+          <strong>{year} · {getDistrictTranslation(selectedDistrict, t)} · {getStreamTranslation(selectedStream, t)}</strong>
+          <p>{filteredCutoffs.filter(item => parsedUserZ >= Number(item.zScore)).length} of {filteredCutoffs.length} cut-offs met. Subject requirements still apply.</p>
         </div>
       )}
 
       {isSelectionComplete && (
-        <div className="mt-6 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="mt-6 bg-[#fffbf0] rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           {loading ? (
             <RooLoader label={`Fetching official UGC cut-off records for ${selectedDistrict}...`} />
+          ) : failed ? (
+            <p role="alert" className="p-5">Could not load cut-offs. Please try again.</p>
           ) : filteredCutoffs.length === 0 ? (
             <div className="py-16 text-center px-4">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+              <div className="w-12 h-12 rounded-2xl bg-[#ffebac] text-(--pine) flex items-center justify-center mx-auto mb-3">
                 <Building2 className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-slate-800">No Official Cut-off Records Found</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                No official published cutoff records match your selection for {selectedDistrict} in {selectedStream}. Try changing the examination year or university filter.
+                No official published cutoff records match your selection for {selectedDistrict} in {selectedStream}.
               </p>
             </div>
           ) : (
@@ -228,21 +174,21 @@ export const UgcCutoffExplorerSection: FC = () => {
                   <tbody className="divide-y divide-slate-100 text-sm">
                     {paginatedCutoffs.map((item, idx) => {
                       const zVal = item.zScore !== null && item.zScore !== undefined ? Number(item.zScore) : null;
-                      const isEligibleWithUserZ = zVal !== null && hasUserZScore && parsedUserZ >= zVal;
+                      const meetsCutoff = zVal !== null && parsedUserZ >= zVal;
                       const fullUniName = formatUniversityName(item.university, item.degree);
                       const cleanDegree = formatDegreeName(item.degree);
 
                       return (
-                        <tr key={item.id || idx} className={`hover:bg-slate-50/70 transition-colors ${hasUserZScore && zVal !== null && parsedUserZ < zVal ? 'opacity-60' : ''}`}>
+                        <tr key={item.id || idx} className={`hover:bg-slate-50/70 transition-colors ${zVal !== null && parsedUserZ < zVal ? 'opacity-60' : ''}`}>
                           {/* DEGREE */}
                           <td className="py-4 px-6 font-semibold text-slate-900">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span>{cleanDegree}</span>
-                              {hasUserZScore && zVal !== null && (
-                                isEligibleWithUserZ ? (
+                              {zVal !== null && (
+                                meetsCutoff ? (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                     <CheckCircle2 className="w-3 h-3" />
-                                    Eligible
+                                    Meets cut-off
                                   </span>
                                 ) : (parsedUserZ >= zVal - 0.1) ? (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
@@ -266,7 +212,7 @@ export const UgcCutoffExplorerSection: FC = () => {
                           </td>
 
                           {/* Z-SCORE */}
-                          <td className="py-4 px-6 text-right font-bold text-blue-600 font-mono text-base whitespace-nowrap">
+                          <td className="py-4 px-6 text-right font-bold text-(--pine) tabular-nums text-base whitespace-nowrap">
                             {zVal !== null ? zVal.toFixed(4) : (
                               item.status?.toUpperCase().includes('NVQ') ? (
                                 <span className="inline-block px-2 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">

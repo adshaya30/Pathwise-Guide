@@ -14,7 +14,7 @@ import { afterAlApiService } from '@/services/afterAlApiService';
 import { useStudentEligibility } from '@/hooks/useStudentEligibility';
 import { studentQueryKeys } from '@/lib/queryKeys';
 import { SRI_LANKA_DISTRICTS } from '@/constants/districts';
-import { SRI_LANKA_AL_STREAMS, STREAM_SUBJECTS_MAP, ALL_AL_SUBJECTS } from '@/constants/streams';
+import { AL_RESULTS_STREAMS, STREAM_SUBJECTS_MAP, ALL_AL_SUBJECTS } from '@/constants/streams';
 import { ACADEMIC_YEAR_OPTIONS } from '@/constants/academicYears';
 import { InputField } from '@/components/InputField';
 import { SearchableSelectField, SelectField } from '@/components/SelectField';
@@ -58,7 +58,7 @@ export const MyAlResultsPage: FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastUpdatedTime, setLastUpdatedTime] = useState<string | null>(null);
 
-  const streams = [...SRI_LANKA_AL_STREAMS, OTHER_STREAM];
+  const streams = AL_RESULTS_STREAMS;
   const streamSubjectsMap = STREAM_SUBJECTS_MAP;
   const allSubjects = ALL_AL_SUBJECTS;
   const districts = SRI_LANKA_DISTRICTS;

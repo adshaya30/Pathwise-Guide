@@ -15,6 +15,7 @@ public class CutoffResponseDto {
     private String id;
     private String academicYear;
     private String degree;
+    private String streamName;
     private String university;
     private String district;
     private BigDecimal zScore;

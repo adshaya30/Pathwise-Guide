@@ -134,6 +134,7 @@ const getHeaders = (): Record<string, string> => {
 };
 
 export interface CutoffItem {
+  streamName?: string | null;
   id: number;
   academicYear: string;
   degree: string;
@@ -248,7 +249,7 @@ export const afterAlApiService = {
    * Results are cached in-memory for 5 minutes keyed by the query params, so
    * re-selecting the same year / re-running the same search never refetches.
    */
-  async getCutoffMarks(params?: { academicYear?: string; district?: string; search?: string }): Promise<CutoffItem[]> {
+  async getCutoffMarks(params?: { academicYear?: string; district?: string; search?: string; reportErrors?: boolean }): Promise<CutoffItem[]> {
     const query = new URLSearchParams();
     if (params?.academicYear && params.academicYear !== 'All') {
       const year = params.academicYear.trim();
@@ -270,6 +271,7 @@ export const afterAlApiService = {
     });
 
     if (!response.ok) {
+      if (params?.reportErrors) throw new Error("Cut-off request failed");
       return [];
     }
 

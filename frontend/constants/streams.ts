@@ -8,7 +8,8 @@ export const SRI_LANKA_AL_STREAMS = [
 
 export type StreamName = (typeof SRI_LANKA_AL_STREAMS)[number];
 
-export const STREAM_FILTER_OPTIONS = ['All', ...SRI_LANKA_AL_STREAMS, 'Other Stream'];
+export const AL_RESULTS_STREAMS = [...SRI_LANKA_AL_STREAMS, 'Other Stream'] as const;
+export const STREAM_FILTER_OPTIONS = ['All', ...AL_RESULTS_STREAMS];
 
 export const STREAM_SUBJECTS_MAP: Record<StreamName | string, string[]> = {
   'Physical Science': [

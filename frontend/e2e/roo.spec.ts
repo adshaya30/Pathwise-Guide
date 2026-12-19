@@ -42,7 +42,10 @@ for (const width of [375, 768, 1024, 1440]) {
         const filters = page.locator('#cutoff-explorer select');
         await filters.nth(0).selectOption({ index: 1 });
         await expect(hint).toBeVisible();
+        await expect(filters).toHaveCount(2);
         await filters.nth(1).selectOption({ index: 1 });
+        await expect(hint).toBeVisible();
+        await page.locator('#cutoff-explorer input').fill('1.7453');
         await expect(hint).toBeHidden();
         await filters.nth(0).selectOption({ index: 0 });
         await expect(hint).toBeVisible();
@@ -532,4 +535,40 @@ test('Sign-in shows one success notification', async ({ page }) => {
   await page.locator('button[type=submit]').click();
   await expect(page.locator('.pw-before')).toBeVisible();
   await expect(page.locator('[role=alert], [data-sonner-toast]')).toHaveCount(1);
+});
+
+test('Cut-offs use all three inputs and one intake with the A/L dashboard streams', async ({ page }) => {
+  const base = { academicYear: '2025/26', district: 'JAFFNA', university: 'University of Colombo',
+    degree: 'Software Engineering', streamName: 'Physical Science Stream', zScore: 1.2 };
+  await page.route('**/backend-api/**', route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.endsWith('/after-al/cutoffs')) return route.fulfill({status: 204});
+    expect(url.searchParams.get('district')).toBe('Jaffna');
+    expect(url.searchParams.has('academicYear')).toBeFalsy();
+    return route.fulfill({json: [
+      { ...base, id: 1 }, { ...base, id: 2, degree: 'Physics', academicYear: '2024/25' },
+      { ...base, id: 3, degree: 'Engineering', district: 'KANDY' },
+      { ...base, id: 4, degree: 'General Studies', streamName: 'Other Stream', zScore: 0 },
+      { ...base, id: 5, degree: 'Architecture', academicYear: '2025/2026', zScore: 1.6 },
+    ]});
+  });
+  await page.goto('/');
+  const section = page.locator('#cutoff-explorer');
+  const stream = section.locator('select').nth(1);
+  await section.locator('select').first().selectOption('Jaffna');
+  await stream.selectOption('Physical Science');
+  const score = section.locator('input');
+  await score.fill('1.12345');
+  await expect(score).toHaveAttribute('aria-invalid', 'true');
+  await expect(section.locator('table')).toHaveCount(0);
+  await score.fill('1.2000');
+  await expect(section.locator('tbody tr')).toHaveCount(2);
+  await expect(section.getByText('Meets cut-off', {exact:true})).toHaveCount(1);
+  await expect(section.getByText('Below Cut-off', {exact:true})).toHaveCount(1);
+  await stream.selectOption('Other Stream');
+  await score.fill('0');
+  await expect(section.locator('tbody tr')).toHaveCount(1);
+  await expect(section.getByText('Meets cut-off', {exact:true})).toBeVisible();
+  await score.clear();
+  await expect(section.locator('table')).toHaveCount(0);
 });
