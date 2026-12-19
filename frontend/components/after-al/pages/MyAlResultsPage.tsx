@@ -350,7 +350,7 @@ export const MyAlResultsPage: FC = () => {
                 {gradeOptions.map((g) => (
                   <option key={g} value={g} className="text-slate-900">{g}</option>
                 ))}
-                <option value="Not Taken" className="text-slate-900">Not Taken</option>
+                <option value="Not Taken" className="text-slate-900">{t('portal.notTaken')}</option>
               </SelectField>
 
               <InputField
@@ -382,7 +382,7 @@ export const MyAlResultsPage: FC = () => {
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                   {t('results.olRequirements', 'G.C.E (O/L) Requirements')}
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">Used for verifying specific university degree entry criteria</p>
+                <p className="text-xs text-slate-400 mt-0.5">{t('portal.criteria')}</p>
               </div>
             </div>
 
@@ -450,7 +450,7 @@ export const MyAlResultsPage: FC = () => {
               {isSaving ? (
                 <>
                   <RotateCcw className="w-4 h-4 animate-spin" />
-                  <span>Saving & Updating Eligibility...</span>
+                  <span>{t('portal.saving')}</span>
                 </>
               ) : (
                 <>

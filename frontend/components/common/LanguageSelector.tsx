@@ -3,12 +3,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Globe, ChevronDown, Check } from 'lucide-react';
-import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '@/i18n';
-import { useQueryClient } from '@tanstack/react-query';
+import { applyLanguage, restoreLanguage, storedLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from '@/i18n';
+
 
 import { useAuth } from '@/context/AuthContext';
 import { sessionFetch } from '@/services/authApiService';
 import { API_BASE_URL } from '@/lib/apiConfig';
+
+let pendingLanguageSave = Promise.resolve();
 
 interface LanguageSelectorProps {
   className?: string;
@@ -26,7 +28,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const queryClient = useQueryClient();
+
 
   const isTeal =
     themeColor === 'teal' ||
@@ -65,16 +67,12 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
     let isMounted = true;
     async function syncBackendLanguage() {
       try {
-        const local = localStorage.getItem('pathwise_language');
+        if (storedLanguage()) return;
         const res = await sessionFetch(`${API_BASE_URL}/user/preference`);
         if (res.ok) {
           const data = await res.json();
           if (data && data.preferredLanguage && isMounted) {
-            const pref = data.preferredLanguage;
-            if (pref !== i18n.language && !local) {
-              i18n.changeLanguage(pref);
-              localStorage.setItem('pathwise_language', pref);
-            }
+            restoreLanguage(data.preferredLanguage);
           }
         }
       } catch {
@@ -109,44 +107,18 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
 
   const handleSelectLanguage = async (code: SupportedLanguage) => {
     triggerRef.current?.focus({ preventScroll: true });
-    if (code === currentLangCode) {
-      setIsOpen(false);
-      return;
-    }
-
-    // 1. Immediately switch client translations
-    await i18n.changeLanguage(code);
-
-    // 2. Persist in localStorage
-    try {
-      localStorage.setItem('pathwise_language', code);
-    } catch {
-      // ignore
-    }
-
+    // An explicit selection wins even if the profile request is still pending.
+    applyLanguage(code);
     setIsOpen(false);
-
-    // 3. Invalidate React Query caches so language-dependent queries re-fetch
-    queryClient.invalidateQueries();
-
-    // 4. Dispatch custom event for non-react-query listeners
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('pathwise_language_changed', { detail: { language: code } }));
-    }
-
     if (!isAuthenticated) return;
-    // 5. Asynchronously persist to backend user preference
-    try {
+    // Serialize changes so a slow write cannot overwrite a more recent selection.
+    pendingLanguageSave = pendingLanguageSave.then(async () => {
       await sessionFetch(`${API_BASE_URL}/user/language`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ preferredLanguage: code }),
       });
-    } catch {
-      // ignore network errors
-    }
+    }).catch(() => { /* Local selection remains available offline. */ });
   };
 
   return (

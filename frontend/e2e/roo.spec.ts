@@ -135,6 +135,53 @@ for (const width of [375, 1440]) {
   });
 }
 
+test('Portal language stays consistent across late preferences, reloads and catalog queries', async ({ page }) => {
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  const requests: string[] = [];
+  await page.route('**/backend-api/**', async route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/user/preference')) {
+      await delayed;
+      return route.fulfill({ json: { preferredLanguage: 'si' } });
+    }
+    if (path.endsWith('/after-al/results')) return route.fulfill({ json: { zScore: 1.74, district: 'Colombo', examYear: 2025, stream: 'Physical Science', subject1: 'Physics', subject1Grade: 'B' } });
+    if (path.endsWith('/after-al/universities')) {
+      requests.push(url.searchParams.get('language') || '');
+      return route.fulfill({ json: { universities: [] } });
+    }
+    if (path.endsWith('/after-al/cutoffs')) return route.fulfill({ json: [] });
+    return route.fulfill({ status: 204 });
+  });
+  const preference = page.waitForRequest(/\/user\/preference/);
+  await page.goto('/after-al/dashboard');
+  await preference;
+  const picker = page.locator('header .pw-language');
+  const check = async (code: string, nav: string, heading: string) => {
+    await expect(page.locator('html')).toHaveAttribute('lang', code);
+    await expect(page.locator('header [aria-current="page"]')).toHaveText(nav);
+    await expect(page.locator('.pw-campus h2')).toHaveText(heading);
+    await expect.poll(() => requests[requests.length - 1]).toBe(code);
+  };
+  for (const [code, nav, heading] of [
+    ['ta', 'முகப்புப் பலகை', 'உங்களுக்கான பல்கலைக்கழக வாய்ப்புகள்'],
+    ['en', 'Dashboard', 'Your University Options'],
+    ['si', 'පාලක පුවරුව', 'ඔබට ඇති විශ්වවිද්‍යාල විකල්ප'],
+  ]) {
+    await picker.locator(':scope > button').click();
+    await picker.locator('button[lang="' + code + '"]').click();
+    release();
+    await check(code, nav, heading);
+    await page.reload();
+    await check(code, nav, heading);
+  }
+});
+
 test('Landing effects run once and respect reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');

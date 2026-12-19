@@ -1,5 +1,8 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
+import { getCourseTranslation, getUniversityTranslation, getDistrictTranslation } from '@/utils/translationHelpers';
+
 import { useState, useEffect, useMemo, useRef, type FC } from 'react';
 import { useNavigate } from '@/lib/routerCompat';
 import { Search, Filter, BookOpen, Building2, TrendingUp, ArrowRight, MapPin, Loader2, CheckCircle2 } from 'lucide-react';
@@ -15,6 +18,7 @@ import { formatUniversityName, formatDegreeName } from '@/constants/universities
 const ITEMS_PER_PAGE = 10;
 
 export const ZScoreInfoPage: FC = () => {
+  const { t } = useTranslation();
   const { result: userResult, courses: userCourses, hasResult, isLoading: profileLoading } = useStudentEligibility();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
@@ -149,7 +153,7 @@ export const ZScoreInfoPage: FC = () => {
   }, [filteredCutoffs, currentPage]);
 
   const yearOptions = [
-    { label: 'All Years', value: 'All' },
+    { label: t('portal.years'), value: 'All' },
     ...(availableYears.length > 0
       ? availableYears.map((y) => ({ label: y, value: y }))
       : [
@@ -189,13 +193,8 @@ export const ZScoreInfoPage: FC = () => {
             </div>
             <div className="max-w-md mx-auto">
               <h2 className="text-xl font-bold text-slate-900 font-heading">
-                Enter Your A/L Results to View Z-Score Info
-              </h2>
-              <p className="text-sm text-slate-500 mt-2 leading-relaxed">
-                Please enter your A/L stream, district, and Z-Score in the{' '}
-                <strong className="text-slate-700">My A/L Results</strong> page. We'll then show only the
-                published cutoff Z-scores for the courses and universities matching your results.
-              </p>
+                {t('nav.myResults')}</h2>
+              <p className="text-sm text-slate-500 mt-2 leading-relaxed">{t('portal.start')}</p>
             </div>
             <div className="pt-2">
               <button
@@ -203,7 +202,7 @@ export const ZScoreInfoPage: FC = () => {
                 onClick={() => navigate('/after-al/results')}
                 className="inline-flex items-center gap-2 px-6 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
               >
-                <span>Go to My A/L Results</span>
+                <span>{t('portal.go')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -219,14 +218,14 @@ export const ZScoreInfoPage: FC = () => {
                     icon={<Search className="w-4 h-4 text-slate-400" />}
                     value={searchQuery}
                     onChange={(e) => handleSearchChange(e.target.value)}
-                    placeholder="Search degree or university..."
+                    placeholder={t('portal.search')}
                     className="bg-slate-50 border-slate-200 py-2.5 text-sm rounded-xl focus:ring-2 focus:ring-(--pine)/20 focus:border-(--pine)"
                   />
                 </div>
 
                 {/* Academic Year Filter with Label */}
                 <div className="flex items-center gap-2 min-w-[160px]">
-                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap uppercase tracking-wider">Year:</span>
+                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap uppercase tracking-wider">{t('portal.year')}:</span>
                   <div className="flex-1">
                     <SelectField
                       value={selectedYear}
@@ -244,7 +243,7 @@ export const ZScoreInfoPage: FC = () => {
               <div className="text-xs font-bold text-slate-500 flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 rounded-xl border border-slate-200/70">
                 <Filter className="w-3.5 h-3.5 text-slate-400" />
                 {isRefreshing && <Loader2 className="w-3.5 h-3.5 text-(--pine) animate-spin" />}
-                <span>Showing <span className="text-(--pine) font-extrabold">{filteredCutoffs.length}</span> records</span>
+                <span>{t('portal.records', { count: filteredCutoffs.length })}</span>
               </div>
             </div>
 
@@ -255,10 +254,10 @@ export const ZScoreInfoPage: FC = () => {
                   <div className="w-12 h-12 rounded-2xl bg-(--pine)/10 text-(--pine) flex items-center justify-center mx-auto mb-3">
                     <TrendingUp className="w-6 h-6" />
                   </div>
-                  <h3 className="text-base font-bold text-slate-800">No Matching Z-Score Records</h3>
+                  <h3 className="text-base font-bold text-slate-800">{t('portal.noScores')}</h3>
                   <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                    No published cutoff Z-scores found for the courses matching your results in your district.
-                    Try selecting "All Years" or widening your search.
+                    {t('common.noResults')}
+                    {t('portal.clear')}
                   </p>
                 </div>
               ) : (
@@ -267,10 +266,10 @@ export const ZScoreInfoPage: FC = () => {
                     <table className="w-full text-left border-collapse table-auto min-w-[560px]">
                       <thead>
                         <tr className="border-b border-slate-100 bg-slate-50/70 text-xs font-bold uppercase tracking-wider text-slate-500">
-                          <th className="py-3.5 px-6 w-[38%]">Degree</th>
-                          <th className="py-3.5 px-6 w-[36%]">University</th>
-                          <th className="py-3.5 px-6 w-[13%] whitespace-nowrap">District</th>
-                          <th className="py-3.5 px-6 w-[13%] text-right whitespace-nowrap">Cutoff Z-Score</th>
+                          <th className="py-3.5 px-6 w-[38%]">{t('portal.degree')}</th>
+                          <th className="py-3.5 px-6 w-[36%]">{t('portal.university')}</th>
+                          <th className="py-3.5 px-6 w-[13%] whitespace-nowrap">{t('portal.district')}</th>
+                          <th className="py-3.5 px-6 w-[13%] text-right whitespace-nowrap">{t('eligibility.cutoffZScore')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-sm">
@@ -288,7 +287,7 @@ export const ZScoreInfoPage: FC = () => {
                               <td className="py-4 px-6 font-semibold text-slate-900">
                                 <div className="flex items-center gap-2">
                                   <BookOpen className="w-4 h-4 text-(--pine) flex-shrink-0 hidden sm:block" />
-                                  <span>{cleanDegree}</span>
+                                  <span>{getCourseTranslation(cleanDegree, t)}</span>
                                 </div>
                               </td>
 
@@ -296,7 +295,7 @@ export const ZScoreInfoPage: FC = () => {
                               <td className="py-4 px-6 text-slate-700 font-medium">
                                 <div className="flex items-center gap-1.5">
                                   <Building2 className="w-3.5 h-3.5 text-slate-400 flex-shrink-0 hidden sm:block" />
-                                  <span>{fullUniName}</span>
+                                  <span>{getUniversityTranslation(fullUniName, t)}</span>
                                 </div>
                               </td>
 
@@ -304,7 +303,7 @@ export const ZScoreInfoPage: FC = () => {
                               <td className="py-4 px-6 text-slate-600 text-xs font-medium whitespace-nowrap">
                                 <div className="flex items-center gap-1.5">
                                   <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                                  <span>{row.district || userResult?.district || 'General'}</span>
+                                  <span>{getDistrictTranslation(row.district || userResult?.district, t)}</span>
                                 </div>
                               </td>
 

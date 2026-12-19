@@ -3,6 +3,7 @@
 import { useMemo, useState, type FC } from 'react';
 import { useNavigate } from '@/lib/routerCompat';
 import { useQueryClient } from '@tanstack/react-query';
+import { getCourseTranslation, getUniversityTranslation, getDistrictTranslation } from '@/utils/translationHelpers';
 import { useTranslation } from 'react-i18next';
 import { Search, CheckCircle2, AlertTriangle, XCircle, ArrowRight, BarChart2 } from 'lucide-react';
 import { AfterAlLayout } from '@/components/after-al/AfterAlLayout';
@@ -17,7 +18,7 @@ import { formatDegreeName, formatUniversityName } from '@/constants/universities
 
 export const UniversityCoursesPage: FC = () => {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('All');
   const [expandedUniId, setExpandedUniId] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export const UniversityCoursesPage: FC = () => {
     setIsDetailLoading(true);
     try {
       const detailResponse = await queryClient.fetchQuery({
-        queryKey: studentQueryKeys.courseDetail(course.uniCode),
+        queryKey: [...studentQueryKeys.courseDetail(course.uniCode), i18n.language],
         queryFn: () => afterAlApiService.getCourseDetail(course.uniCode),
         staleTime: 15 * 60 * 1000,
       });
@@ -61,6 +62,8 @@ export const UniversityCoursesPage: FC = () => {
           .filter((course) => {
             const matchesQuery =
               !searchQuery ||
+              getCourseTranslation(course.courseName, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
+              getUniversityTranslation(uni.name, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
               course.courseName.toLowerCase().includes(searchQuery.toLowerCase()) ||
               uni.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
               uni.code.toLowerCase().includes(searchQuery.toLowerCase());
@@ -88,7 +91,7 @@ export const UniversityCoursesPage: FC = () => {
           b.eligibleCount - a.eligibleCount ||
           a.name.localeCompare(b.name),
       );
-  }, [byUniversity, searchQuery, selectedStatusFilter]);
+  }, [byUniversity, searchQuery, selectedStatusFilter, t]);
 
   return (
     <AfterAlLayout title={t('nav.universityCourses')} subtitle={t('courses.pageSubtitle')}>
@@ -121,13 +124,8 @@ export const UniversityCoursesPage: FC = () => {
             </div>
             <div className="max-w-md mx-auto">
               <h2 className="text-xl font-bold text-slate-900 font-heading">
-                Enter Your A/L Results to View University Courses
-              </h2>
-              <p className="text-sm text-slate-500 mt-2 leading-relaxed">
-                Please enter your A/L stream, district, and Z-Score in the{' '}
-                <strong className="text-slate-700">My A/L Results</strong> page. The system will then display degree
-                courses matching your profile.
-              </p>
+                {t('nav.myResults')}</h2>
+              <p className="text-sm text-slate-500 mt-2 leading-relaxed">{t('portal.start')}</p>
             </div>
             <div className="pt-2">
               <button
@@ -135,7 +133,7 @@ export const UniversityCoursesPage: FC = () => {
                 onClick={() => navigate('/after-al/results')}
                 className="inline-flex items-center gap-2 px-6 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
               >
-                <span>Go to My A/L Results</span>
+                <span>{t('portal.go')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -237,7 +235,7 @@ export const UniversityCoursesPage: FC = () => {
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
                     }`}
                   >
-                    {status === 'Needs review' ? 'Needs Aptitude' : status}
+                    {t(status === 'All' ? 'common.all' : status === 'Needs review' ? 'eligibility.needsAptitudeTag' : status === 'Eligible' ? 'eligibility.eligibleTag' : 'eligibility.notEligibleTag')}
                   </button>
                 ))}
               </div>
@@ -245,8 +243,8 @@ export const UniversityCoursesPage: FC = () => {
 
             {filteredUniversities.length === 0 ? (
               <div className="bg-[#fffdf6] rounded-3xl p-12 text-center border border-slate-200/80 shadow-2xs">
-                <p className="text-base font-bold text-slate-800">No university courses found</p>
-                <p className="text-xs text-slate-400 mt-1">Try clearing your filters or changing your search keywords.</p>
+                <p className="text-base font-bold text-slate-800">{t('portal.match')}</p>
+                <p className="text-xs text-slate-400 mt-1">{t('portal.clear')}</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -262,10 +260,10 @@ export const UniversityCoursesPage: FC = () => {
                           {uni.code}
                         </div>
                         <h3 className="font-extrabold text-slate-900 text-lg font-heading tracking-tight mt-2.5 group-hover:text-(--pine) transition-colors">
-                          {formatUniversityName(uni.name)}
+                          {getUniversityTranslation(formatUniversityName(uni.name), t)}
                         </h3>
                         <p className="text-xs text-slate-500 mt-1 font-medium">
-                          {uni.location} · {uni.eligibleCount} eligible course{uni.eligibleCount !== 1 ? 's' : ''}
+                          {getDistrictTranslation(uni.location, t)} · {t('portal.count', { count: uni.eligibleCount })}
                         </p>
                       </div>
 
@@ -278,25 +276,25 @@ export const UniversityCoursesPage: FC = () => {
                             className="flex flex-wrap items-center justify-between gap-3 group/course cursor-pointer hover:bg-slate-50/60 -mx-2 px-2.5 py-1.5 rounded-xl transition-colors"
                           >
                             <span className="font-bold text-slate-800 text-sm min-w-0 flex-[1_1_10rem] wrap-anywhere group-hover/course:text-(--pine) transition-colors">
-                              {formatDegreeName(course.courseName)}
+                              {getCourseTranslation(formatDegreeName(course.courseName), t)}
                             </span>
                             <div className="flex items-center gap-2 shrink-0">
                               {course.status === 'Eligible' && (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                  Eligible
+                                  {t('eligibility.eligibleTag')}
                                 </span>
                               )}
                               {course.status === 'Needs review' && (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
                                   <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                                  Needs Aptitude
+                                  {t('eligibility.needsAptitudeTag')}
                                 </span>
                               )}
                               {course.status === 'Not eligible' && (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80">
                                   <XCircle className="w-3.5 h-3.5 text-rose-500" />
-                                  Not eligible
+                                  {t('eligibility.notEligibleTag')}
                                 </span>
                               )}
                               <SavedCourseButton uniCode={course.uniCode} size="sm" />
@@ -315,10 +313,10 @@ export const UniversityCoursesPage: FC = () => {
                       >
                         <span>
                           {expandedUniId === uni.id
-                            ? 'Show fewer courses'
+                            ? t('portal.fewer')
                             : uni.courses.length > 3
-                            ? `View all ${uni.courses.length} courses`
-                            : 'View all courses'}
+                            ? t('portal.viewCourses', { count: uni.courses.length })
+                            : t('portal.viewAll')}
                         </span>
                         <ArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-1 transition-transform" />
                       </button>
@@ -336,9 +334,9 @@ export const UniversityCoursesPage: FC = () => {
               <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <span className="text-xs font-bold text-(--pine) uppercase tracking-wider">
-                    {selectedCourseInfo.uniName}
+                    {getUniversityTranslation(selectedCourseInfo.uniName, t)}
                   </span>
-                  <h3 className="text-lg font-bold text-slate-900 mt-0.5">{selectedCourseInfo.course.courseName}</h3>
+                  <h3 className="text-lg font-bold text-slate-900 mt-0.5">{getCourseTranslation(selectedCourseInfo.course.courseName, t)}</h3>
                 </div>
                 <EligibilityBadge status={selectedCourseInfo.course.status} showIcon={true} />
               </div>
@@ -401,21 +399,21 @@ export const UniversityCoursesPage: FC = () => {
 
                 {selectedCourseInfo.course.alPrerequisitesSummary && (
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                    <span className="text-xs text-slate-400 font-bold uppercase">Minimum Eligibility</span>
+                    <span className="text-xs text-slate-400 font-bold uppercase">{t('portal.minimum')}</span>
                     <p className="text-sm text-slate-700 mt-0.5">{selectedCourseInfo.course.alPrerequisitesSummary}</p>
                   </div>
                 )}
 
                 {!selectedCourseInfo.course.alPrerequisitesSummary && selectedCourseInfo.course.prerequisitesMet && (
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                    <span className="text-xs text-slate-400 font-bold uppercase">Minimum Eligibility</span>
+                    <span className="text-xs text-slate-400 font-bold uppercase">{t('portal.minimum')}</span>
                     <p className="text-sm text-slate-700 mt-0.5">{selectedCourseInfo.course.prerequisitesMet}</p>
                   </div>
                 )}
 
                 {selectedCourseInfo.course.olRequirementsSummary && (
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                    <span className="text-xs text-slate-400 font-bold uppercase">O/L Eligibility</span>
+                    <span className="text-xs text-slate-400 font-bold uppercase">{t('portal.ol')}</span>
                     <p className="text-sm text-slate-700 mt-0.5">{selectedCourseInfo.course.olRequirementsSummary}</p>
                   </div>
                 )}
@@ -423,7 +421,7 @@ export const UniversityCoursesPage: FC = () => {
                 <div className="grid grid-cols-2 gap-3">
                   {(selectedCourseInfo.course.durationLabel || selectedCourseInfo.course.durationYears != null) && (
                     <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                      <span className="text-xs text-slate-400 font-bold uppercase">Duration</span>
+                      <span className="text-xs text-slate-400 font-bold uppercase">{t('courses.duration')}</span>
                       <div className="text-sm font-bold text-slate-900 mt-0.5">
                         {selectedCourseInfo.course.durationLabel ||
                           `${selectedCourseInfo.course.durationYears} years`}
@@ -432,13 +430,13 @@ export const UniversityCoursesPage: FC = () => {
                   )}
                   {selectedCourseInfo.course.proposedIntake != null && (
                     <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                      <span className="text-xs text-slate-400 font-bold uppercase">Proposed Intake</span>
+                      <span className="text-xs text-slate-400 font-bold uppercase">{t('eligibility.intake')}</span>
                       <div className="text-base font-bold text-slate-900 mt-0.5">{selectedCourseInfo.course.proposedIntake}</div>
                     </div>
                   )}
                   {selectedCourseInfo.course.mediumOfInstruction && (
                     <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100 col-span-2">
-                      <span className="text-xs text-slate-400 font-bold uppercase">Medium</span>
+                      <span className="text-xs text-slate-400 font-bold uppercase">{t('eligibility.medium')}</span>
                       <div className="text-sm font-bold text-slate-900 mt-0.5">{selectedCourseInfo.course.mediumOfInstruction}</div>
                     </div>
                   )}
@@ -446,7 +444,7 @@ export const UniversityCoursesPage: FC = () => {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                    <span className="text-xs text-slate-400 font-bold uppercase">Cutoff Z-Score</span>
+                    <span className="text-xs text-slate-400 font-bold uppercase">{t('eligibility.cutoffZScore')}</span>
                     <div className="text-base font-bold text-slate-900 tabular-nums mt-0.5">
                       {selectedCourseInfo.course.cutoff.toFixed(4)}
                     </div>
@@ -466,7 +464,7 @@ export const UniversityCoursesPage: FC = () => {
                     className="flex-1 py-2.5 bg-(--pine) hover:bg-(--ink) text-white rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5"
                   >
                     <BarChart2 className="w-3.5 h-3.5" />
-                    Compare Course
+                    {t('nav.compareCourses')}
                   </button>
                 )}
                 <button
