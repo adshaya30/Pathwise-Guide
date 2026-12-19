@@ -16,6 +16,7 @@ export interface DashboardLayoutProps {
   sections?: NavSection[];
   navItems?: NavItem[];
   bottomNavItems?: NavItem[];
+  portalSwitch?: { to: string; label: string };
   showUserProfile?: boolean;
   userStream?: string;
   userYear?: string;
@@ -45,6 +46,7 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({
   sections,
   navItems,
   bottomNavItems,
+  portalSwitch,
   showUserProfile = false,
   userStream,
   userYear,
@@ -80,6 +82,7 @@ export const DashboardLayout: FC<DashboardLayoutProps> = ({
           sections={sections}
           navItems={navItems}
           bottomNavItems={bottomNavItems}
+          portalSwitch={portalSwitch}
           showUserProfile={showUserProfile}
           userStream={userStream}
           userYear={userYear}
