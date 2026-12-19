@@ -26,6 +26,19 @@ export interface ApiResponse<T> {
 import { API_BASE_URL } from '@/lib/apiConfig';
 const AUTH_API_URL = `${API_BASE_URL}/auth`;
 let currentUser: UserDto | null = null;
+export class AdminOtpRequired extends Error {
+  readonly expiresAt: number;
+  readonly resendAt: number;
+  readonly sent: boolean;
+  constructor(window?: { expiresIn: number; resendIn: number; sent: boolean }) {
+    super('ADMIN_OTP_REQUIRED');
+    const now = Date.now();
+    this.expiresAt = now + (window?.expiresIn ?? 300) * 1000;
+    this.resendAt = now + (window?.resendIn ?? 60) * 1000;
+    this.sent = window?.sent ?? true;
+  }
+}
+
 export class RegistrationConflictError extends Error {
   constructor() { super('This email is already in use. Sign in or use a different email.'); }
 }
@@ -76,6 +89,9 @@ async function post<T>(path: string, body: object): Promise<ApiResponse<T>> {
   });
   if (path === '/register' && response.status === 409) throw new RegistrationConflictError();
   const result = await response.json().catch(() => ({success:false,message:'Request failed'}));
+  if (path === '/login' && response.status === 428 && result.message === 'ADMIN_OTP_REQUIRED') {
+    throw new AdminOtpRequired(result.challenge);
+  }
   if (!response.ok || !result.success) throw new Error(result.message || 'Request failed');
   return result;
 }

@@ -600,6 +600,15 @@
     "more": "Show more",
     "less": "Show less"
   },
+  "adminOtp": {
+    "verify": "Verify OTP",
+    "resend": "Resend OTP",
+    "back": "Back to login",
+    "expires": "Code expires in",
+    "expired": "Code expired. Request a new code.",
+    "invalid": "Invalid or expired code. Check your email or request a new code.",
+    "existing": "A code was requested recently. Use your latest code or wait to resend."
+  },
   "authUi": {
     "k0": "Back to Home",
     "k1": "Back to Login",
