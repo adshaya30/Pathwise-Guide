@@ -73,6 +73,10 @@ for (const width of [375, 768, 1024, 1440]) {
         }
       }
       if (path === '/after-al/results') {
+        const year = page.locator('.pw-results input[name="examYear"]');
+        await expect(year).toHaveValue('2025/26');
+        await expect(year).not.toBeEditable();
+        await expect(page.locator('.pw-results select option[value="2025/26"]')).toHaveCount(0);
         await expect(page.locator('.pw-campus')).toHaveCount(0);
         await expect(page.locator('form button[type=submit]')).toBeVisible();
         const fields = page.locator('.pw-results input[role="combobox"]');
