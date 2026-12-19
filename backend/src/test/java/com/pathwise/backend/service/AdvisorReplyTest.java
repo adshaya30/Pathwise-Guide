@@ -1,5 +1,7 @@
 package com.pathwise.backend.service;
 
+import com.pathwise.backend.entity.UniCode;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,5 +22,30 @@ class AdvisorReplyTest {
         assertTrue(HybridAdvisorService.fallbackAnswer("சட்டம்?", "").contains("மீண்டும்"));
         assertTrue(HybridAdvisorService.fallbackAnswer("නීතිය?", "").contains("නැවත"));
         assertTrue(HybridAdvisorService.fallbackAnswer("Law?", "").contains("try again"));
+    }
+
+    @Test
+    void beforeAlAnswersSkipRepeatedGreetingsAndSeparateTheVerdict() {
+        assertEquals("**ஆம்**\nகாரணம்", HybridAdvisorService.directReply("படிக்க முடியுமா?", "வணக்கம்!\n**ஆம்** காரணம்"));
+        assertEquals("**No**\nReason", HybridAdvisorService.directReply("Hi, can I apply?", "Hi! **No** Reason"));
+        assertEquals("**නැහැ**\nහේතුව", HybridAdvisorService.directReply("පුළුවන්ද?", "ආයුබෝවන්! **නැහැ** හේතුව"));
+        assertEquals("Hello!", HybridAdvisorService.directReply("Hi", "Hello!"));
+        assertEquals("Cannot confirm yet", HybridAdvisorService.directReply("Can I apply?", "Cannot confirm yet"));
+    }
+
+    @Test
+    void beforeAlTreatsJaffnaAsOriginAndDoesNotRequireAScore() {
+        UniCode target = new UniCode();
+        target.setUniversityName("University of Moratuwa");
+        target.setCourseName("Medicine");
+        UniCode other = new UniCode();
+        other.setUniversityName("University of Jaffna");
+        other.setCourseName("Medicine");
+        String question = "Can I study Medicine at Moratuwa University from Jaffna?";
+        assertFalse(HybridAdvisorService.asksForCutoff(question));
+        assertTrue(HybridAdvisorService.asksForCutoff("What was the Z-score cutoff?"));
+        assertEquals(List.of(target), HybridAdvisorService.pathwayMatches(List.of(other, target), question));
+        assertTrue(HybridAdvisorService.pathwayMatches(List.of(other), question).isEmpty());
+        assertFalse(HybridAdvisorService.beforeAlFallback(question, "").contains("Z-Score"));
     }
 }
