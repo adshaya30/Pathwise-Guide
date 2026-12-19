@@ -119,6 +119,14 @@
     "tryAiBtn": "Try PathWise AI"
   },
   "portal": {
+    "clearSearch": "Clear search",
+    "yourScore": "Your Z-Score",
+    "above": "Your Z-Score ({{score}}) meets the district cutoff ({{cutoff}}). You meet the minimum A/L and O/L criteria.",
+    "below": "Your Z-Score ({{score}}) is below the district cutoff ({{cutoff}}).",
+    "practical": "You meet the academic requirements. You must also apply for and pass the university’s aptitude or practical test.",
+    "special": "Special Admission Requirement",
+    "criteriaMissing": "Minimum A/L or O/L requirements not met.",
+    "interview": "Pass the UGC aptitude test and meet the interview requirements.",
     "interest": "Interest",
     "course": "Course",
     "options": "Your University Options",

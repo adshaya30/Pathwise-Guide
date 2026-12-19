@@ -343,7 +343,7 @@ export const UniversityCoursesPage: FC = () => {
 
               <div className="space-y-3 text-xs text-slate-600">
                 {isDetailLoading && (
-                  <p className="text-xs text-slate-400 italic">Refreshing course details from server...</p>
+                  <p className="text-xs text-slate-400 italic">{t('common.loading')}</p>
                 )}
 
                 {/* Status Assessment Breakdown */}
@@ -351,10 +351,10 @@ export const UniversityCoursesPage: FC = () => {
                   <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1">
                     <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-xs text-emerald-800">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>Eligible for Admission Consideration</span>
+                      <span>{t('eligibility.eligibleTag')}</span>
                     </div>
                     <p className="text-xs text-emerald-900/90 leading-relaxed">
-                      Your Z-Score ({studentZ.toFixed(4)}) is at or above the district cutoff ({selectedCourseInfo.course.cutoff.toFixed(4)}) by +{(studentZ - selectedCourseInfo.course.cutoff).toFixed(4)}. You satisfy all minimum A/L subject prerequisites and O/L criteria.
+                      {t('portal.above', { score: studentZ.toFixed(4), cutoff: selectedCourseInfo.course.cutoff.toFixed(4) })}
                     </p>
                   </div>
                 )}
@@ -363,10 +363,10 @@ export const UniversityCoursesPage: FC = () => {
                   <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
                     <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-xs text-amber-800">
                       <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                      <span>Needs Aptitude / Practical Test</span>
+                      <span>{t('eligibility.needsAptitudeTag')}</span>
                     </div>
                     <p className="text-xs text-amber-900/90 leading-relaxed">
-                      You meet the academic cutoff Z-Score and minimum eligibility. However, admission strictly requires applying for, sitting for, and passing the university&apos;s Aptitude / Practical Test.
+                      {t('portal.practical')}
                     </p>
                   </div>
                 )}
@@ -375,12 +375,12 @@ export const UniversityCoursesPage: FC = () => {
                   <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1">
                     <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-xs text-rose-800">
                       <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                      <span>Why This Course Is Not Eligible</span>
+                      <span>{t('eligibility.notEligibleTag')}</span>
                     </div>
                     <p className="text-xs text-rose-900/90 leading-relaxed">
                       {studentZ < selectedCourseInfo.course.cutoff
-                        ? `Your Z-Score (${studentZ.toFixed(4)}) is below the required district cutoff (${selectedCourseInfo.course.cutoff.toFixed(4)}) by ${(studentZ - selectedCourseInfo.course.cutoff).toFixed(4)}.`
-                        : selectedCourseInfo.course.explanation || 'Minimum A/L subject combination or G.C.E. O/L pass criteria not fulfilled.'}
+                        ? t('portal.below', { score: studentZ.toFixed(4), cutoff: selectedCourseInfo.course.cutoff.toFixed(4) })
+                        : selectedCourseInfo.course.explanation || t('portal.criteriaMissing')}
                     </p>
                   </div>
                 )}
@@ -388,11 +388,11 @@ export const UniversityCoursesPage: FC = () => {
                 {selectedCourseInfo.course.hasAptitudeTest && (
                   <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-amber-900 space-y-1">
                     <div className="font-bold uppercase tracking-wider text-xs text-amber-700">
-                      Special Admission Requirement
+                      {t('portal.special')}
                     </div>
                     <p>
                       {selectedCourseInfo.course.aptitudeTestNotes ||
-                        'Requires passing the UGC Aptitude Test and meeting interview criteria.'}
+                        t('portal.interview')}
                     </p>
                   </div>
                 )}
@@ -450,7 +450,7 @@ export const UniversityCoursesPage: FC = () => {
                     </div>
                   </div>
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                    <span className="text-xs text-slate-400 font-bold uppercase">Your Z-Score</span>
+                    <span className="text-xs text-slate-400 font-bold uppercase">{t('portal.yourScore')}</span>
                     <div className="text-base font-bold text-slate-900 tabular-nums mt-0.5">{studentZ.toFixed(4)}</div>
                   </div>
                 </div>

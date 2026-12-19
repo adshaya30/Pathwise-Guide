@@ -267,6 +267,8 @@ export const MyAlResultsPage: FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                 <div className="md:col-span-8">
                   <SearchableSelectField
+                    optionLabel={option => getSubjectTranslation(option, t)}
+                    emptyLabel={t('common.noResults')}
                     label={`${t('results.subject1', 'Subject 1')} *`}
                     value={subject1}
                     options={availableSubjects1}
@@ -292,6 +294,8 @@ export const MyAlResultsPage: FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                 <div className="md:col-span-8">
                   <SearchableSelectField
+                    optionLabel={option => getSubjectTranslation(option, t)}
+                    emptyLabel={t('common.noResults')}
                     label={`${t('results.subject2', 'Subject 2')} *`}
                     value={subject2}
                     options={availableSubjects2}
@@ -317,6 +321,8 @@ export const MyAlResultsPage: FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                 <div className="md:col-span-8">
                   <SearchableSelectField
+                    optionLabel={option => getSubjectTranslation(option, t)}
+                    emptyLabel={t('common.noResults')}
                     label={`${t('results.subject3', 'Subject 3')} *`}
                     value={subject3}
                     options={availableSubjects3}
@@ -436,7 +442,7 @@ export const MyAlResultsPage: FC = () => {
           {/* Last Updated Timestamp */}
           {lastUpdatedTime && (
             <div className="text-xs text-slate-400 font-medium">
-              Last updated: {lastUpdatedTime}
+              {t('portal.updated')}: {lastUpdatedTime}
             </div>
           )}
 

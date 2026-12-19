@@ -128,6 +128,8 @@ export const ZScoreInfoPage: FC = () => {
           // Search Match
           const matchesSearch =
             !normalizedSearchQuery ||
+            getCourseTranslation(formatDegreeName(item.degree), t).toLowerCase().includes(normalizedSearchQuery) ||
+            getUniversityTranslation(formatUniversityName(item.university, item.degree), t).toLowerCase().includes(normalizedSearchQuery) ||
             (item.degree && item.degree.toLowerCase().includes(normalizedSearchQuery)) ||
             (item.university && item.university.toLowerCase().includes(normalizedSearchQuery));
 
@@ -142,7 +144,7 @@ export const ZScoreInfoPage: FC = () => {
           return bVal - aVal;
         })
     );
-  }, [cutoffs, userResult, userCourses, normalizedSearchQuery, selectedYear]);
+  }, [cutoffs, userResult, userCourses, normalizedSearchQuery, selectedYear, t]);
 
   const totalPages = Math.ceil(filteredCutoffs.length / ITEMS_PER_PAGE) || 1;
 

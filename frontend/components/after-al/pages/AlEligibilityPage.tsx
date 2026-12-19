@@ -172,7 +172,8 @@ export const AlEligibilityPage: FC = () => {
       const explanation = item.explanation.toLowerCase();
       const uniCode = item.uniCode.toLowerCase();
       const medium = (item.mediumOfInstruction || '').toLowerCase();
-      const fullText = `${courseName} ${university} ${uniCode} ${explanation} ${medium}`;
+      const translated = [getCourseTranslation(item.courseName, t), getUniversityTranslation(item.university, t)].join(' ').toLowerCase();
+      const fullText = `${translated} ${courseName} ${university} ${uniCode} ${explanation} ${medium}`;
 
       // Check direct inclusion
       if (fullText.includes(trimmedQuery)) return true;
@@ -197,7 +198,7 @@ export const AlEligibilityPage: FC = () => {
       }
       return b.cutoff - a.cutoff;
     });
-  }, [activeFilter, searchQuery, courses]);
+  }, [activeFilter, searchQuery, courses, t]);
 
   const totalPages = Math.ceil(filteredItems.length / ITEMS_PER_PAGE);
 
@@ -291,14 +292,14 @@ export const AlEligibilityPage: FC = () => {
                 <div className="flex items-center justify-between text-xs px-1 text-slate-500">
                   <span className="flex items-center gap-1.5 font-medium">
                     <Sparkles className="w-3.5 h-3.5 text-(--pine)" />
-                    Showing <strong className="text-slate-800">{filteredItems.length}</strong> matching courses sorted by search relevance
+                    {t('portal.records', { count: filteredItems.length })}
                   </span>
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     className="text-(--pine) hover:underline font-semibold cursor-pointer"
                   >
-                    Clear search
+                    {t('portal.clearSearch')}
                   </button>
                 </div>
               )}

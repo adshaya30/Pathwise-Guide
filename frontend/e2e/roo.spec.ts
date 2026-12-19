@@ -165,6 +165,7 @@ test('Portal language stays consistent across late preferences, reloads and cata
   const check = async (code: string, nav: string, heading: string) => {
     await expect(page.locator('html')).toHaveAttribute('lang', code);
     await expect(page.locator('header [aria-current="page"]')).toHaveText(nav);
+    await expect(page.locator('aside')).toContainText(nav);
     await expect(page.locator('.pw-campus h2')).toHaveText(heading);
     await expect.poll(() => requests[requests.length - 1]).toBe(code);
   };
