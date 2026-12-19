@@ -313,6 +313,15 @@ for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const)
         const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: "USER", emailVerified: true, accountLocked: false };
         return route.fulfill({ json: { success: true, data: { user } } });
       }
+      if (path.endsWith('/auth/csrf')) {
+        return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' } });
+      }
+      if (path.endsWith('/advisor/chat')) {
+        return route.fulfill({ json: {
+          answer: 'Check the subject requirements first. [UGC Handbook Page 12]\n- **Course A** — review grades\n- Course B — check aptitude test\n---\nAdditional course details.',
+          citedPages: [12], citedSections: [], structuredMatchesCount: 0, ragChunksCount: 1,
+        } });
+      }
       return route.fulfill({ status: 204 });
     });
     await page.goto('/' + portal + '/ai');
@@ -342,6 +351,16 @@ for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const)
         await expect(history).toBeVisible();
       }
     }
+    await chat.getByTitle('Send question').click();
+    await expect(chat.getByText(/Check the subject requirements first/)).toBeVisible();
+    await expect(chat.locator('li').filter({ hasText: 'Course A' })).toBeVisible();
+    const extra = chat.getByText('Additional course details.');
+    await expect(extra).toBeHidden();
+    await chat.getByRole('button', { name: 'Show more', exact: true }).click();
+    await expect(extra).toBeVisible();
+    await chat.getByRole('button', { name: 'Show less', exact: true }).click();
+    await expect(extra).toBeHidden();
+    await expect(chat.getByText(/UGC Handbook Page 12/)).toBeVisible();
     await testInfo.attach(portal, { body: await chat.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
   });
 }

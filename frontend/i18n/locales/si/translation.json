@@ -607,6 +607,10 @@
     "Vavuniya University of Sri Lanka": "වවුනියාව විශ්වවිද්‍යාලය",
     "University of Colombo School of Computing (UCSC)": "කොළඹ විශ්වවිද්‍යාල පරිගණක අධ්‍යයනායතනය (UCSC)"
   },
+  "advisorReply": {
+    "more": "තවත් බලන්න",
+    "less": "අඩුවෙන් පෙන්වන්න"
+  },
   "authUi": {
     "k0": "මුල් පිටුවට ආපසු",
     "k1": "පිවිසුමට ආපසු",

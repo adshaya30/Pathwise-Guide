@@ -597,6 +597,10 @@
     "Vavuniya University of Sri Lanka": "Vavuniya University of Sri Lanka",
     "University of Colombo School of Computing (UCSC)": "University of Colombo School of Computing (UCSC)"
   },
+  "advisorReply": {
+    "more": "Show more",
+    "less": "Show less"
+  },
   "authUi": {
     "k0": "Back to Home",
     "k1": "Back to Login",
