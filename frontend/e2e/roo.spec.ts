@@ -268,6 +268,43 @@ for (const width of [375, 768, 1440, 1920]) {
   });
 }
 
+test('Phone header stays on one row and both account actions fit', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const toggle = page.locator('.pw-menu-toggle');
+  const menu = page.locator('#landing-menu');
+  const globe = page.locator('header .pw-language > button');
+  for (const width of [320, 360, 390, 430, 768]) {
+    await page.setViewportSize({ width, height: 740 });
+    await expect(toggle).toBeVisible();
+    await expect(menu).toBeHidden();
+    const bar = page.locator('.pw-home > header');
+    expect(await bar.evaluate(el => el.clientHeight)).toBeLessThanOrEqual(68);
+    for (const item of [globe, toggle, bar.locator('.pw-brand'), page.locator('.pw-hero button').last(), page.locator('.pw-chat')]) {
+      await expect(item).toBeInViewport({ ratio: 1 });
+    }
+    await toggle.click();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await expect(menu.locator('a[href="/login"]')).toBeVisible();
+    await expect(menu.locator('a[href="/register"]')).toBeVisible();
+    await expect(menu.locator('a[href^="#"]')).toHaveCount(4);
+    await page.keyboard.press('Escape');
+    await expect(toggle).toBeFocused();
+    await expect(menu).toBeHidden();
+    await globe.click();
+    await expect(page.locator('header .pw-language button[lang="ta"]')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    for (const selector of ['html', '.pw-hero-copy', '.pw-footer']) {
+      expect(await page.locator(selector).evaluate(el => el.scrollWidth - el.clientWidth), width + selector).toBeLessThanOrEqual(1);
+    }
+    if (width === 390) await testInfo.attach('phone-header', { body: await page.screenshot(), contentType: 'image/png' });
+  }
+  await toggle.click();
+  await menu.locator('a[href="#journey"]').click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator('#journey')).toBeInViewport();
+});
+
 test('Landing sections align and the advisor fits the viewport', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
