@@ -53,8 +53,11 @@ class AuthLoginTest {
     @Test
     void adminRequiresChallengeBeforeSession() {
         account.setRole("ADMIN");
+        when(challenges.issueWithWindow(account.getId(), AuthChallenge.Purpose.ADMIN_LOGIN))
+            .thenReturn(new AuthChallengeService.ChallengeWindow(true, 299, 60));
         assertEquals(428, login(""));
-        verify(challenges).issue(account.getId(), AuthChallenge.Purpose.ADMIN_LOGIN);
+        assertNull(request.getSession(false));
+        verify(challenges).issueWithWindow(account.getId(), AuthChallenge.Purpose.ADMIN_LOGIN);
         assertEquals(401, login("000000"));
         assertNull(request.getSession(false));
         when(challenges.consume(account.getId(), AuthChallenge.Purpose.ADMIN_LOGIN, "123456")).thenReturn(true);

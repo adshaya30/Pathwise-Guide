@@ -69,8 +69,8 @@ public class AuthController {
             if (user.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
                 String otp = body.get("otp");
                 if (otp == null || otp.isBlank()) {
-                    challenges.issue(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN);
-                    return ResponseEntity.status(428).body(Map.of("success", false, "message", "ADMIN_OTP_REQUIRED"));
+                    var window = challenges.issueWithWindow(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN);
+                    return ResponseEntity.status(428).body(Map.of("success", false, "message", "ADMIN_OTP_REQUIRED", "challenge", window));
                 }
                 if (!challenges.consume(account.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.ADMIN_LOGIN, otp)) return invalid();
             }

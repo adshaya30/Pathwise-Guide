@@ -268,6 +268,43 @@ for (const width of [375, 768, 1440, 1920]) {
   });
 }
 
+test('Phone header stays on one row and both account actions fit', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const toggle = page.locator('.pw-menu-toggle');
+  const menu = page.locator('#landing-menu');
+  const globe = page.locator('header .pw-language > button');
+  for (const width of [320, 360, 390, 430, 768]) {
+    await page.setViewportSize({ width, height: 740 });
+    await expect(toggle).toBeVisible();
+    await expect(menu).toBeHidden();
+    const bar = page.locator('.pw-home > header');
+    expect(await bar.evaluate(el => el.clientHeight)).toBeLessThanOrEqual(68);
+    for (const item of [globe, toggle, bar.locator('.pw-brand'), page.locator('.pw-hero button').last(), page.locator('.pw-chat')]) {
+      await expect(item).toBeInViewport({ ratio: 1 });
+    }
+    await toggle.click();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await expect(menu.locator('a[href="/login"]')).toBeVisible();
+    await expect(menu.locator('a[href="/register"]')).toBeVisible();
+    await expect(menu.locator('a[href^="#"]')).toHaveCount(4);
+    await page.keyboard.press('Escape');
+    await expect(toggle).toBeFocused();
+    await expect(menu).toBeHidden();
+    await globe.click();
+    await expect(page.locator('header .pw-language button[lang="ta"]')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    for (const selector of ['html', '.pw-hero-copy', '.pw-footer']) {
+      expect(await page.locator(selector).evaluate(el => el.scrollWidth - el.clientWidth), width + selector).toBeLessThanOrEqual(1);
+    }
+    if (width === 390) await testInfo.attach('phone-header', { body: await page.screenshot(), contentType: 'image/png' });
+  }
+  await toggle.click();
+  await menu.locator('a[href="#journey"]').click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator('#journey')).toBeInViewport();
+});
+
 test('Landing sections align and the advisor fits the viewport', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
@@ -668,6 +705,55 @@ test('Registration explains a conflict and offers only the two A/L stages', asyn
   await expect(form.getByText('Before A/L (O/L Completed)')).toBeVisible();
   await expect(form.getByText('After A/L (A/L Completed)')).toBeVisible();
   await expect(form.getByText("I'm still exploring")).toHaveCount(0);
+});
+
+test('Admin login verifies a six-digit code and respects resend and expiry', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const user = { id: '1', email: 'admin@example.test', role: 'ADMIN', emailVerified: true };
+  let sent = 0;
+  let verified = false;
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/csrf')) return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } });
+    if (path.endsWith('/me')) return verified
+      ? route.fulfill({ json: { success: true, data: { user } } })
+      : route.fulfill({ status: 401, json: {} });
+    if (path.endsWith('/login')) {
+      const { otp } = route.request().postDataJSON();
+      if (!otp) {
+        sent++;
+        return route.fulfill({ status: 428, json: { success: false, message: 'ADMIN_OTP_REQUIRED',
+          challenge: { sent: true, expiresIn: sent === 1 ? 2 : 300, resendIn: 1 } } });
+      }
+      if (otp !== '012345') return route.fulfill({ status: 401, json: { success: false, message: 'Invalid credentials' } });
+      verified = true;
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/login');
+  await page.locator('input[type=email]').fill(user.email);
+  await page.locator('input[type=password]').fill('TestOnly123!');
+  await page.locator('button[type=submit]').click();
+  const code = page.locator('input[autocomplete="one-time-code"]');
+  const verify = page.getByRole('button', { name: 'Verify OTP' });
+  const resend = page.getByRole('button', { name: /Resend OTP/ });
+  await expect(code).toBeAttached();
+  await expect(page.locator('input[type=password]')).toHaveCount(0);
+  await expect(resend).toBeDisabled();
+  await expect(page.getByText(/Code expired/)).toBeVisible();
+  await expect(verify).toBeDisabled();
+  await resend.click();
+  await expect(page.getByText(/Code expires in/)).toBeVisible();
+  expect(sent).toBe(2);
+  await code.fill('123');
+  await expect(verify).toBeDisabled();
+  await code.fill('111111');
+  await verify.click();
+  await expect(page.getByText(/Invalid or expired code/)).toBeVisible();
+  await code.fill('012345');
+  await verify.click();
+  await expect(page).toHaveURL(/\/admin\/documents/);
 });
 
 test('Sign-in shows one success notification', async ({ page }) => {

@@ -6,7 +6,8 @@ import React, { useState } from 'react';
 import { Mail, Lock, ArrowLeft, Loader2 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from '@/lib/routerCompat';
 import { InputField } from '@/components/InputField';
-import { prefetchLoginCsrf } from '@/services/authApiService';
+import { AdminOtpStep } from './AdminOtpStep';
+import { AdminOtpRequired, prefetchLoginCsrf } from '@/services/authApiService';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
@@ -35,8 +36,8 @@ export function LoginPage() {
     prefetchLoginCsrf();
   }, []);
   const [password, setPassword] = useState('');
-  const [otpRequired, setOtpRequired] = useState(false);
-  const [otp, setOtp] = useState('');
+  const [challenge, setChallenge] = useState<AdminOtpRequired | null>(null);
+  const [otpError, setOtpError] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
@@ -58,14 +59,14 @@ export function LoginPage() {
     return Object.keys(errors).length === 0;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validate() || (otpRequired && !/^[0-9]{6}$/.test(otp))) return;
+  const submit = async (otp?: string) => {
+    if (isLoading || !validate()) return;
+    setOtpError('');
 
     try {
       setFieldErrors({});
       const started = performance.now();
-      const authData = await login(email, password, rememberMe, otpRequired ? otp : undefined);
+      const authData = await login(email, password, rememberMe, otp);
       if (typeof window !== 'undefined') {
         localStorage.setItem('pathwise_has_registered', 'true');
       }
@@ -89,9 +90,10 @@ export function LoginPage() {
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t('authUi.k24');
-      if (msg === 'ADMIN_OTP_REQUIRED') {
-        setOtpRequired(true);
-        toast.info(t('authUi.k23'));
+      if (err instanceof AdminOtpRequired) {
+        setChallenge(err);
+      } else if (challenge) {
+        setOtpError(msg === 'Invalid credentials' ? t('adminOtp.invalid') : msg);
       } else if (msg.toLowerCase().includes('locked')) {
         toast.error(msg, 6000);
         setFieldErrors({ password: msg });
@@ -106,6 +108,20 @@ export function LoginPage() {
       }
     }
   };
+
+  if (challenge) {
+    return (
+      <AuthLayout>
+        <AdminOtpStep email={email} challenge={challenge} busy={isLoading}
+          error={otpError} onSubmit={submit} onEdit={() => setOtpError('')}
+          onBack={() => {
+            setChallenge(null);
+            setOtpError('');
+            setPassword('');
+          }} />
+      </AuthLayout>
+    );
+  }
 
   const registerLink = redirectQuery ? `/register?redirect=${encodeURIComponent(redirectQuery)}` : '/register';
 
@@ -141,7 +157,7 @@ export function LoginPage() {
         )}
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
+        <form onSubmit={event => { event.preventDefault(); void submit(); }} className="flex flex-col gap-5" noValidate>
           {/* Email Address */}
           <InputField
             label={t('authUi.k5')}
@@ -173,7 +189,6 @@ export function LoginPage() {
             error={fieldErrors.password}
           />
 
-          {otpRequired && <InputField label={t('authUi.k17')} type="text" required value={otp} onChange={e => setOtp(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} placeholder={t('authUi.k18')} />}
           {/* Remember me & Forgot password */}
           <div className="flex items-center justify-between mt-1 text-sm">
             <label className="flex items-center gap-2.5 cursor-pointer select-none">
