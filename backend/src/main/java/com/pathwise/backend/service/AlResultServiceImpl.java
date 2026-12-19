@@ -193,6 +193,10 @@ public class AlResultServiceImpl implements AlResultService {
                 ? search.trim().toLowerCase(Locale.ROOT)
                 : null;
 
+        Map<String, String> streamsByCode = new HashMap<>();
+        for (var row : uniCodeRepository.findCourseStreams()) {
+            streamsByCode.put(row.getUniCode().trim().toUpperCase(Locale.ROOT), row.getStreamName());
+        }
         List<CutoffResponseDto> results = new ArrayList<>();
 
         for (Cutoff c : allCutoffs) {
@@ -215,6 +219,7 @@ public class AlResultServiceImpl implements AlResultService {
                         .id(c.getId() != null ? c.getId().toString() : UUID.randomUUID().toString())
                         .academicYear(c.getAcademicYear())
                         .degree(c.getCourseName())
+                        .streamName(c.getUniCode() == null ? null : streamsByCode.get(c.getUniCode().trim().toUpperCase(Locale.ROOT)))
                         .university(c.getUniversityName())
                         .district(targetDistrict)
                         .zScore(zScore)
@@ -228,6 +233,7 @@ public class AlResultServiceImpl implements AlResultService {
                         .id(c.getId() != null ? c.getId().toString() : UUID.randomUUID().toString())
                         .academicYear(c.getAcademicYear())
                         .degree(c.getCourseName())
+                        .streamName(c.getUniCode() == null ? null : streamsByCode.get(c.getUniCode().trim().toUpperCase(Locale.ROOT)))
                         .university(c.getUniversityName())
                         .district("COLOMBO")
                         .zScore(zScore)

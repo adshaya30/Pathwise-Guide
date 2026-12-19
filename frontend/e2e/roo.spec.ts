@@ -42,7 +42,14 @@ for (const width of [375, 768, 1024, 1440]) {
         const filters = page.locator('#cutoff-explorer select');
         await filters.nth(0).selectOption({ index: 1 });
         await expect(hint).toBeVisible();
+        await expect(filters).toHaveCount(2);
         await filters.nth(1).selectOption({ index: 1 });
+        await expect(hint).toBeVisible();
+        await expect(filters).toHaveCount(5);
+        await filters.nth(2).selectOption('Combined Mathematics');
+        await filters.nth(3).selectOption('Physics');
+        await filters.nth(4).selectOption('Chemistry');
+        await page.locator('#cutoff-explorer input').fill('1.7453');
         await expect(hint).toBeHidden();
         await filters.nth(0).selectOption({ index: 0 });
         await expect(hint).toBeVisible();
@@ -532,4 +539,54 @@ test('Sign-in shows one success notification', async ({ page }) => {
   await page.locator('button[type=submit]').click();
   await expect(page.locator('.pw-before')).toBeVisible();
   await expect(page.locator('[role=alert], [data-sonner-toast]')).toHaveCount(1);
+});
+
+test('Cut-offs require three distinct stream subjects and reset them on stream changes', async ({ page }) => {
+  const base = { academicYear: '2025/26', district: 'JAFFNA', university: 'University of Colombo',
+    degree: 'Software Engineering', streamName: 'Physical Science Stream', zScore: 1.2 };
+  await page.route('**/backend-api/**', route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.endsWith('/after-al/cutoffs')) return route.fulfill({status: 204});
+    expect(url.searchParams.get('district')).toBe('Jaffna');
+    expect(url.searchParams.has('academicYear')).toBeFalsy();
+    return route.fulfill({json: [
+      { ...base, id: 1 }, { ...base, id: 2, degree: 'Physics', academicYear: '2024/25' },
+      { ...base, id: 3, degree: 'Engineering', district: 'KANDY' },
+      { ...base, id: 4, degree: 'General Studies', streamName: 'Other Stream', zScore: 0 },
+      { ...base, id: 5, degree: 'Architecture', academicYear: '2025/2026', zScore: 1.6 },
+    ]});
+  });
+  await page.goto('/');
+  const section = page.locator('#cutoff-explorer');
+  const stream = section.locator('select').nth(1);
+  await section.locator('select').first().selectOption('Jaffna');
+  await stream.selectOption('Physical Science');
+  const score = section.locator('input');
+  await score.fill('1.12345');
+  await expect(score).toHaveAttribute('aria-invalid', 'true');
+  await expect(section.locator('table')).toHaveCount(0);
+  await score.fill('1.2000');
+  const subjects = section.locator('select').filter({has: page.locator('option[value="Physics"]')});
+  await expect(subjects).toHaveCount(3);
+  await expect(subjects.first().locator('option[value="Biology"]')).toHaveCount(0);
+  await subjects.nth(0).selectOption('Combined Mathematics');
+  await expect(subjects.nth(1).locator('option[value="Combined Mathematics"]')).toBeDisabled();
+  await subjects.nth(1).selectOption('Physics');
+  await expect(section.locator('.pw-cutoff-hint')).toBeVisible();
+  await expect(section.locator('table')).toHaveCount(0);
+  await subjects.nth(2).selectOption('Chemistry');
+  await expect(section.locator('tbody tr')).toHaveCount(2);
+  await expect(section.getByText('Meets cut-off', {exact:true})).toHaveCount(1);
+  await expect(section.getByText('Below Cut-off', {exact:true})).toHaveCount(1);
+  await stream.selectOption('Other Stream');
+  await expect(section.locator('table')).toHaveCount(0);
+  for (let i = 0; i < 3; i++) await expect(subjects.nth(i)).toHaveValue('');
+  await subjects.nth(0).selectOption('Biology');
+  await subjects.nth(1).selectOption('Economics');
+  await subjects.nth(2).selectOption('Geography');
+  await score.fill('0');
+  await expect(section.locator('tbody tr')).toHaveCount(1);
+  await expect(section.getByText('Meets cut-off', {exact:true})).toBeVisible();
+  await score.clear();
+  await expect(section.locator('table')).toHaveCount(0);
 });
