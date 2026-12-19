@@ -116,12 +116,9 @@ export function buildExplanation(
   }
 
   if (status === 'Needs review') {
-    const parts = [
-      prerequisitesMet || 'Minimum A/L & O/L eligibility met',
-      olPart,
-      'Mandatory university Aptitude Test required for final admission.'
-    ].filter(Boolean);
-    return parts.join(' • ');
+    return prerequisitesMet || (hasAptitudeTest
+      ? 'An aptitude or practical test is required.'
+      : 'Check your O/L results and course requirements.');
   }
 
   // Eligible
@@ -212,11 +209,7 @@ export function mapBackendItemToEvaluated(
       olRequirementsMet: item.olRequirementsMet,
     });
 
-  // Strict guard: Non-aptitude courses must never show "Needs review" ("Needs Aptitude"),
-  // and candidates below cutoff (zScoreDiff < 0) are strictly "Not eligible"
-  if (!hasAptitudeTest && status === 'Needs review') {
-    status = zScoreDiff >= 0 ? 'Eligible' : 'Not eligible';
-  }
+  // A review may be for missing O/L grades even without an aptitude test.
   if (zScoreDiff < 0 && cutoff > 0) {
     status = 'Not eligible';
   }
@@ -266,15 +259,12 @@ export function mapCutoffToEvaluated(
   const zScoreDiff = studentZ - cutoffValue;
   const hasAptitudeTest = detectAptitudeFromName(cutoff.degree);
   const failed = hasFailedSubject(result);
-  let status = resolveEligibilityStatus({
+  const status = resolveEligibilityStatus({
     hasFailedSubject: failed,
     hasAptitudeTest,
     zScoreDiff,
   });
 
-  if (!hasAptitudeTest && status === 'Needs review') {
-    status = zScoreDiff >= 0 ? 'Eligible' : 'Not eligible';
-  }
 
   const university = formatUniversityName(cutoff.university) || cutoff.university;
 

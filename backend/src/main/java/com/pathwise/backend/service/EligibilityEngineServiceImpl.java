@@ -190,54 +190,16 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 }
             }
 
-            boolean olMet = true;
-            List<String> olFailures = new ArrayList<>();
-            List<String> olSummaryParts = new ArrayList<>();
-
+            OlCheck ol = new OlCheck();
             if (olReq != null) {
-                if (olReq.getMathematics() != null && !olReq.getMathematics().isBlank()) {
-                    String reqGrade = olReq.getMathematics().trim().toUpperCase(Locale.ROOT);
-                    olSummaryParts.add("Maths " + reqGrade);
-                    if (result.getOlMathematics() == null || isGradeLower(result.getOlMathematics(), reqGrade)) {
-                        olMet = false;
-                        olFailures.add("O/L Maths grade " + reqGrade + " required (obtained: " + (result.getOlMathematics() != null ? result.getOlMathematics() : "None") + ")");
-                    }
-                }
-                if (olReq.getEnglish() != null && !olReq.getEnglish().isBlank()) {
-                    String reqGrade = olReq.getEnglish().trim().toUpperCase(Locale.ROOT);
-                    olSummaryParts.add("English " + reqGrade);
-                    if (result.getOlEnglish() == null || isGradeLower(result.getOlEnglish(), reqGrade)) {
-                        olMet = false;
-                        olFailures.add("O/L English grade " + reqGrade + " required (obtained: " + (result.getOlEnglish() != null ? result.getOlEnglish() : "None") + ")");
-                    }
-                }
-                if (olReq.getScience() != null && !olReq.getScience().isBlank()) {
-                    String reqGrade = olReq.getScience().trim().toUpperCase(Locale.ROOT);
-                    olSummaryParts.add("Science " + reqGrade);
-                    if (result.getOlScience() == null || isGradeLower(result.getOlScience(), reqGrade)) {
-                        olMet = false;
-                        olFailures.add("O/L Science grade " + reqGrade + " required (obtained: " + (result.getOlScience() != null ? result.getOlScience() : "None") + ")");
-                    }
-                }
-                if (olReq.getSinhalaLanguage() != null && !olReq.getSinhalaLanguage().isBlank()) {
-                    String reqGrade = olReq.getSinhalaLanguage().replaceAll("[^A-Za-z]", "").toUpperCase(Locale.ROOT);
-                    olSummaryParts.add("Sinhala " + reqGrade);
-                    if (result.getOlLanguage() == null || isGradeLower(result.getOlLanguage(), reqGrade)) {
-                        olMet = false;
-                        olFailures.add("O/L Sinhala grade " + reqGrade + " required (obtained: " + (result.getOlLanguage() != null ? result.getOlLanguage() : "None") + ")");
-                    }
-                }
-                if (olReq.getTamilLanguage() != null && !olReq.getTamilLanguage().isBlank()) {
-                    String reqGrade = olReq.getTamilLanguage().replaceAll("[^A-Za-z]", "").toUpperCase(Locale.ROOT);
-                    olSummaryParts.add("Tamil " + reqGrade);
-                    if (result.getOlLanguage() == null || isGradeLower(result.getOlLanguage(), reqGrade)) {
-                        olMet = false;
-                        olFailures.add("O/L Tamil grade " + reqGrade + " required (obtained: " + (result.getOlLanguage() != null ? result.getOlLanguage() : "None") + ")");
-                    }
-                }
+                ol.check("Maths", result.getOlMathematics(), olReq.getMathematics());
+                ol.check("English", result.getOlEnglish(), olReq.getEnglish());
+                ol.check("Science", result.getOlScience(), olReq.getScience());
+                ol.check("Sinhala", result.getOlLanguage(), olReq.getSinhalaLanguage());
+                ol.check("Tamil", result.getOlLanguage(), olReq.getTamilLanguage());
             }
-
-            String olSummary = olSummaryParts.isEmpty() ? null : "Need " + String.join(", ", olSummaryParts);
+            boolean olMet = ol.failures.isEmpty() && ol.missing.isEmpty();
+            String olSummary = ol.required.isEmpty() ? null : "Need " + String.join(", ", ol.required);
 
             // Exact cutoff Z-score check: NO +- 0.005 / 0.05 bonus manipulation
             BigDecimal diff = null;
@@ -245,30 +207,6 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
 
             if (cutoffValue != null) {
                 diff = studentZ.subtract(cutoffValue).setScale(4, RoundingMode.HALF_UP);
-
-                if (!subjectCheck.isCompatible() || !olMet || hasFailedAl || attemptExceeded || cgtFailed) {
-                    chanceCategory = "NOT_ELIGIBLE";
-                    reachChance++;
-                } else if (studentZ.compareTo(cutoffValue) >= 0) {
-                    if (diff.compareTo(HIGH_CHANCE_THRESHOLD) >= 0) {
-                        chanceCategory = "HIGH_CHANCE";
-                        highChance++;
-                    } else {
-                        chanceCategory = "TARGET_CHANCE";
-                        targetChance++;
-                    }
-                } else {
-                    chanceCategory = "NOT_ELIGIBLE";
-                    reachChance++;
-                }
-            } else {
-                if (!subjectCheck.isCompatible() || !olMet || hasFailedAl || attemptExceeded || cgtFailed) {
-                    chanceCategory = "NOT_ELIGIBLE";
-                    reachChance++;
-                } else {
-                    chanceCategory = "HIGH_CHANCE";
-                    highChance++;
-                }
             }
 
             boolean hasAptitude = Boolean.TRUE.equals(uc.getAptitudeTest());
@@ -289,19 +227,30 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             } else if (!subjectCheck.isCompatible()) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = subjectCheck.note();
-            } else if (!olMet) {
+            } else if (!ol.failures.isEmpty()) {
                 eligibilityStatus = "NOT_ELIGIBLE";
-                ineligibilityNote = !olFailures.isEmpty() ? String.join("; ", olFailures) : "O/L minimum requirements not met";
+                ineligibilityNote = String.join("; ", ol.failures);
             } else if (cutoffValue != null && studentZ.compareTo(cutoffValue) < 0) {
                 // Strict Z-score cutoff requirement: Candidate must meet or exceed cutoff
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = String.format("Z-score (%.4f) below cutoff (%.4f)", studentZ.doubleValue(), cutoffValue.doubleValue());
-            } else if (hasAptitude) {
-                // Aptitude test degree: Candidate meets minimum eligibility, O/L, and Z-score cutoff!
+            } else if (!ol.missing.isEmpty() || hasAptitude) {
                 eligibilityStatus = "NEEDS_REVIEW";
             } else {
                 // Non-aptitude degree: Candidate meets minimum eligibility, O/L, and Z-score cutoff!
                 eligibilityStatus = "ELIGIBLE";
+            }
+
+            if ("NOT_ELIGIBLE".equals(eligibilityStatus)) {
+                chanceCategory = "NOT_ELIGIBLE";
+                reachChance++;
+            } else if ("NEEDS_REVIEW".equals(eligibilityStatus)) {
+                chanceCategory = "NEEDS_REVIEW";
+            } else if (diff == null || diff.compareTo(HIGH_CHANCE_THRESHOLD) >= 0) {
+                highChance++;
+            } else {
+                chanceCategory = "TARGET_CHANCE";
+                targetChance++;
             }
 
             String duration = uc.getDuration() != null ? uc.getDuration() : (courseMeta != null && courseMeta.getDurationYears() != null ? courseMeta.getDurationYears() + " Years" : "4 Years");
@@ -310,8 +259,11 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             String prereqNote;
             if (ineligibilityNote != null) {
                 prereqNote = ineligibilityNote;
-            } else if (hasAptitude) {
-                prereqNote = "Minimum Eligibility met • Mandatory Aptitude Test required";
+            } else if ("NEEDS_REVIEW".equals(eligibilityStatus)) {
+                List<String> steps = new ArrayList<>();
+                if (!ol.missing.isEmpty()) steps.add("Enter your O/L grades for " + String.join(", ", ol.missing) + ".");
+                if (hasAptitude) steps.add("An aptitude or practical test is required.");
+                prereqNote = String.join(" ", steps);
             } else {
                 prereqNote = "Minimum Eligibility met";
             }
@@ -397,7 +349,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
     private static int chanceRank(String chance) {
         if ("HIGH_CHANCE".equalsIgnoreCase(chance)) return 1;
         if ("TARGET_CHANCE".equalsIgnoreCase(chance)) return 2;
-        if ("REACH_CHANCE".equalsIgnoreCase(chance)) return 3;
+        if ("NEEDS_REVIEW".equalsIgnoreCase(chance) || "REACH_CHANCE".equalsIgnoreCase(chance)) return 3;
         return 4; // NOT_ELIGIBLE
     }
 
@@ -556,6 +508,25 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
 
     private static boolean isGradeF(String grade) {
         return grade != null && "F".equalsIgnoreCase(grade.trim());
+    }
+
+    private static final class OlCheck {
+        final List<String> required = new ArrayList<>();
+        final List<String> failures = new ArrayList<>();
+        final Set<String> missing = new LinkedHashSet<>();
+
+        void check(String subject, String grade, String requirement) {
+            if (requirement == null || requirement.isBlank()) return;
+            boolean language = subject.equals("Sinhala") || subject.equals("Tamil");
+            String minimum = (language ? requirement.replaceAll("[^A-Za-z]", "") : requirement.trim())
+                    .toUpperCase(Locale.ROOT);
+            required.add(subject + " " + minimum);
+            if (grade == null || grade.isBlank()) {
+                missing.add(language ? "Language (Sinhala/Tamil)" : subject);
+            } else if (isGradeLower(grade, minimum)) {
+                failures.add("O/L " + subject + " grade " + minimum + " required (obtained: " + grade + ")");
+            }
+        }
     }
 
     private static boolean isGradeLower(String studentGrade, String requiredGrade) {

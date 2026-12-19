@@ -1,5 +1,7 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
+
 import { useMemo, type FC } from 'react';
 import { useNavigate } from '@/lib/routerCompat';
 import {
@@ -23,6 +25,7 @@ import { getUniversityCode, UNIVERSITY_LOCATIONS } from '@/utils/eligibilityUtil
 import { formatDegreeName } from '@/constants/universities';
 
 export const AlOverviewPage: FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { result, courses, byUniversity, counts, hasResult, studentZ, isLoading } = useStudentEligibility();
   const { savedCodes, savedCount } = useSavedCourses();
@@ -59,7 +62,7 @@ export const AlOverviewPage: FC = () => {
         {
           label: 'Courses evaluated',
           value: String(counts.all),
-          desc: `${counts.needsReview} ${counts.needsReview === 1 ? 'needs an aptitude test' : 'need aptitude tests'}`,
+          desc: t('dashboard.reviewCount', { count: counts.needsReview }),
           icon: BookOpen,
         },
       ]
@@ -421,7 +424,7 @@ export const AlOverviewPage: FC = () => {
                                     : 'text-slate-500'
                                 }
                               >
-                                {item.status === 'Needs review' ? 'Needs Aptitude' : item.status}
+                                {item.status === 'Needs review' ? t('eligibility.needsReviewLabel') : item.status}
                               </span>
                               <span className="mx-1.5">·</span>
                               <span>Saved recently</span>
@@ -508,7 +511,7 @@ export const AlOverviewPage: FC = () => {
                               : 'bg-rose-50 text-rose-700 border-rose-200/80'
                           }`}
                         >
-                          {course.status === 'Needs review' ? 'Needs Aptitude' : course.status}
+                          {course.status === 'Needs review' ? t('eligibility.needsReviewLabel') : course.status}
                         </span>
                       </div>
                     ))}

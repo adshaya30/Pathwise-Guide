@@ -176,7 +176,7 @@ export const UniversityCoursesPage: FC = () => {
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">{t('eligibility.needsAptitudeTag')}</span>
+                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">{t('eligibility.needsReviewLabel')}</span>
                   <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-600 group-hover:scale-105 transition-transform">
                     <AlertTriangle className="w-5 h-5 stroke-[2.2]" />
                   </div>
@@ -185,7 +185,7 @@ export const UniversityCoursesPage: FC = () => {
                   <div className="text-3xl font-extrabold text-amber-950 font-heading tracking-tight">
                     {counts.needsReview}
                   </div>
-                  <p className="text-xs text-amber-700/80 mt-1 font-medium">{t('eligibility.requiresAptitudeTest')}</p>
+                  <p className="text-xs text-amber-700/80 mt-1 font-medium">{t('eligibility.pendingDescription')}</p>
                 </div>
               </button>
 
@@ -199,7 +199,7 @@ export const UniversityCoursesPage: FC = () => {
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-rose-800 uppercase tracking-wider">{t('eligibility.needsReviewLabel')}</span>
+                  <span className="text-xs font-bold text-rose-800 uppercase tracking-wider">{t('eligibility.notEligibleTag')}</span>
                   <div className="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center text-rose-600 group-hover:scale-105 transition-transform">
                     <XCircle className="w-5 h-5 stroke-[2.2]" />
                   </div>
@@ -208,7 +208,7 @@ export const UniversityCoursesPage: FC = () => {
                   <div className="text-3xl font-extrabold text-rose-950 font-heading tracking-tight">
                     {counts.notEligible}
                   </div>
-                  <p className="text-xs text-rose-700/80 mt-1 font-medium">{t('eligibility.reviewDescription')}</p>
+                  <p className="text-xs text-rose-700/80 mt-1 font-medium">{t('eligibility.notEligibleDescription')}</p>
                 </div>
               </button>
             </div>
@@ -237,7 +237,7 @@ export const UniversityCoursesPage: FC = () => {
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
                     }`}
                   >
-                    {t(status === 'All' ? 'common.all' : status === 'Needs review' ? 'eligibility.needsAptitudeTag' : status === 'Eligible' ? 'eligibility.eligibleTag' : 'eligibility.needsReviewLabel')}
+                    {t(status === 'All' ? 'common.all' : status === 'Needs review' ? 'eligibility.needsReviewLabel' : status === 'Eligible' ? 'eligibility.eligibleTag' : 'eligibility.notEligibleTag')}
                   </button>
                 ))}
               </div>
@@ -290,7 +290,7 @@ export const UniversityCoursesPage: FC = () => {
                               {course.status === 'Needs review' && (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
                                   <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                                  Needs Aptitude
+                                  {t('eligibility.needsReviewLabel')}
                                 </span>
                               )}
                               {course.status === 'Not eligible' && (
@@ -365,10 +365,10 @@ export const UniversityCoursesPage: FC = () => {
                   <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
                     <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-xs text-amber-800">
                       <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                      <span>Needs Aptitude / Practical Test</span>
+                      <span>{t('eligibility.needsReviewLabel')}</span>
                     </div>
                     <p className="text-xs text-amber-900/90 leading-relaxed">
-                      You meet the academic cutoff Z-Score and minimum eligibility. However, admission strictly requires applying for, sitting for, and passing the university&apos;s Aptitude / Practical Test.
+                      {selectedCourseInfo.course.explanation}
                     </p>
                   </div>
                 )}

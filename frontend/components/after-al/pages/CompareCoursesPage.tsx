@@ -1,5 +1,7 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
+
 import { useState, useEffect, useMemo, type FC } from 'react';
 import { useNavigate, useSearchParams } from '@/lib/routerCompat';
 import { Plus, X, Search, GraduationCap, ArrowRight, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
@@ -83,6 +85,7 @@ function limitSelectedCourses(courses: CourseComparisonItem[]): CourseComparison
 export type { CourseComparisonItem };
 
 export const CompareCoursesPage: FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { result, courses, hasResult, isLoading } = useStudentEligibility();
@@ -482,7 +485,7 @@ export const CompareCoursesPage: FC = () => {
                         {course.status === 'Needs review' && (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                            Needs Aptitude
+                            {t('eligibility.needsReviewLabel')}
                           </span>
                         )}
                         {course.status === 'Not eligible' && (

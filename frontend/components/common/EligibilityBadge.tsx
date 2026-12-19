@@ -1,5 +1,7 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
+
 import type { FC } from 'react';
 import { CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 
@@ -12,6 +14,7 @@ interface EligibilityBadgeProps {
 }
 
 export const EligibilityBadge: FC<EligibilityBadgeProps> = ({ status, size = 'md', showIcon = true }) => {
+  const { t } = useTranslation();
   if (!status) return null;
 
   const normalized = status.trim().toLowerCase();
@@ -39,7 +42,7 @@ export const EligibilityBadge: FC<EligibilityBadgeProps> = ({ status, size = 'md
   if (normalized === 'needs review' || normalized === 'needs_review' || normalized === 'needs aptitude' || normalized === 'needs_aptitude') {
     return (
       <span
-        title="Needs Aptitude: Meets Z-Score & academic criteria; requires passing University Aptitude Test"
+        title={t('eligibility.pendingDescription')}
         style={{
           backgroundColor: '#FEF9C3',
           color: '#854D0E',
@@ -48,7 +51,7 @@ export const EligibilityBadge: FC<EligibilityBadgeProps> = ({ status, size = 'md
         className={`inline-flex items-center gap-1.5 rounded-full font-bold border shadow-2xs whitespace-nowrap ${paddingClass}`}
       >
         {showIcon && <AlertTriangle className={`${iconSizeClass} text-[#EAB308] flex-shrink-0`} />}
-        <span>Needs Aptitude</span>
+        <span>{t('eligibility.needsReviewLabel')}</span>
       </span>
     );
   }

@@ -295,6 +295,10 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
   let cgtMarks: number | undefined = 68;
   const courses = Array.from({ length: 95 }, (_, i) => ({
     uniCode: 'T' + i, courseName: i === 50 ? 'Information Communication Technology' : 'Course ' + i, universityName: 'University of Colombo',
+    ...(i < 2 ? {
+      eligibilityStatus: 'NEEDS_REVIEW', hasAptitudeTest: i === 1, olRequirementsMet: i === 1,
+      prerequisitesMet: i === 0 ? 'Enter your O/L grades for English.' : 'An aptitude or practical test is required.',
+    } : {}),
     cutoffZScore: i < 50 ? 1.5 : 1.9, proposedIntake: 75, mediumOfInstruction: 'English',
   }));
   await page.route('**/backend-api/**', route => {
@@ -313,6 +317,12 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
   const active = pager.locator('[aria-current="page"]');
   await expect(active).toHaveText('1');
   const main = page.locator('#portal-main');
+  await main.getByRole('button', { name: 'Needs Review (2)', exact: true }).click();
+  await expect(main.getByText('Enter your O/L grades for English.', { exact: true })).toBeVisible();
+  await expect(main.getByText('An aptitude or practical test is required.', { exact: true })).toBeVisible();
+  await expect(main.getByText('Needs Review', { exact: true })).toHaveCount(2);
+  await main.getByRole('button', { name: 'All (95)', exact: true }).click();
+  await expect(active).toHaveText('1');
   await expect(main.getByText(/UGC · Code:|Intake: 75|^English$/)).toHaveCount(0);
   await expect(page.locator('.pw-rail a[href="/after-al/eligibility"]').first()).not.toContainText('50');
   await expect(page.locator('header nav[aria-label="Breadcrumb"]')).toHaveCSS('font-size', '18px');
@@ -393,8 +403,8 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
     if (route === 'courses') {
       await expect(main.getByText('Needs Review', { exact: true }).first()).toBeVisible();
       await expect(main.getByText(/You meet the checked requirements/)).toBeVisible();
-      await expect(main.getByText(/An aptitude or practical test is still required/)).toBeVisible();
-      await expect(main.getByText(/At least one requirement is unmet/)).toBeVisible();
+      await expect(main.getByText(/Enter missing O\/L grades/)).toBeVisible();
+      await expect(main.getByText(/At least one academic requirement/)).toBeVisible();
       await expect(main).not.toContainText(/borderline/i);
     }
     if (route === 'zscore') await expect(main.getByText('1.9321')).toHaveCSS('color', 'rgb(0, 69, 46)');
