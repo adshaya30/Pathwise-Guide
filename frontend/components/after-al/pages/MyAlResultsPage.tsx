@@ -31,7 +31,7 @@ export const MyAlResultsPage: FC = () => {
   const { result: contextResult, isLoading: contextLoading, refresh } = useStudentEligibility();
 
   const [stream, setStream] = useState('');
-  const [examYear, setExamYear] = useState('2025/26');
+  const examYear = ACADEMIC_YEAR_OPTIONS[0];
   const [district, setDistrict] = useState('');
 
   // Dynamic Subjects & Grades State
@@ -82,7 +82,6 @@ export const MyAlResultsPage: FC = () => {
     setSyncedResultUpdatedAt(contextResult.updatedAt);
 
     if (contextResult.stream) setStream(contextResult.stream);
-    if (contextResult.examYear) setExamYear(contextResult.examYear);
     if (contextResult.district) setDistrict(contextResult.district);
 
     if (contextResult.subject1) setSubject1(contextResult.subject1);
@@ -231,11 +230,12 @@ export const MyAlResultsPage: FC = () => {
               ))}
             </SelectField>
 
-            <SelectField
-              label={`${t('results.examYear', 'Examination year')} *`}
+            <InputField
+              label={t('zscore.academicYear')}
+              aria-label={t('zscore.academicYear')}
+              name="examYear"
               value={examYear}
-              onChange={(e) => setExamYear(e.target.value)}
-              options={ACADEMIC_YEAR_OPTIONS}
+              readOnly
             />
 
             <SelectField
