@@ -11,9 +11,10 @@ interface SavedCourseButtonProps {
   className?: string;
 }
 
-export const SavedCourseButton: FC<SavedCourseButtonProps> = ({ uniCode, size = 'md', className = '' }) => {
-  const { isSaved, toggle } = useSavedCourses();
-  const [pending, setPending] = useState(false);
+export function useCourseBookmark(uniCode: string) {
+  const { isSaved, toggle, isLoading } = useSavedCourses();
+  const [updating, setPending] = useState(false);
+  const pending = updating || isLoading || !uniCode.trim() || /^UGC-\d+$/.test(uniCode.trim());
   const saved = isSaved(uniCode);
 
   const handleClick = async (e: React.MouseEvent) => {
@@ -44,6 +45,11 @@ export const SavedCourseButton: FC<SavedCourseButtonProps> = ({ uniCode, size = 
     }
   };
 
+  return { saved, pending, handleClick };
+}
+
+export const SavedCourseButton: FC<SavedCourseButtonProps> = ({ uniCode, size = 'md', className = '' }) => {
+  const { saved, pending, handleClick } = useCourseBookmark(uniCode);
   const sizeClasses = size === 'sm' ? 'p-2 min-w-9 min-h-9 justify-center' : 'p-2 min-w-10 min-h-10 justify-center';
   const iconClasses = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
 

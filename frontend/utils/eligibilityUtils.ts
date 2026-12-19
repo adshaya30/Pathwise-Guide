@@ -214,7 +214,7 @@ export function mapBackendItemToEvaluated(
     status = 'Not eligible';
   }
 
-  const uniCode = item.uniCode || item.courseCode || `UGC-${index + 1}`;
+  const uniCode = item.uniCode?.trim() || `UGC-${index + 1}`;
   const university = formatUniversityName(item.universityName) || item.universityName;
 
   return {

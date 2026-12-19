@@ -18,16 +18,11 @@ export const SavedCoursesPage: FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { courses, counts, hasResult, isLoading } = useStudentEligibility();
-  const { savedCodes, savedCount, isLoading: savedLoading } = useSavedCourses();
+  const { isSaved, savedCount, isLoading: savedLoading } = useSavedCourses();
 
   const savedItems = useMemo(
-    () =>
-      courses.filter(
-        (course) =>
-          savedCodes.includes(course.uniCode) ||
-          (course.courseCode && savedCodes.includes(course.courseCode))
-      ),
-    [courses, savedCodes]
+    () => courses.filter(course => isSaved(course.uniCode)),
+    [courses, isSaved]
   );
 
   const getDotColor = (status: EligibilityStatus) => {

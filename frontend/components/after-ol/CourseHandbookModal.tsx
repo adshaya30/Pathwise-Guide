@@ -25,8 +25,7 @@ import type {
 } from '@/services/afterOlApiService';
 import { afterAlApiService, type AlResultResponse } from '@/services/afterAlApiService';
 import { parseDegreeProgrammes, checkIsOlMatched } from '@/utils/eligibilityUtils';
-import { SavedCourseButton } from '@/components/common/SavedCourseButton';
-import { useSavedCourses } from '@/context/SavedCoursesContext';
+import { SavedCourseButton, useCourseBookmark } from '@/components/common/SavedCourseButton';
 
 interface CourseHandbookModalProps {
   isOpen: boolean;
@@ -52,11 +51,12 @@ export const CourseHandbookModal: FC<CourseHandbookModalProps> = ({
     }
   }, [isOpen]);
 
+  const { saved: isCourseSaved, pending, handleClick: handleToggleSaveCourse } = useCourseBookmark(course?.code || '');
   if (!isOpen || !course) return null;
 
   // Filter Uni-codes for this course
   const courseUniCodes = uniCodes.filter((u) => {
-    if (u.courseId && u.courseId === course.id) return true;
+    if (u.courseId && course.id) return u.courseId === course.id;
     if (u.code && course.code && u.code.startsWith(course.code)) return true;
     if (u.courseName && course.name && u.courseName.toLowerCase() === course.name.toLowerCase()) return true;
     return false;
@@ -78,19 +78,7 @@ export const CourseHandbookModal: FC<CourseHandbookModalProps> = ({
   const degreeInfo = parseDegreeProgrammes(degreeTitle);
   const isOlMatched = checkIsOlMatched(studentResult, olRequirement);
 
-  const { isSaved, toggle } = useSavedCourses();
-  const primaryCode = courseUniCodes[0]?.code || course.code || '';
-  const isCourseSaved = Boolean(
-    (course.code && isSaved(course.code)) ||
-    (primaryCode && isSaved(primaryCode)) ||
-    courseUniCodes.some((u) => isSaved(u.code))
-  );
 
-  const handleToggleSaveCourse = async () => {
-    const targetCode = primaryCode || course.code;
-    if (!targetCode) return;
-    await toggle(targetCode);
-  };
 
   return (
     <div
@@ -107,6 +95,8 @@ export const CourseHandbookModal: FC<CourseHandbookModalProps> = ({
             <button
               type="button"
               onClick={handleToggleSaveCourse}
+              aria-pressed={isCourseSaved}
+              disabled={pending}
               aria-label={isCourseSaved ? 'Remove from saved courses' : 'Save course'}
               title={isCourseSaved ? 'Course Bookmarked' : 'Save this Course'}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer shadow-xs ${
