@@ -525,6 +525,10 @@
     "Vavuniya University of Sri Lanka": "வவுனியாப் பல்கலைக்கழகம்",
     "University of Colombo School of Computing (UCSC)": "கொழும்பு பல்கலைக்கழக கணினிக் கற்கைநிலையம் (UCSC)"
   },
+  "advisorReply": {
+    "more": "மேலும் பார்க்க",
+    "less": "சுருக்கிக் காட்டு"
+  },
   "authUi": {
     "k0": "முகப்புக்குத் திரும்புக",
     "k1": "உள்நுழைவுக்குத் திரும்புக",

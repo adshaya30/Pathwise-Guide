@@ -1,44 +1,84 @@
 'use client';
 
-import { Fragment, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface ChatMessageContentProps {
   content: string;
   className?: string;
 }
 
-export function ChatMessageContent({ content, className = '' }: ChatMessageContentProps) {
-  if (!content) return null;
+// Only split at a complete block. Never clip a score, condition or inline citation.
+function splitReply(content: string) {
+  const lines = content.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const marker = lines.indexOf('---');
+  if (marker > 0 && marker < lines.length - 1) {
+    return [lines.slice(0, marker), lines.slice(marker + 1)];
+  }
+  // Older conversations and models that skip the optional separator.
+  if (lines.length > 6 && content.length > 550) {
+    const boundary = lines.findIndex((line, i) => i >= 4 && /^(?:#{1,6}|[-*•]|\d+\.)\s+/.test(line));
+    if (boundary > 0) return [lines.slice(0, boundary), lines.slice(boundary)];
+  }
+  return [lines, []];
+}
 
-  const lines = content.split('\n');
+export function ChatMessageContent({ content, className = '' }: ChatMessageContentProps) {
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  if (!content) return null;
+  const [summary, details] = splitReply(content);
 
   return (
-    <div className={`whitespace-pre-line text-sm leading-relaxed ${className}`}>
-      {lines.map((line, i) => {
-        const trimmed = line.trim();
-
-        if (/^#{1,6}\s+/.test(trimmed)) {
-          return (
-            <div key={i} className="font-bold text-slate-900 mt-2 first:mt-0">
-              {renderInline(line.replace(/^#{1,6}\s+/, ''))}
-            </div>
-          );
-        }
-
-        let text = line;
-        if (/^[*\u2022\u00B7-]\s+/.test(trimmed)) {
-          text = line.replace(/^[*\u2022\u00B7-]\s+/, '• ');
-        }
-
-        return (
-          <Fragment key={i}>
-            {i > 0 ? '\n' : null}
-            {renderInline(text)}
-          </Fragment>
-        );
-      })}
+    <div className={`space-y-2 text-sm leading-relaxed wrap-anywhere ${className}`}>
+      <ReplyBlocks lines={summary} />
+      {details.length > 0 && (
+        <>
+          <div id={detailsId} hidden={!expanded} className="space-y-2">
+            <ReplyBlocks lines={details} />
+          </div>
+          <button
+            type="button"
+            className="rounded py-1 font-semibold text-(--pine) underline underline-offset-4"
+            aria-controls={detailsId}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(value => !value)}
+          >
+            {expanded ? t('advisorReply.less', 'Show less') : t('advisorReply.more', 'Show more')}
+          </button>
+        </>
+      )}
     </div>
   );
+}
+
+function ReplyBlocks({ lines }: { lines: string[] }) {
+  const blocks: ReactNode[] = [];
+  const bullet = /^[-*•·]\s+/;
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i];
+    if (bullet.test(line)) {
+      const start = i;
+      while (i < lines.length && bullet.test(lines[i])) i++;
+      blocks.push(
+        <ul key={start} className="list-disc space-y-1 pl-5 marker:text-(--pine)">
+          {lines.slice(start, i).map((item, n) => (
+            <li key={n}>{renderInline(item.replace(bullet, ''))}</li>
+          ))}
+        </ul>
+      );
+    } else {
+      const heading = /^#{1,6}\s+/;
+      blocks.push(
+        <p key={i} className={heading.test(line) ? 'font-bold text-(--pine)' : undefined}>
+          {renderInline(line.replace(heading, ''))}
+        </p>
+      );
+      i++;
+    }
+  }
+  return <>{blocks}</>;
 }
 
 function renderInline(text: string): ReactNode {
@@ -54,7 +94,7 @@ function renderInline(text: string): ReactNode {
     const token = match[0];
     const inner = token.startsWith('**') ? token.slice(2, -2) : token.slice(1, -1);
     nodes.push(
-      <strong key={nodes.length} className="font-bold text-slate-900">
+      <strong key={nodes.length} className="font-bold text-(--ink)">
         {renderInline(inner)}
       </strong>,
     );
