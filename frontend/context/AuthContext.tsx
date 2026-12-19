@@ -87,9 +87,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       queryClient.clear();
       setSessionExpired(false);
       setUser(data.user);
-      notify.success('Signed in successfully', {
-        description: `Welcome back, ${data.user.fullName || data.user.email}!`,
-      });
       return data;
     } finally {
       setIsLoading(false);

@@ -485,3 +485,51 @@ test('Before A/L keeps PathWise colours across dashboard, courses and university
     }
   }
 });
+
+test('Registration explains a conflict and offers only the two A/L stages', async ({ page }) => {
+  const user = { email: 'test@example.test', role: 'USER', id: '1' };
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/csrf')) return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } });
+    if (path.endsWith('/register') && route.request().postDataJSON().email === user.email)
+      return route.fulfill({ status: 409, json: { success: false, message: 'Unable to register this account' } });
+    if (path.endsWith('/me')) return route.fulfill({ status: 401, json: {} });
+    return route.fulfill({ json: { success: true, data: { user } } });
+  });
+  await page.goto('/register');
+  const form = page.locator('form');
+  await form.locator('input[type=text]').first().fill('Test Student');
+  const email = form.locator('input[type=email]');
+  await email.fill(user.email);
+  await form.locator('input[type=password]').first().fill('password');
+  await expect(form.locator('.grid-cols-4 > div').first()).toHaveCSS('background-color', 'rgb(0, 69, 46)');
+  for (const input of await form.locator('input[type=password]').all()) await input.fill('TestOnly123!');
+  const submit = form.locator('button[type=submit]');
+  await submit.click();
+  await expect(form.getByText(/This email is already in use/)).toBeVisible();
+  await expect(form.locator('a[href="/login"]')).toBeVisible();
+  await email.fill('new@example.test');
+  await submit.click();
+  for (let i = 0; i < 6; i++) await page.locator('#step2-otp-input-' + i).fill(String(i));
+  await submit.click();
+  await expect(form.getByText('Before A/L (O/L Completed)')).toBeVisible();
+  await expect(form.getByText('After A/L (A/L Completed)')).toBeVisible();
+  await expect(form.getByText("I'm still exploring")).toHaveCount(0);
+});
+
+test('Sign-in shows one success notification', async ({ page }) => {
+  const user = { email: 'test@example.test', role: 'USER', id: '1', emailVerified: true };
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/csrf')) return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } });
+    if (path.endsWith('/login')) return route.fulfill({ json: { success: true, data: { user } } });
+    if (path.endsWith('/me')) return route.fulfill({ status: 401, json: {} });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/login?redirect=/before-al');
+  await page.locator('input[type=email]').fill(user.email);
+  await page.locator('input[type=password]').fill('TestOnly123!');
+  await page.locator('button[type=submit]').click();
+  await expect(page.locator('.pw-before')).toBeVisible();
+  await expect(page.locator('[role=alert], [data-sonner-toast]')).toHaveCount(1);
+});

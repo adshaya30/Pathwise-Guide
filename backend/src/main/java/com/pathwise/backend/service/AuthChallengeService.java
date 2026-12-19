@@ -40,6 +40,33 @@ public class AuthChallengeService {
         this.mail = RestClient.builder().requestFactory(factory).baseUrl("https://api.brevo.com").build();
     }
 
+    static String verificationEmail(String heading, String code) {
+        return """
+            <!doctype html>
+            <html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+            <body style="margin:0;background:#fff3df;color:#05291f;font-family:Arial,sans-serif">
+            <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#fff3df">
+            <tr><td align="center" style="padding:24px 12px">
+            <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#fffbf0"
+                   style="max-width:520px;border:1px solid #d5d6b9;border-radius:16px;overflow:hidden">
+            <tr><td align="center" bgcolor="#00452e" style="padding:22px;border-bottom:4px solid #ffbd22">
+              <div style="font:bold 30px Georgia,serif;color:#fffbf0">PathWise</div>
+            </td></tr>
+            <tr><td style="padding:26px 22px;color:#05291f;font-size:16px;line-height:1.5">
+              <h1 style="margin:0 0 10px;font:bold 24px Georgia,serif;color:#00452e">%s</h1>
+              <p style="margin:0 0 20px">Enter this code in PathWise to continue.</p>
+              <div style="background:#fff0c7;border:1px solid #e6bb54;border-radius:12px;padding:16px 4px;text-align:center">
+                <strong style="display:block;color:#00452e;font-size:32px;line-height:1.3;letter-spacing:4px;white-space:nowrap">%s</strong>
+                <div style="font-size:14px;color:#435e50;margin-top:6px">Expires in 5 minutes</div>
+              </div>
+              <p style="margin:20px 0 4px;font-weight:bold">Never share this code with anyone.</p>
+              <p style="margin:0;color:#435e50;font-size:14px">If you didn’t request this code, you can ignore this email.</p>
+            </td></tr>
+            <tr><td align="center" style="border-top:1px solid #d5d6b9;padding:16px;color:#00452e;font-size:14px">The PathWise Team</td></tr>
+            </table></td></tr></table></body></html>
+            """.formatted(heading, code);
+    }
+
     private void requireSecret() {
         if (pepper.length() < 32) throw new IllegalStateException("OTP secret not configured");
     }
@@ -66,18 +93,7 @@ public class AuthChallengeService {
             case ADMIN_LOGIN -> "Confirm your admin sign-in";
             default -> "Verify your email address";
         };
-        String html = """
-            <!doctype html><html lang="en"><body style="margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a">
-            <table role="presentation" width="100%%" cellspacing="0" cellpadding="16"><tr><td align="center">
-            <table role="presentation" width="100%%" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden" cellspacing="0" cellpadding="24">
-            <tr><td style="background:#1b497d;color:white;text-align:center"><h1 style="margin:0">PathWise</h1><p>Your future starts here.</p></td></tr>
-            <tr><td><h2>%s</h2><p>Enter this verification code in PathWise to continue.</p>
-            <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:20px;text-align:center;border-radius:8px">
-            <p style="font-size:12px;color:#475569">YOUR VERIFICATION CODE</p><strong style="font-size:32px;letter-spacing:5px;color:#1b497d">%s</strong></div>
-            <p>This code expires in 5 minutes. Never share it with anyone.</p><p>If you did not request this code, you can ignore this email.</p><p>The PathWise Team</p></td></tr>
-            <tr><td style="background:#f8fafc;text-align:center;color:#64748b;font-size:12px">PathWise Guide | Educational Pathway Guidance</td></tr>
-            </table></td></tr></table></body></html>
-            """.formatted(heading, code);
+        String html = verificationEmail(heading, code);
         try {
             mail.post().uri("/v3/smtp/email")
                 .header("api-key", apiKey)

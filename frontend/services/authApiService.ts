@@ -26,6 +26,9 @@ export interface ApiResponse<T> {
 import { API_BASE_URL } from '@/lib/apiConfig';
 const AUTH_API_URL = `${API_BASE_URL}/auth`;
 let currentUser: UserDto | null = null;
+export class RegistrationConflictError extends Error {
+  constructor() { super('This email is already in use. Sign in or use a different email.'); }
+}
 export class AuthenticationError extends Error {
   readonly status = 401;
   constructor() { super('Your session has expired. Please log in again.'); }
@@ -71,6 +74,7 @@ async function post<T>(path: string, body: object): Promise<ApiResponse<T>> {
   const response = await sessionFetch(AUTH_API_URL + path, {
     method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
   });
+  if (path === '/register' && response.status === 409) throw new RegistrationConflictError();
   const result = await response.json().catch(() => ({success:false,message:'Request failed'}));
   if (!response.ok || !result.success) throw new Error(result.message || 'Request failed');
   return result;
