@@ -222,8 +222,28 @@
 @media(max-width:1199px) {
   .pw-steps { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .pw-home > header > div { flex-wrap:wrap; justify-content:space-between }
-  .pw-home header nav { order:3; width:100%; justify-content:center }
+  .pw-home header nav:not(#landing-menu) { order:3; width:100%; justify-content:center }
 
+}
+@media (max-width:1023px) {
+  .pw-home > header > div { flex-wrap:nowrap; gap:.25rem; min-height:60px }
+  .pw-home > header { border-bottom:1px solid #e9dabb; box-shadow:none }
+  .pw-home header .pw-language > div { right:0; left:auto; transform-origin:top right }
+  .pw-menu-toggle {
+    display:grid; place-items:center; width:44px; height:44px;
+    color:var(--pine); border-radius:.75rem; cursor:pointer;
+  }
+  .pw-menu-toggle[aria-expanded="true"] { background:#ffe3a0 }
+  #landing-menu {
+    position:absolute; top:100%; right:var(--pw-gutter); width:min(24rem, calc(100% - 2 * var(--pw-gutter)));
+    max-height:calc(100dvh - 5rem); overflow:auto; overscroll-behavior:contain;
+    padding:.85rem; background:#fffbf0; border:1px solid var(--line); border-radius:1rem;
+    box-shadow:0 10px 26px #05291f21; overflow-wrap:anywhere;
+  }
+  #landing-menu > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; margin-bottom:.6rem }
+  #landing-menu a { display:flex; align-items:center; min-height:44px; padding:.55rem; line-height:1.45 }
+  #landing-menu > div a { justify-content:center; text-align:center; border-radius:.65rem }
+  #landing-menu > a { border-top:1px solid #ece2cb }
 }
 @media(max-width:900px) {
   .pw-hero { display:flex; flex-direction:column }
@@ -239,11 +259,15 @@
   .pw-before header a[href="/after-al/results"] { font-size:.8rem }
 }
 @media(max-width:680px) {
-  .pw-home > header > div { gap:.4rem; justify-content:center }
-  .pw-home > header > div > div:last-child { flex-wrap:wrap; justify-content:center }
   .pw-home > header { position:relative }
-  .pw-hero-copy h1 { font-size:clamp(2rem,8.5vw,2.5rem) }
-  .pw-hero-copy > .pw-paths > button { flex:1; padding-inline:.5rem }
+  .pw-home header .pw-brand { font-size:clamp(1.2rem,5.6vw,1.45rem); gap:.35rem }
+  .pw-hero-copy { padding:1.5rem var(--pw-gutter) 1.25rem; overflow-wrap:anywhere }
+  .pw-hero-copy h1 { font-size:clamp(1.875rem,8.5vw,2.35rem); margin-bottom:.85rem; line-height:1.14 }
+  .pw-hero-copy > p { margin-bottom:1.15rem; line-height:1.5; text-wrap:pretty }
+  .pw-hero-copy > .pw-paths { align-items:stretch; gap:.65rem }
+  .pw-hero-copy > .pw-paths > button { flex:1 1 8rem; min-width:0; padding-inline:.45rem; line-height:1.4 }
+  .pw-home .pw-chat { width:50px; height:50px }
+  .pw-home .pw-chat .pw-roo { width:35px; height:28px }
   .pw-steps { grid-template-columns:1fr }
 
   .pw-before header > div { justify-content:space-between; gap:.4rem }
