@@ -653,6 +653,7 @@ test('Registration explains a conflict and offers only the two A/L stages', asyn
   await form.locator('input[type=text]').first().fill('Test Student');
   const email = form.locator('input[type=email]');
   await email.fill(user.email);
+  await expect(page.getByRole('button', { name: /google/i })).toHaveCount(0);
   await form.locator('input[type=password]').first().fill('password');
   await expect(form.locator('.grid-cols-4 > div').first()).toHaveCSS('background-color', 'rgb(0, 69, 46)');
   for (const input of await form.locator('input[type=password]').all()) await input.fill('TestOnly123!');
@@ -680,6 +681,7 @@ test('Sign-in shows one success notification', async ({ page }) => {
   });
   await page.goto('/login?redirect=/before-al');
   await page.locator('input[type=email]').fill(user.email);
+  await expect(page.getByRole('button', { name: /google/i })).toHaveCount(0);
   await page.locator('input[type=password]').fill('TestOnly123!');
   await page.locator('button[type=submit]').click();
   await expect(page.locator('.pw-before')).toBeVisible();
