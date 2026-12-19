@@ -103,6 +103,8 @@
     "courseQuestion": "Which courses am I eligible for?",
     "exploreSubjects": "Explore Subjects",
     "aiLanguages": "Ask about UGC rules in English, Tamil or Sinhala.",
+    "cutoffSelectSubject": "Select a subject",
+    "cutoffSubjectHint": "Choose three different subjects from your A/L stream.",
     "cutoffHint": "Select your district and A/L stream, then enter your Z-Score.",
     "cutoffScoreError": "Enter a number with up to four decimal places.",
     "footerExplore": "Explore",

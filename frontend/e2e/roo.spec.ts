@@ -45,6 +45,10 @@ for (const width of [375, 768, 1024, 1440]) {
         await expect(filters).toHaveCount(2);
         await filters.nth(1).selectOption({ index: 1 });
         await expect(hint).toBeVisible();
+        await expect(filters).toHaveCount(5);
+        await filters.nth(2).selectOption('Combined Mathematics');
+        await filters.nth(3).selectOption('Physics');
+        await filters.nth(4).selectOption('Chemistry');
         await page.locator('#cutoff-explorer input').fill('1.7453');
         await expect(hint).toBeHidden();
         await filters.nth(0).selectOption({ index: 0 });
@@ -537,7 +541,7 @@ test('Sign-in shows one success notification', async ({ page }) => {
   await expect(page.locator('[role=alert], [data-sonner-toast]')).toHaveCount(1);
 });
 
-test('Cut-offs use all three inputs and one intake with the A/L dashboard streams', async ({ page }) => {
+test('Cut-offs require three distinct stream subjects and reset them on stream changes', async ({ page }) => {
   const base = { academicYear: '2025/26', district: 'JAFFNA', university: 'University of Colombo',
     degree: 'Software Engineering', streamName: 'Physical Science Stream', zScore: 1.2 };
   await page.route('**/backend-api/**', route => {
@@ -562,10 +566,24 @@ test('Cut-offs use all three inputs and one intake with the A/L dashboard stream
   await expect(score).toHaveAttribute('aria-invalid', 'true');
   await expect(section.locator('table')).toHaveCount(0);
   await score.fill('1.2000');
+  const subjects = section.locator('select').filter({has: page.locator('option[value="Physics"]')});
+  await expect(subjects).toHaveCount(3);
+  await expect(subjects.first().locator('option[value="Biology"]')).toHaveCount(0);
+  await subjects.nth(0).selectOption('Combined Mathematics');
+  await expect(subjects.nth(1).locator('option[value="Combined Mathematics"]')).toBeDisabled();
+  await subjects.nth(1).selectOption('Physics');
+  await expect(section.locator('.pw-cutoff-hint')).toBeVisible();
+  await expect(section.locator('table')).toHaveCount(0);
+  await subjects.nth(2).selectOption('Chemistry');
   await expect(section.locator('tbody tr')).toHaveCount(2);
   await expect(section.getByText('Meets cut-off', {exact:true})).toHaveCount(1);
   await expect(section.getByText('Below Cut-off', {exact:true})).toHaveCount(1);
   await stream.selectOption('Other Stream');
+  await expect(section.locator('table')).toHaveCount(0);
+  for (let i = 0; i < 3; i++) await expect(subjects.nth(i)).toHaveValue('');
+  await subjects.nth(0).selectOption('Biology');
+  await subjects.nth(1).selectOption('Economics');
+  await subjects.nth(2).selectOption('Geography');
   await score.fill('0');
   await expect(section.locator('tbody tr')).toHaveCount(1);
   await expect(section.getByText('Meets cut-off', {exact:true})).toBeVisible();

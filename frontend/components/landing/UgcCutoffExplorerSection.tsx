@@ -10,8 +10,8 @@ import { SelectField } from '@/components/SelectField';
 import { Pagination } from '@/components/Pagination';
 import { SRI_LANKA_DISTRICTS } from '@/constants/districts';
 import { formatUniversityName, formatDegreeName } from '@/constants/universities';
-import { AL_RESULTS_STREAMS, getStreamForDegree } from '@/constants/streams';
-import { getDistrictTranslation, getStreamTranslation } from '@/utils/translationHelpers';
+import { AL_RESULTS_STREAMS, ALL_AL_SUBJECTS, STREAM_SUBJECTS_MAP, getStreamForDegree } from '@/constants/streams';
+import { getDistrictTranslation, getStreamTranslation, getSubjectTranslation } from '@/utils/translationHelpers';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -29,6 +29,12 @@ export const UgcCutoffExplorerSection: FC = () => {
   const { t } = useTranslation();
   const [selectedDistrict, setSelectedDistrict] = useState<string>('');
   const [selectedStream, setSelectedStream] = useState<string>('');
+  const [subjects, setSubjects] = useState(['', '', '']);
+  const availableSubjects = selectedStream === 'Other Stream'
+    ? ALL_AL_SUBJECTS
+    : STREAM_SUBJECTS_MAP[selectedStream] ?? [];
+  const validSubjects = new Set(subjects).size === 3
+    && subjects.every(subject => availableSubjects.includes(subject));
   const [userZScore, setUserZScore] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
 
@@ -37,7 +43,7 @@ export const UgcCutoffExplorerSection: FC = () => {
 
   const parsedUserZ = Number(userZScore);
   const validScore = /^-?(?:\d+(?:\.\d{1,4})?|\.\d{1,4})$/.test(userZScore) && Number.isFinite(parsedUserZ);
-  const isSelectionComplete = validScore && SRI_LANKA_DISTRICTS.some(d => d === selectedDistrict)
+  const isSelectionComplete = validSubjects && validScore && SRI_LANKA_DISTRICTS.some(d => d === selectedDistrict)
     && AL_RESULTS_STREAMS.some(s => s === selectedStream);
   const [failed, setFailed] = useState(false);
 
@@ -62,7 +68,7 @@ export const UgcCutoffExplorerSection: FC = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedDistrict, selectedStream, userZScore]);
+  }, [selectedDistrict, selectedStream, subjects, userZScore]);
 
   const { filteredCutoffs, year } = useMemo(() => {
     const published = cutoffs.filter(item =>
@@ -112,7 +118,10 @@ export const UgcCutoffExplorerSection: FC = () => {
             label="A/L Stream *"
             aria-label="A/L Stream *"
             value={selectedStream}
-            onChange={(e) => setSelectedStream(e.target.value)}
+            onChange={(e) => {
+              setSelectedStream(e.target.value);
+              setSubjects(['', '', '']);
+            }}
             required
             options={[{ value: '', label: t('results.selectStream', 'Select stream') },
               ...AL_RESULTS_STREAMS.map(value => ({ value, label: getStreamTranslation(value, t) }))]}
@@ -129,10 +138,36 @@ export const UgcCutoffExplorerSection: FC = () => {
             aria-invalid={!!userZScore && !validScore}
             placeholder="e.g. 1.7453"
           />
+
+          {selectedStream && subjects.map((subject, index) => {
+            const label = t(`results.subject${index + 1}`);
+            return (
+              <SelectField
+                key={index}
+                label={`${label} *`}
+                aria-label={label}
+                required
+                value={subject}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setSubjects(previous => previous.map((old, i) => i === index ? value : old));
+                }}
+              >
+                <option value="">{t('landing.cutoffSelectSubject')}</option>
+                {availableSubjects.map(name => (
+                  <option key={name} value={name} disabled={subject !== name && subjects.includes(name)}>
+                    {getSubjectTranslation(name, t)}
+                  </option>
+                ))}
+              </SelectField>
+            );
+          })}
         </div>
         {!isSelectionComplete && (
           <div className="pw-cutoff-hint">
-            <p>{t('landing.cutoffHint')}</p>
+            <p aria-live="polite">{selectedStream && !validSubjects
+              ? t('landing.cutoffSubjectHint')
+              : t('landing.cutoffHint')}</p>
           </div>
         )}
       </div>
