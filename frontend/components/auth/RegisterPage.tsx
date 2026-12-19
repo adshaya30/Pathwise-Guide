@@ -3,11 +3,11 @@ import { AuthLayout } from './AuthLayout';
 import { useTranslation } from 'react-i18next';
 
 import React, { useState, useEffect } from 'react';
-import { User, Mail, Lock, ArrowLeft, AlignLeft, CheckCircle2, Check, Loader2, Compass, ShieldCheck, RotateCcw } from 'lucide-react';
+import { User, Mail, Lock, ArrowLeft, AlignLeft, CheckCircle2, Check, Loader2, ShieldCheck, RotateCcw } from 'lucide-react';
 import { Link, useNavigate, useLocation } from '@/lib/routerCompat';
 import { InputField } from '@/components/InputField';
 import { PasswordStrengthIndicator } from '@/components/auth/PasswordStrengthIndicator';
-import { authApiService } from '@/services/authApiService';
+import { authApiService, RegistrationConflictError } from '@/services/authApiService';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
@@ -45,7 +45,8 @@ export function RegisterPage() {
   const [canResend, setCanResend] = useState(false);
 
   // Step 3 State: Education Stage
-  const [educationStage, setEducationStage] = useState<'ol' | 'al' | 'exploring'>(() => {
+  const [conflictEmail, setConflictEmail] = useState<string | null>(null);
+  const [educationStage, setEducationStage] = useState<'ol' | 'al'>(() => {
     if (redirectQuery?.includes('/after-al')) return 'al';
     return 'ol';
   });
@@ -98,6 +99,7 @@ export function RegisterPage() {
   // Handle Step 1 Submission -> Register and move to Step 2
   const handleStep1Submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setConflictEmail(null);
     if (!validateStep1()) return;
 
     try {
@@ -118,11 +120,10 @@ export function RegisterPage() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Registration failed. Please try again.';
       
-      // Notification Strategy: "Email already registered" -> Inline error on Email field
-      if (msg.toLowerCase().includes('already exists') || msg.toLowerCase().includes('already registered')) {
-        setFieldErrors({ email: 'This email is already registered. Please log in or use another email.' });
+      if (err instanceof RegistrationConflictError) {
+        setConflictEmail(email);
+        setFieldErrors({ email: err.message });
       } else {
-        // Notification Strategy: "Registration API/server failure" -> Snackbar
         toast.error(msg);
       }
     } finally {
@@ -168,11 +169,7 @@ export function RegisterPage() {
       setIsLoading(true);
       setOtpError(null);
 
-      // Verify OTP and establish authenticated session
       await verifyOtp(email, fullOtp, 'EMAIL_VERIFICATION');
-
-      // Notification Strategy: Registration successful -> Snackbar
-      toast.success('Email verified successfully!');
 
       // Move to Step 3: Education Stage
       setStep(3);
@@ -190,7 +187,6 @@ export function RegisterPage() {
     try {
       setOtpError(null);
       await resendOtp(email, 'EMAIL_VERIFICATION');
-      toast.info('A fresh 6-digit code has been sent to your email.');
       setCountdown(60);
       setCanResend(false);
     } catch (err: unknown) {
@@ -294,6 +290,7 @@ export function RegisterPage() {
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => {
+                  setConflictEmail(null);
                   setEmail(e.target.value);
                   if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: undefined });
                 }}
@@ -301,6 +298,12 @@ export function RegisterPage() {
                 error={fieldErrors.email}
                 required
               />
+              {conflictEmail === email && (
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-(--pine)">
+                  <Link to="/login" className="underline underline-offset-4">Sign in</Link>
+                  <Link to="/forgot-password" className="underline underline-offset-4">Forgot password?</Link>
+                </div>
+              )}
 
               <div className="flex flex-col gap-1.5">
                 <InputField
@@ -589,43 +592,6 @@ export function RegisterPage() {
                 </div>
               </div>
 
-              {/* Option 3: I'm still exploring */}
-              <div
-                onClick={() => setEducationStage('exploring')}
-                className={`p-4 md:p-5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
-                  educationStage === 'exploring'
-                    ? 'border-deep-blue bg-emerald-50/30 ring-1 ring-deep-blue shadow-xs'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                    <Compass size={22} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-text-main leading-tight mb-0.5">
-                      I'm still exploring
-                    </h3>
-                    <p className="text-xs md:text-sm text-secondary leading-snug">
-                      Browse freely — we'll help you figure out what's next
-                    </p>
-                  </div>
-                </div>
-
-                <div className="shrink-0 flex items-center justify-center">
-                  <div
-                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
-                      educationStage === 'exploring'
-                        ? 'border-deep-blue'
-                        : 'border-slate-300'
-                    }`}
-                  >
-                    {educationStage === 'exploring' && (
-                      <div className="w-2.5 h-2.5 rounded-full bg-deep-blue" />
-                    )}
-                  </div>
-                </div>
-              </div>
             </div>
 
             <button
@@ -662,9 +628,7 @@ export function RegisterPage() {
               <strong className="text-text-main font-semibold">
                 {educationStage === 'ol'
                   ? 'O/L → A/L subject exploration'
-                  : educationStage === 'al'
-                  ? 'A/L university eligibility'
-                  : 'career pathway exploration'}
+                  : 'A/L university eligibility'}
               </strong>
               .
             </p>
@@ -681,7 +645,7 @@ export function RegisterPage() {
               <div className="flex justify-between items-center text-sm">
                 <span className="text-secondary font-medium">Stage</span>
                 <span className="text-deep-blue font-semibold">
-                  {educationStage === 'ol' ? 'O/L Complete' : educationStage === 'al' ? 'A/L Complete' : 'Exploring Pathways'}
+                  {educationStage === 'ol' ? 'O/L Complete' : 'A/L Complete'}
                 </span>
               </div>
             </div>
