@@ -1,5 +1,8 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
+import { getCourseTranslation, getUniversityTranslation } from '@/utils/translationHelpers';
+
 import { useMemo, type FC } from 'react';
 import { useNavigate } from '@/lib/routerCompat';
 import { Bookmark, BookOpen, GraduationCap, ArrowRight } from 'lucide-react';
@@ -12,6 +15,7 @@ import { useSavedCourses } from '@/hooks/useSavedCourses';
 import { formatZScoreDiff } from '@/utils/eligibilityUtils';
 
 export const SavedCoursesPage: FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { courses, counts, hasResult, isLoading } = useStudentEligibility();
   const { savedCodes, savedCount, isLoading: savedLoading } = useSavedCourses();
@@ -59,12 +63,8 @@ export const SavedCoursesPage: FC = () => {
               <GraduationCap className="w-8 h-8" />
             </div>
             <div className="max-w-md mx-auto">
-              <h2 className="text-xl font-bold text-slate-900 font-heading">Enter Your A/L Results First</h2>
-              <p className="text-sm text-slate-500 mt-2 leading-relaxed">
-                Save your stream, district, and Z-Score in the{' '}
-                <strong className="text-slate-700">My A/L Results</strong> page, then bookmark courses you are
-                interested in.
-              </p>
+              <h2 className="text-xl font-bold text-slate-900 font-heading">{t('nav.myResults')}</h2>
+              <p className="text-sm text-slate-500 mt-2 leading-relaxed">{t('portal.start')}</p>
             </div>
             <div className="pt-2">
               <button
@@ -72,7 +72,7 @@ export const SavedCoursesPage: FC = () => {
                 onClick={() => navigate('/after-al/results')}
                 className="inline-flex items-center gap-2 px-6 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
               >
-                <span>Go to My A/L Results</span>
+                <span>{t('portal.go')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -83,12 +83,12 @@ export const SavedCoursesPage: FC = () => {
               <Bookmark className="w-7 h-7" />
             </div>
             <h3 className="text-base font-bold text-slate-800">
-              {savedCount > 0 ? 'No Matching Saved Courses' : 'No Saved Courses Yet'}
+              {savedCount > 0 ? t('portal.match') : t('saved.noSavedCourses')}
             </h3>
             <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
               {savedCount > 0
-                ? 'None of your saved courses appear in your current eligibility results.'
-                : 'Tap the bookmark icon on any degree in University Courses or Check Eligibility to save it here for later.'}
+                ? t('portal.savedMissing')
+                : t('portal.bookmark')}
             </p>
             <button
               type="button"
@@ -96,14 +96,14 @@ export const SavedCoursesPage: FC = () => {
               className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
             >
               <BookOpen className="w-4 h-4" />
-              Browse University Courses
+              {t('portal.browse')}
             </button>
           </div>
         ) : (
           <>
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-slate-600">
-                {savedItems.length} of {counts.all} evaluated courses saved
+                {t('portal.savedTotal', { saved: savedItems.length, total: counts.all })}
               </p>
             </div>
 
@@ -120,7 +120,7 @@ export const SavedCoursesPage: FC = () => {
                         style={{ backgroundColor: getDotColor(item.status) }}
                       />
                       <h3 className="font-extrabold text-slate-900 text-base leading-snug font-heading group-hover:text-(--pine) transition-colors">
-                        {item.courseName} <span className="font-normal text-slate-400">—</span> {item.university}
+                        {getCourseTranslation(item.courseName, t)} <span className="font-normal text-slate-400">—</span> {getUniversityTranslation(item.university, t)}
                       </h3>
                     </div>
 
@@ -130,7 +130,7 @@ export const SavedCoursesPage: FC = () => {
                   <div className="pl-5 lg:pl-0 shrink-0 flex items-center gap-4">
                     <div className="w-28 text-right shrink-0">
                       <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                        Cutoff Z-Score
+                        {t('eligibility.cutoffZScore')}
                       </div>
                       <div className="text-sm md:text-base font-bold text-slate-900 tabular-nums leading-tight">
                         {item.cutoff.toFixed(4)}

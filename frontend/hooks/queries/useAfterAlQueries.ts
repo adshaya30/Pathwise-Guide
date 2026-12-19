@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   afterAlApiService,
@@ -40,9 +41,9 @@ export function useStudentLatestResults(enabled = true) {
   });
 }
 
-export async function fetchStudentCatalog(latestResult: AlResultResponse): Promise<StudentCatalogData> {
+export async function fetchStudentCatalog(latestResult: AlResultResponse, language?: string): Promise<StudentCatalogData> {
   try {
-    const universitiesResponse = await afterAlApiService.getUniversities({ filter: 'all' });
+    const universitiesResponse = await afterAlApiService.getUniversities({ filter: 'all', language });
     const summary = universitiesResponse.summary ?? null;
     const groupedCourses = (universitiesResponse.universities ?? []).flatMap((uni) => uni.courses ?? []);
     const courses = mapApiCoursesToEvaluated(groupedCourses, latestResult);
@@ -87,9 +88,8 @@ export function useStudentCatalog(latestResult: AlResultResponse | null) {
     latestResult.district
   );
 
-  const lang = typeof window !== 'undefined'
-    ? localStorage.getItem('pathwise_language') || 'en'
-    : 'en';
+  const { i18n } = useTranslation();
+  const lang = i18n.language;
 
   const studentKey = hasValidResult && latestResult
     ? `${latestResult.id}_${latestResult.updatedAt || latestResult.createdAt}_${latestResult.zScore}_${latestResult.district}_${lang}`
@@ -97,13 +97,12 @@ export function useStudentCatalog(latestResult: AlResultResponse | null) {
 
   return useQuery<StudentCatalogData>({
     queryKey: [...studentQueryKeys.catalog(studentKey), lang],
-    queryFn: () => fetchStudentCatalog(latestResult!),
+    queryFn: () => fetchStudentCatalog(latestResult!, lang),
     enabled: hasValidResult,
     staleTime: DEFAULT_STALE_TIME,
     gcTime: DEFAULT_GC_TIME,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
-    placeholderData: (previousData) => previousData,
   });
 }
 
@@ -111,15 +110,15 @@ export function useStudentCutoffMarks(
   params?: { academicYear?: string; district?: string; search?: string },
   enabled = true
 ) {
+  const { i18n } = useTranslation();
   return useQuery<CutoffItem[]>({
-    queryKey: studentQueryKeys.cutoffs(params ?? {}),
+    queryKey: [...studentQueryKeys.cutoffs(params ?? {}), i18n.language],
     queryFn: () => afterAlApiService.getCutoffMarks(params),
     enabled,
     staleTime: DEFAULT_STALE_TIME,
     gcTime: DEFAULT_GC_TIME,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
-    placeholderData: (previousData) => previousData,
   });
 }
 
@@ -134,8 +133,9 @@ export function useCutoffFilters(enabled = true) {
 }
 
 export function useCourseDetail(uniCode: string | null | undefined, enabled = true) {
+  const { i18n } = useTranslation();
   return useQuery({
-    queryKey: studentQueryKeys.courseDetail(uniCode || 'none'),
+    queryKey: [...studentQueryKeys.courseDetail(uniCode || 'none'), i18n.language],
     queryFn: () => afterAlApiService.getCourseDetail(uniCode!),
     enabled: Boolean(uniCode) && enabled,
     staleTime: 15 * 60 * 1000,

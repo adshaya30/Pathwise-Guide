@@ -329,16 +329,17 @@ export const afterAlApiService = {
   },
 
   async getUniversities(params?: {
+    language?: string;
     filter?: EligibleCourseFilter;
     search?: string;
   }): Promise<AfterAlUniversitiesResponse> {
-    const query = new URLSearchParams({ language: getLanguage() });
+    const query = new URLSearchParams({ language: params?.language ?? getLanguage() });
     if (params?.filter) query.set('filter', params.filter);
     if (params?.search) query.set('search', params.search);
 
     const response = await sessionFetch(`${API_BASE_URL}/after-al/universities?${query.toString()}`, {
       method: 'GET',
-      headers: getHeaders(),
+      headers: { ...getHeaders(), 'Accept-Language': params?.language ?? getLanguage() },
     });
 
     if (!response.ok) {

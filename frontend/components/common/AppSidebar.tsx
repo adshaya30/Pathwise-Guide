@@ -123,6 +123,8 @@ export const AppSidebar: FC<AppSidebarProps> = ({
       'Streams & Subjects': 'nav.streamsAndSubjects',
       'Courses & Degrees': 'nav.coursesAndDegrees',
       'Universities': 'nav.universities',
+      'Interest': 'portal.interest',
+      'Course': 'portal.course',
       'Subject Interests': 'nav.interests',
       'Possible Pathways': 'nav.pathways',
     };
@@ -499,7 +501,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
                     onClick={(e) => handleItemClick(e, item)}
 
-                    title={collapsed ? item.name : undefined}
+                    title={collapsed ? getNavLabel(item.name) : undefined}
 
                     className={({ isActive }) =>
 

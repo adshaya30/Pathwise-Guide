@@ -1,5 +1,8 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
+import { getCourseTranslation, getUniversityTranslation } from '@/utils/translationHelpers';
+
 import { useState, useEffect, useMemo, type FC } from 'react';
 import { useNavigate, useSearchParams } from '@/lib/routerCompat';
 import { Plus, X, Search, GraduationCap, ArrowRight, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
@@ -83,6 +86,7 @@ function limitSelectedCourses(courses: CourseComparisonItem[]): CourseComparison
 export type { CourseComparisonItem };
 
 export const CompareCoursesPage: FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { result, courses, hasResult, isLoading } = useStudentEligibility();
@@ -167,7 +171,7 @@ export const CompareCoursesPage: FC = () => {
     if (selectedCourses.length >= 4) return;
     const courseKey = (course.uniCode || `${course.courseName}|${course.university}`).trim().toLowerCase();
     const isAlreadySelected = selectedCourses.some(
-      (c) => (c.uniCode || `${c.courseName}|${c.university}`).trim().toLowerCase() === courseKey || c.id === course.id
+      (c) => (c.uniCode || `${getCourseTranslation(c.courseName, t)}|${c.university}`).trim().toLowerCase() === courseKey || c.id === course.id
     );
     if (isAlreadySelected) return;
 
@@ -291,12 +295,8 @@ export const CompareCoursesPage: FC = () => {
             </div>
             <div className="max-w-md mx-auto">
               <h2 className="text-xl font-bold text-slate-900 font-heading">
-                Enter Your A/L Results to Compare Courses
-              </h2>
-              <p className="text-sm text-slate-500 mt-2 leading-relaxed">
-                Please enter your A/L stream, district, and Z-Score in the{' '}
-                <strong className="text-slate-700">My A/L Results</strong> page to compare degrees against your profile.
-              </p>
+                {t('nav.myResults')}</h2>
+              <p className="text-sm text-slate-500 mt-2 leading-relaxed">{t('portal.start')}</p>
             </div>
             <div className="pt-2">
               <button
@@ -304,7 +304,7 @@ export const CompareCoursesPage: FC = () => {
                 onClick={() => navigate('/after-al/results')}
                 className="inline-flex items-center gap-2 px-6 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
               >
-                <span>Go to My A/L Results</span>
+                <span>{t('portal.go')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -316,12 +316,12 @@ export const CompareCoursesPage: FC = () => {
                 <thead>
                   <tr className="border-b border-slate-100 bg-slate-50/60">
                     <th className="py-6 px-6 text-xs font-bold uppercase tracking-wider text-slate-900 w-52 min-w-[180px]">
-                      ATTRIBUTE
+                      {t('portal.attribute')}
                     </th>
                     {selectedCourses.map((course) => (
                       <th key={course.id} className="py-6 px-6 text-base font-bold text-slate-900 min-w-[220px] relative font-heading">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate">{formatDegreeName(course.courseName)}</span>
+                          <span className="truncate">{getCourseTranslation(formatDegreeName(course.courseName), t)}</span>
                           {selectedCourses.length > 1 && (
                             <button
                               type="button"
@@ -344,7 +344,7 @@ export const CompareCoursesPage: FC = () => {
                           className="py-2.5 px-4 border border-(--pine) bg-(--pine) text-white hover:bg-(--ink) rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-sm font-bold"
                         >
                           <Plus className="w-4 h-4" />
-                          <span>Add Course</span>
+                          <span>{t('portal.add')}</span>
                         </button>
                       </th>
                     )}
@@ -355,11 +355,11 @@ export const CompareCoursesPage: FC = () => {
                   {/* UNIVERSITY */}
                   <tr className="hover:bg-slate-50/40 transition-colors">
                     <td className="py-5 px-6 font-bold text-xs text-slate-800 uppercase tracking-wider">
-                      UNIVERSITY
+                      {t('portal.university')}
                     </td>
                     {selectedCourses.map((course) => (
                       <td key={course.id} className="py-5 px-6 text-slate-800 font-medium">
-                        {formatUniversityName(course.university) || course.university}
+                        {getUniversityTranslation(formatUniversityName(course.university) || course.university, t)}
                       </td>
                     ))}
                     {selectedCourses.length < 4 && <td />}
@@ -368,7 +368,7 @@ export const CompareCoursesPage: FC = () => {
                   {/* DURATION */}
                   <tr className="hover:bg-slate-50/40 transition-colors">
                     <td className="py-5 px-6 font-bold text-xs text-slate-800 uppercase tracking-wider">
-                      DURATION
+                      {t('courses.duration')}
                     </td>
                     {selectedCourses.map((course) => (
                       <td key={course.id} className="py-5 px-6 text-slate-700 font-normal">
@@ -381,7 +381,7 @@ export const CompareCoursesPage: FC = () => {
                   {/* MINIMUM ELIGIBILITY */}
                   <tr className="hover:bg-slate-50/40 transition-colors">
                     <td className="py-5 px-6 font-bold text-xs text-slate-800 uppercase tracking-wider">
-                      MINIMUM ELIGIBILITY
+                      {t('portal.minimum')}
                     </td>
                     {selectedCourses.map((course) => {
                       const alPrereq = course.alPrerequisites || course.requiredGrades || '3 passes in relevant stream';
@@ -398,7 +398,7 @@ export const CompareCoursesPage: FC = () => {
                   {/* O/L REQUIREMENT */}
                   <tr className="hover:bg-slate-50/40 transition-colors">
                     <td className="py-5 px-6 font-bold text-xs text-slate-800 uppercase tracking-wider">
-                      O/L REQUIREMENT
+                      {t('portal.ol')}
                     </td>
                     {selectedCourses.map((course) => {
                       const ol = course.olRequirementsSummary || (course.olRequirements && !course.olRequirements.toLowerCase().includes('no published') && !course.olRequirements.toLowerCase().includes('none') ? course.olRequirements : null);
@@ -410,7 +410,7 @@ export const CompareCoursesPage: FC = () => {
                               {ol}
                             </span>
                           ) : (
-                            <span className="text-slate-400 font-normal text-sm">None required</span>
+                            <span className="text-slate-400 font-normal text-sm">{t('portal.none')}</span>
                           )}
                         </td>
                       );
@@ -421,17 +421,17 @@ export const CompareCoursesPage: FC = () => {
                   {/* APTITUDE TEST */}
                   <tr className="hover:bg-slate-50/40 transition-colors">
                     <td className="py-5 px-6 font-bold text-xs text-slate-800 uppercase tracking-wider">
-                      APTITUDE TEST
+                      {t('portal.test')}
                     </td>
                     {selectedCourses.map((course) => (
                       <td key={course.id} className="py-5 px-6">
                         {course.hasAptitudeTest ? (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                            Yes, Required
+                            {t('portal.required')}
                           </span>
                         ) : (
-                          <span className="text-slate-400 font-normal text-sm">None required</span>
+                          <span className="text-slate-400 font-normal text-sm">{t('portal.none')}</span>
                         )}
                       </td>
                     ))}
@@ -441,7 +441,7 @@ export const CompareCoursesPage: FC = () => {
                   {/* PROPOSED INTAKE */}
                   <tr className="hover:bg-slate-50/40 transition-colors">
                     <td className="py-5 px-6 font-bold text-xs text-slate-800 uppercase tracking-wider">
-                      PROPOSED INTAKE
+                      {t('eligibility.intake')}
                     </td>
                     {selectedCourses.map((course) => (
                       <td key={course.id} className="py-5 px-6 text-slate-800 font-medium">
@@ -469,26 +469,26 @@ export const CompareCoursesPage: FC = () => {
                   {/* ELIGIBILITY */}
                   <tr className="hover:bg-slate-50/40 transition-colors">
                     <td className="py-5 px-6 font-bold text-xs text-slate-800 uppercase tracking-wider">
-                      ELIGIBILITY
+                      {t('portal.status')}
                     </td>
                     {selectedCourses.map((course) => (
                       <td key={course.id} className="py-5 px-6">
                         {course.status === 'Eligible' && (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            Eligible
+                            {t('eligibility.eligibleTag')}
                           </span>
                         )}
                         {course.status === 'Needs review' && (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                            Needs Aptitude
+                            {t('eligibility.needsAptitudeTag')}
                           </span>
                         )}
                         {course.status === 'Not eligible' && (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80">
                             <XCircle className="w-3.5 h-3.5 text-rose-500" />
-                            Not eligible
+                            {t('eligibility.notEligibleTag')}
                           </span>
                         )}
                       </td>
@@ -506,7 +506,7 @@ export const CompareCoursesPage: FC = () => {
             <div className="bg-[#fffdf6] rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-100">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold text-slate-900">Select Degree Program to Compare</h3>
+                  <h3 className="text-base font-bold text-slate-900">{t('portal.select')}</h3>
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                     {selectedCourses.length}/4
                   </span>
@@ -526,7 +526,7 @@ export const CompareCoursesPage: FC = () => {
                   type="text"
                   value={courseSearchQuery}
                   onChange={(e) => setCourseSearchQuery(e.target.value)}
-                  placeholder="Search by degree name, uni-code (e.g. 026G), or university..."
+                  placeholder={t('courses.searchPlaceholder')}
                   className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-(--pine)/20 focus:border-(--pine)"
                 />
                 {courseSearchQuery && (
@@ -542,7 +542,7 @@ export const CompareCoursesPage: FC = () => {
 
               <div className="max-h-72 overflow-y-auto space-y-2 pr-1 divide-y divide-slate-100">
                 {unselectedCourses.length === 0 ? (
-                  <p className="text-xs text-slate-400 text-center py-6">No matching courses available.</p>
+                  <p className="text-xs text-slate-400 text-center py-6">{t('portal.match')}</p>
                 ) : (
                   unselectedCourses.map((c) => (
                     <div
@@ -553,12 +553,12 @@ export const CompareCoursesPage: FC = () => {
                       <div>
                         <h4 className="text-xs font-bold text-slate-900">{c.courseName}</h4>
                         <p className="text-xs text-slate-400">
-                          {c.university} · {c.uniCode}
+                          {getUniversityTranslation(c.university, t)} · {c.uniCode}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
                         <span className="text-xs tabular-nums font-bold text-slate-700">{c.cutoff.toFixed(4)}</span>
-                        <div className="text-xs text-slate-400">Cutoff</div>
+                        <div className="text-xs text-slate-400">{t('eligibility.cutoffZScore')}</div>
                       </div>
                     </div>
                   ))

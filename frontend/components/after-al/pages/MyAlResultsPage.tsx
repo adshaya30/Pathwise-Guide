@@ -267,6 +267,8 @@ export const MyAlResultsPage: FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                 <div className="md:col-span-8">
                   <SearchableSelectField
+                    optionLabel={option => getSubjectTranslation(option, t)}
+                    emptyLabel={t('common.noResults')}
                     label={`${t('results.subject1', 'Subject 1')} *`}
                     value={subject1}
                     options={availableSubjects1}
@@ -292,6 +294,8 @@ export const MyAlResultsPage: FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                 <div className="md:col-span-8">
                   <SearchableSelectField
+                    optionLabel={option => getSubjectTranslation(option, t)}
+                    emptyLabel={t('common.noResults')}
                     label={`${t('results.subject2', 'Subject 2')} *`}
                     value={subject2}
                     options={availableSubjects2}
@@ -317,6 +321,8 @@ export const MyAlResultsPage: FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                 <div className="md:col-span-8">
                   <SearchableSelectField
+                    optionLabel={option => getSubjectTranslation(option, t)}
+                    emptyLabel={t('common.noResults')}
                     label={`${t('results.subject3', 'Subject 3')} *`}
                     value={subject3}
                     options={availableSubjects3}
@@ -350,7 +356,7 @@ export const MyAlResultsPage: FC = () => {
                 {gradeOptions.map((g) => (
                   <option key={g} value={g} className="text-slate-900">{g}</option>
                 ))}
-                <option value="Not Taken" className="text-slate-900">Not Taken</option>
+                <option value="Not Taken" className="text-slate-900">{t('portal.notTaken')}</option>
               </SelectField>
 
               <InputField
@@ -382,7 +388,7 @@ export const MyAlResultsPage: FC = () => {
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                   {t('results.olRequirements', 'G.C.E (O/L) Requirements')}
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">Used for verifying specific university degree entry criteria</p>
+                <p className="text-xs text-slate-400 mt-0.5">{t('portal.criteria')}</p>
               </div>
             </div>
 
@@ -436,7 +442,7 @@ export const MyAlResultsPage: FC = () => {
           {/* Last Updated Timestamp */}
           {lastUpdatedTime && (
             <div className="text-xs text-slate-400 font-medium">
-              Last updated: {lastUpdatedTime}
+              {t('portal.updated')}: {lastUpdatedTime}
             </div>
           )}
 
@@ -450,7 +456,7 @@ export const MyAlResultsPage: FC = () => {
               {isSaving ? (
                 <>
                   <RotateCcw className="w-4 h-4 animate-spin" />
-                  <span>Saving & Updating Eligibility...</span>
+                  <span>{t('portal.saving')}</span>
                 </>
               ) : (
                 <>
