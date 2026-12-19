@@ -5,9 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, Link } from '@/lib/routerCompat';
 import { Compass, BookOpen, GraduationCap, Landmark, Bookmark, ArrowLeft, ArrowRight, Building2 } from 'lucide-react';
 import { AfterOlLayout } from '../AfterOlLayout';
-import { getCourseTranslation, getStreamTranslation } from '@/utils/translationHelpers';
+import { getCourseTranslation, getStreamTranslation, getUniversityTranslation } from '@/utils/translationHelpers';
 import { useSavedCourses } from '@/context/SavedCoursesContext';
-import { useAcademicCourses } from '@/hooks/queries/useAfterOlQueries';
+import { useAcademicCourses, useAcademicUniCodes } from '@/hooks/queries/useAfterOlQueries';
 import { SavedCourseButton } from '@/components/common/SavedCourseButton';
 
 export const AfterOlSectionPage: FC = () => {
@@ -16,14 +16,21 @@ export const AfterOlSectionPage: FC = () => {
   const path = location.pathname;
   const isSavedPage = path.includes('/saved-courses');
 
-  const { isSaved } = useSavedCourses();
+  const { savedCodes } = useSavedCourses();
   const { data: coursesData } = useAcademicCourses(isSavedPage);
-  const allCourses = coursesData ?? [];
+  const { data: offerings } = useAcademicUniCodes(isSavedPage);
 
   const savedCourses = useMemo(() => {
-    if (!isSavedPage) return [];
-    return allCourses.filter((c) => isSaved(c.code));
-  }, [allCourses, isSaved, isSavedPage]);
+    if (!isSavedPage || !coursesData) return [];
+    return savedCodes.flatMap(code => {
+      const offering = offerings?.find(item => item.code.trim() === code);
+      const course = offering
+        ? coursesData.find(item => item.id === offering.courseId)
+          ?? coursesData.find(item => item.name === offering.courseName)
+        : coursesData.find(item => item.code.trim() === code);
+      return course ? [{ course, code, university: offering?.universityName }] : [];
+    });
+  }, [coursesData, offerings, savedCodes, isSavedPage]);
 
   let title = 'Explore Pathway';
   let subtitle = 'Explore pathways, subjects, and study choices for Before A/L.';
@@ -64,9 +71,9 @@ export const AfterOlSectionPage: FC = () => {
         <div className="font-sans -mt-3 md:-mt-4">
           {savedCourses.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {savedCourses.map((c) => (
+              {savedCourses.map(({ course: c, code, university }) => (
                 <div
-                  key={c.code}
+                  key={code}
                   className="bg-[#fffbf0] rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-(--pine)/40 hover:shadow-sm transition-all flex flex-col justify-between"
                 >
                   <div>
@@ -74,8 +81,12 @@ export const AfterOlSectionPage: FC = () => {
                       <h3 className="min-w-0 text-base font-bold text-slate-900 leading-snug">
                         {getCourseTranslation(c.name, t)}
                       </h3>
-                      <SavedCourseButton uniCode={c.code} size="sm" />
+                      <SavedCourseButton uniCode={code} size="sm" />
                     </div>
+
+                    {university && (
+                      <p className="text-sm mb-2">{getUniversityTranslation(university, t)} · {code}</p>
+                    )}
 
                     {c.streamName && (
                       <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-semibold mb-3">

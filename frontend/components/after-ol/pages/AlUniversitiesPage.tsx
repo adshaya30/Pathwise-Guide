@@ -35,8 +35,7 @@ import {
 import { useStudentLatestResults } from '@/hooks/queries/useAfterAlQueries';
 import { afterAlApiService, type AlResultResponse } from '@/services/afterAlApiService';
 import { parseDegreeProgrammes, checkIsOlMatched } from '@/utils/eligibilityUtils';
-import { SavedCourseButton } from '@/components/common/SavedCourseButton';
-import { useSavedCourses } from '@/context/SavedCoursesContext';
+import { SavedCourseButton, useCourseBookmark } from '@/components/common/SavedCourseButton';
 
 export const AlUniversitiesPage: FC = () => {
   const { t } = useTranslation();
@@ -76,7 +75,7 @@ export const AlUniversitiesPage: FC = () => {
   const courseUniCodes = useMemo(() => {
     if (!currentCourse || !uniCodes.length) return [];
     return uniCodes.filter((u) => {
-      if (u.courseId && u.courseId === currentCourse.id) return true;
+      if (u.courseId && currentCourse.id) return u.courseId === currentCourse.id;
       if (u.code && currentCourse.code && u.code.startsWith(currentCourse.code)) return true;
       if (u.courseName && currentCourse.name && u.courseName.toLowerCase() === currentCourse.name.toLowerCase()) return true;
       return false;
@@ -116,20 +115,7 @@ export const AlUniversitiesPage: FC = () => {
     [studentResult, activeOlRequirement]
   );
 
-  const { isSaved, toggle } = useSavedCourses();
-  const primaryCode = courseUniCodes[0]?.code || currentCourse?.code || '';
-  const isCourseSaved = Boolean(
-    (currentCourse?.code && isSaved(currentCourse.code)) ||
-    (primaryCode && isSaved(primaryCode)) ||
-    courseUniCodes.some((u) => isSaved(u.code))
-  );
-
-  const handleToggleSaveCourse = async () => {
-    if (!currentCourse) return;
-    const targetCode = primaryCode || currentCourse.code;
-    if (!targetCode) return;
-    await toggle(targetCode);
-  };
+  const { saved: isCourseSaved, pending, handleClick: handleToggleSaveCourse } = useCourseBookmark(currentCourse?.code || '');
 
   return (
     <AfterOlLayout
@@ -161,6 +147,8 @@ export const AlUniversitiesPage: FC = () => {
                 <button
                   type="button"
                   onClick={handleToggleSaveCourse}
+                  aria-pressed={isCourseSaved}
+                  disabled={pending}
                   aria-label={isCourseSaved ? 'Remove from saved courses' : 'Save course'}
                   title={isCourseSaved ? 'Course Bookmarked' : 'Save this Course'}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer shadow-xs ${

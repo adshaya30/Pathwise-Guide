@@ -456,6 +456,60 @@ test('Before A/L career cards match the student theme and open the chosen pathwa
   await expect(page).toHaveURL(/streams-and-subjects\?courseCode=T3/);
 });
 
+test('Course and campus bookmarks stay independent after reload and removal', async ({ page }) => {
+  const saved = new Set<string>();
+  await page.route('**/backend-api/**', route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/csrf')) return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } });
+    if (path.endsWith('/academic/courses')) return route.fulfill({ json: [
+      { id: 1, code: '001', name: 'Software Engineering', streamName: 'Physical Science', minimumEligibility: 'Three passes' },
+    ] });
+    if (path.endsWith('/academic/uni-codes')) return route.fulfill({ json: ['001A', '001B'].map(code => ({
+      id: code, code, courseId: 1, courseName: 'Software Engineering', universityName: 'Campus ' + code, intake: 10, aptitudeTest: false,
+    })) });
+    if (path.endsWith('/saved-courses')) {
+      if (request.method() === 'POST') {
+        const { uniCode } = request.postDataJSON();
+        saved.add(uniCode);
+        return route.fulfill({ json: { uniCode } });
+      }
+      return route.fulfill({ json: [...saved].map(uniCode => ({ uniCode })) });
+    }
+    if (path.includes('/saved-courses/') && request.method() === 'DELETE') {
+      saved.delete(path.split('/').pop()!);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/before-al/universities?courseCode=001');
+  const header = page.locator('.pw-degree-header button[aria-pressed]');
+  const campus = (code: string) => page.locator('tr').filter({ hasText: code }).locator('button[aria-pressed]');
+  await header.click();
+  await expect(header).toHaveAttribute('aria-pressed', 'true');
+  expect([...saved]).toEqual(['001']);
+  await expect(campus('001A')).toHaveAttribute('aria-pressed', 'false');
+  await expect(campus('001B')).toHaveAttribute('aria-pressed', 'false');
+  await campus('001B').click();
+  await expect(campus('001B')).toHaveAttribute('aria-pressed', 'true');
+  await header.click();
+  await expect(header).toHaveAttribute('aria-pressed', 'false');
+  expect([...saved]).toEqual(['001B']);
+  await page.reload();
+  await expect(campus('001B')).toHaveAttribute('aria-pressed', 'true');
+  await expect(header).toHaveAttribute('aria-pressed', 'false');
+  await expect(campus('001A')).toHaveAttribute('aria-pressed', 'false');
+  await page.goto('/before-al/saved-courses');
+  await expect(page.getByText(/Campus 001B/)).toBeVisible();
+  await page.getByRole('button', { name: 'Remove from saved courses' }).click();
+  await expect(page.getByText(/Campus 001B/)).toHaveCount(0);
+  expect(saved.size).toBe(0);
+});
+
 test('Before A/L keeps PathWise colours across dashboard, courses and university details', async ({ page }, testInfo) => {
   await page.route('**/backend-api/**', route => {
     const path = new URL(route.request().url()).pathname;

@@ -6,6 +6,7 @@ import {
   useContext,
   useMemo,
   useState,
+  useRef,
   useEffect,
   type FC,
   type ReactNode,
@@ -66,73 +67,56 @@ const SavedCoursesProviderInner: FC<{ children: ReactNode }> = ({ children }) =>
   const savedCoursesQuery = useQuery<string[]>({
     queryKey: key,
     enabled: Boolean(user),
-    queryFn: async () => (await savedCoursesApiService.getSavedCourses()).map(c => c.uniCode),
+    queryFn: async () => {
+      const rows = await savedCoursesApiService.getSavedCourses();
+      return Array.from(new Set(rows.map(row => row.uniCode.trim()).filter(code => code && !/^UGC-\d+$/.test(code))));
+    },
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
   });
 
   const savedCodes = user ? savedCoursesQuery.data ?? [] : [];
-  const isLoading = savedCoursesQuery.isPending && !savedCoursesQuery.data;
+  const isLoading = Boolean(user) && savedCoursesQuery.isPending;
   const error = savedCoursesQuery.error instanceof Error ? savedCoursesQuery.error.message : null;
 
   const refresh = useCallback(async () => {
     if (user) await savedCoursesQuery.refetch();
   }, [savedCoursesQuery, user]);
 
-  const isSaved = useCallback(
-    (uniCode: string) => {
-      if (!uniCode) return false;
-      const cleanCode = uniCode.trim();
-      return (
-        savedCodes.includes(cleanCode) ||
-        savedCodes.some(
-          (code) =>
-            (code.length >= 3 && cleanCode.startsWith(code)) ||
-            (cleanCode.length >= 3 && code.startsWith(cleanCode))
-        )
-      );
-    },
-    [savedCodes]
-  );
+  // A course and its individual campus offerings have distinct bookmark keys.
+  const savedSet = useMemo(() => new Set(savedCodes), [savedCodes]);
+  const isSaved = useCallback((code: string) => savedSet.has(code.trim()), [savedSet]);
+  const pending = useRef(new Set<string>());
 
   const toggle = useCallback(
     async (uniCode: string) => {
       if (!user) throw new Error('Please sign in to save courses');
-      if (!uniCode) return;
-      const cleanCode = uniCode.trim();
-      const matchingCodes = savedCodes.filter(
-        (code) =>
-          code === cleanCode ||
-          (code.length >= 3 && cleanCode.startsWith(code)) ||
-          (cleanCode.length >= 3 && code.startsWith(cleanCode))
-      );
-      const wasSaved = matchingCodes.length > 0;
-      const next = wasSaved
-        ? savedCodes.filter((code) => !matchingCodes.includes(code))
-        : [...savedCodes, cleanCode];
-
-      // Optimistic update in account-scoped cache
-      queryClient.setQueryData<string[]>(key, next);
-
+      const code = uniCode.trim();
+      if (!code || /^UGC-\d+$/.test(code)) throw new Error('Course code unavailable');
+      const requestKey = JSON.stringify([user.id, code]);
+      if (pending.current.has(requestKey)) throw new Error('Bookmark update already in progress');
+      const current = queryClient.getQueryData<string[]>(key);
+      if (!current) throw new Error('Please reload your saved courses and try again');
+      pending.current.add(requestKey);
       try {
-        if (wasSaved) {
-          await Promise.all(
-            matchingCodes.map((code) =>
-              savedCoursesApiService.removeSavedCourse(code)
-            )
-          );
-        } else {
-          await savedCoursesApiService.addSavedCourse(cleanCode);
-        }
-      } catch (toggleError) {
-        console.error('Failed to toggle saved course:', toggleError);
-        // Sync with server if mutation fails
-        queryClient.setQueryData(key, savedCodes);
-        void queryClient.invalidateQueries({ queryKey: key });
-        throw toggleError;
+        const removing = current.includes(code);
+        if (removing) await savedCoursesApiService.removeSavedCourse(code);
+        else await savedCoursesApiService.addSavedCourse(code);
+        await queryClient.cancelQueries({ queryKey: key, exact: true });
+        // Merge only this confirmed change, even if other saves finished meanwhile.
+        queryClient.setQueryData<string[]>(key, previous => {
+          if (!previous) return previous;
+          if (removing) return previous.filter(item => item !== code);
+          return previous.includes(code) ? previous : [code, ...previous];
+        });
+      } catch (error) {
+        void queryClient.invalidateQueries({ queryKey: key, exact: true });
+        throw error;
+      } finally {
+        pending.current.delete(requestKey);
       }
     },
-    [savedCodes, queryClient, key, user]
+    [queryClient, key, user]
   );
 
   const value = useMemo(
