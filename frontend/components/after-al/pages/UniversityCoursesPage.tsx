@@ -162,7 +162,7 @@ export const UniversityCoursesPage: FC = () => {
                   <div className="text-3xl font-extrabold text-emerald-950 font-heading tracking-tight">
                     {counts.eligible}
                   </div>
-                  <p className="text-xs text-emerald-700/80 mt-1 font-medium">{t('eligibility.coursesClearedByZScore')}</p>
+                  <p className="text-xs text-emerald-700/80 mt-1 font-medium">{t('eligibility.eligibleDescription')}</p>
                 </div>
               </button>
 
@@ -199,7 +199,7 @@ export const UniversityCoursesPage: FC = () => {
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-rose-800 uppercase tracking-wider">{t('eligibility.notEligibleTag')}</span>
+                  <span className="text-xs font-bold text-rose-800 uppercase tracking-wider">{t('eligibility.needsReviewLabel')}</span>
                   <div className="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center text-rose-600 group-hover:scale-105 transition-transform">
                     <XCircle className="w-5 h-5 stroke-[2.2]" />
                   </div>
@@ -208,7 +208,7 @@ export const UniversityCoursesPage: FC = () => {
                   <div className="text-3xl font-extrabold text-rose-950 font-heading tracking-tight">
                     {counts.notEligible}
                   </div>
-                  <p className="text-xs text-rose-700/80 mt-1 font-medium">{t('eligibility.zScoreBelowCutoff')}</p>
+                  <p className="text-xs text-rose-700/80 mt-1 font-medium">{t('eligibility.reviewDescription')}</p>
                 </div>
               </button>
             </div>
@@ -237,7 +237,7 @@ export const UniversityCoursesPage: FC = () => {
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
                     }`}
                   >
-                    {status === 'Needs review' ? 'Needs Aptitude' : status}
+                    {t(status === 'All' ? 'common.all' : status === 'Needs review' ? 'eligibility.needsAptitudeTag' : status === 'Eligible' ? 'eligibility.eligibleTag' : 'eligibility.needsReviewLabel')}
                   </button>
                 ))}
               </div>

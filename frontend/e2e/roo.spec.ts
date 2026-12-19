@@ -292,6 +292,7 @@ for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const)
 }
 
 test('Eligibility pagination keeps the portal palette across page changes', async ({ page }, testInfo) => {
+  let cgtMarks: number | undefined = 68;
   const courses = Array.from({ length: 95 }, (_, i) => ({
     uniCode: 'T' + i, courseName: i === 50 ? 'Information Communication Technology' : 'Course ' + i, universityName: 'University of Colombo',
     cutoffZScore: i < 50 ? 1.5 : 1.9, proposedIntake: 75, mediumOfInstruction: 'English',
@@ -302,7 +303,7 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
       const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
       return route.fulfill({ json: { success: true, data: { user } } });
     }
-    if (path.endsWith('/after-al/results')) return route.fulfill({ json: { zScore: 1.74, district: 'Colombo', examYear: 2025, stream: 'Physical Science', subject1: 'Combined Mathematics', subject1Grade: 'A', subject2: 'Physics', subject2Grade: 'B', subject3: 'Chemistry', subject3Grade: 'B' } });
+    if (path.endsWith('/after-al/results')) return route.fulfill({ json: { cgtMarks, zScore: 1.74, district: 'Colombo', examYear: 2025, stream: 'Physical Science', subject1: 'Combined Mathematics', subject1Grade: 'A', subject2: 'Physics', subject2Grade: 'B', subject3: 'Chemistry', subject3Grade: 'B' } });
     if (path.endsWith('/after-al/cutoffs')) return route.fulfill({ json: [{ degree: 'Course 0', university: 'University of Colombo', district: 'Colombo', academicYear: '2025', zScore: 1.9321 }] });
     if (path.endsWith('/after-al/universities')) return route.fulfill({ json: { universities: [{ code: 'UOC', name: 'University of Colombo', courses }] } });
     return route.fulfill({ status: 204 });
@@ -328,6 +329,7 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/after-al/dashboard');
   await expect(main.locator('.pw-campus h2')).toHaveText('Your University Options');
+  await expect(main.getByText('CGT: 68/100', { exact: true })).toBeVisible();
   await expect(main.locator('.pw-campus button')).toHaveCount(2);
   await expect.poll(() => main.locator('.pw-campus').evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('results.webp');
   for (const width of [375, 1024, 1440]) {
@@ -372,6 +374,11 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
       }
     }
   }
+  for (const marks of [0, undefined]) {
+    cgtMarks = marks;
+    await page.reload();
+    await expect(main.getByText(marks === 0 ? 'CGT: 0/100' : 'CGT: —', { exact: true })).toBeVisible();
+  }
   await main.getByRole('button', { name: 'Update A/L Results', exact: true }).first().click();
   await expect(main.locator('.pw-results form')).toBeVisible();
   await expect(page).toHaveURL(/\/after-al\/results$/);
@@ -383,6 +390,13 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
     const content = main.locator(route === 'courses' ? 'h3' : 'table').first();
     await expect(content).toBeVisible();
     await expect(content).toHaveCSS('font-family', /Plus Jakarta Sans/);
+    if (route === 'courses') {
+      await expect(main.getByText('Needs Review', { exact: true }).first()).toBeVisible();
+      await expect(main.getByText(/You meet the checked requirements/)).toBeVisible();
+      await expect(main.getByText(/An aptitude or practical test is still required/)).toBeVisible();
+      await expect(main.getByText(/At least one requirement is unmet/)).toBeVisible();
+      await expect(main).not.toContainText(/borderline/i);
+    }
     if (route === 'zscore') await expect(main.getByText('1.9321')).toHaveCSS('color', 'rgb(0, 69, 46)');
     await testInfo.attach(route, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
   }

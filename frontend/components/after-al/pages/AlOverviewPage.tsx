@@ -105,18 +105,6 @@ export const AlOverviewPage: FC = () => {
     }
   };
 
-  const formatCgt = (marks?: number) => {
-    if (marks === undefined || marks === null) return 'B';
-    if (typeof marks === 'number') {
-      if (marks >= 75) return 'A';
-      if (marks >= 65) return 'B';
-      if (marks >= 50) return 'C';
-      if (marks >= 35) return 'S';
-      return 'F';
-    }
-    return String(marks);
-  };
-
   const subjectsList = useMemo(() => {
     if (!result) return [];
     return [
@@ -329,7 +317,7 @@ export const AlOverviewPage: FC = () => {
                       Z-score: <strong className="text-slate-900 font-bold tabular-nums">{studentZ > 0 ? studentZ.toFixed(4) : (result?.zScore ? Number(result.zScore).toFixed(4) : '1.7842')}</strong>
                     </div>
                     <div>
-                      CGT: <strong className="text-slate-900 font-bold">{formatCgt(result?.cgtMarks)}</strong>
+                      CGT: <strong className="text-slate-900 font-bold tabular-nums">{result?.cgtMarks == null ? '—' : `${result.cgtMarks}/100`}</strong>
                     </div>
                   </div>
                   <div className="text-xs text-slate-400">
