@@ -482,7 +482,7 @@ export const CompareCoursesPage: FC = () => {
                         {course.status === 'Needs review' && (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                            {t('eligibility.needsAptitudeTag')}
+                            {t('eligibility.needsReviewLabel')}
                           </span>
                         )}
                         {course.status === 'Not eligible' && (

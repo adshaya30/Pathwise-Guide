@@ -63,7 +63,7 @@ export const AlOverviewPage: FC = () => {
         {
           label: t('portal.evaluated'),
           value: String(counts.all),
-          desc: t('portal.aptitude', { count: counts.needsReview }),
+          desc: t('dashboard.reviewCount', { count: counts.needsReview }),
           icon: BookOpen,
         },
       ]
@@ -94,18 +94,6 @@ export const AlOverviewPage: FC = () => {
     if (minutes < 60) return relative.format(-minutes, 'minute');
     if (minutes < 1440) return relative.format(-Math.floor(minutes / 60), 'hour');
     return relative.format(-Math.floor(minutes / 1440), 'day');
-  };
-
-  const formatCgt = (marks?: number) => {
-    if (marks === undefined || marks === null) return 'B';
-    if (typeof marks === 'number') {
-      if (marks >= 75) return 'A';
-      if (marks >= 65) return 'B';
-      if (marks >= 50) return 'C';
-      if (marks >= 35) return 'S';
-      return 'F';
-    }
-    return String(marks);
   };
 
   const subjectsList = useMemo(() => {
@@ -320,7 +308,7 @@ export const AlOverviewPage: FC = () => {
                       Z-score: <strong className="text-slate-900 font-bold tabular-nums">{studentZ > 0 ? studentZ.toFixed(4) : (result?.zScore ? Number(result.zScore).toFixed(4) : '1.7842')}</strong>
                     </div>
                     <div>
-                      CGT: <strong className="text-slate-900 font-bold">{formatCgt(result?.cgtMarks)}</strong>
+                      CGT: <strong className="text-slate-900 font-bold tabular-nums">{result?.cgtMarks == null ? '—' : `${result.cgtMarks}/100`}</strong>
                     </div>
                   </div>
                   <div className="text-xs text-slate-400">
@@ -424,7 +412,7 @@ export const AlOverviewPage: FC = () => {
                                     : 'text-slate-500'
                                 }
                               >
-                                {t(item.status === 'Needs review' ? 'eligibility.needsAptitudeTag' : item.status === 'Eligible' ? 'eligibility.eligibleTag' : 'eligibility.notEligibleTag')}
+                                {t(item.status === 'Needs review' ? 'eligibility.needsReviewLabel' : item.status === 'Eligible' ? 'eligibility.eligibleTag' : 'eligibility.notEligibleTag')}
                               </span>
                               <span className="mx-1.5">·</span>
                               <span>{t('portal.recent')}</span>
@@ -511,7 +499,7 @@ export const AlOverviewPage: FC = () => {
                               : 'bg-rose-50 text-rose-700 border-rose-200/80'
                           }`}
                         >
-                          {t(course.status === 'Needs review' ? 'eligibility.needsAptitudeTag' : course.status === 'Eligible' ? 'eligibility.eligibleTag' : 'eligibility.notEligibleTag')}
+                          {t(course.status === 'Needs review' ? 'eligibility.needsReviewLabel' : course.status === 'Eligible' ? 'eligibility.eligibleTag' : 'eligibility.notEligibleTag')}
                         </span>
                       </div>
                     ))}

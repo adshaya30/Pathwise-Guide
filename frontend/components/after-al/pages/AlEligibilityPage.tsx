@@ -339,7 +339,7 @@ export const AlEligibilityPage: FC = () => {
                     : 'bg-[#FEF9C3] text-[#854D0E] border border-[#EAB308]/40 hover:bg-[#fef08a]'
                 }`}
               >
-                {t('eligibility.needsAptitudeFilter')} ({counts.needsReview})
+                {t('eligibility.needsReviewLabel')} ({counts.needsReview})
               </button>
 
               <button
