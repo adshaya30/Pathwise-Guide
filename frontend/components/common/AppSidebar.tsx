@@ -2,9 +2,9 @@
 
 import { useState, useEffect, type FC, type MouseEvent } from 'react';
 
-import { NavLink, useLocation, useNavigate } from '@/lib/routerCompat';
+import { Link, NavLink, useLocation, useNavigate } from '@/lib/routerCompat';
 
-import { Settings, LogOut, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
+import { ArrowLeftRight, Settings, LogOut, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 
 import type { NavItem, NavSection } from '@/types/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -31,6 +31,7 @@ export interface AppSidebarProps {
 
   bottomNavItems?: NavItem[];
 
+  portalSwitch?: { to: string; label: string };
   showUserProfile?: boolean;
 
   userStream?: string;
@@ -73,6 +74,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
   bottomNavItems = defaultBottomNav,
 
+  portalSwitch,
   showUserProfile = false,
 
   userStream = 'Physical Science',
@@ -725,6 +727,21 @@ export const AppSidebar: FC<AppSidebarProps> = ({
       </nav>
 
 
+
+      {portalSwitch && (
+        <div className="shrink-0 border-t px-2 py-1.5">
+          <Link
+            to={portalSwitch.to}
+            aria-label={portalSwitch.label}
+            title={collapsed ? portalSwitch.label : undefined}
+            onClick={onCloseMobile}
+            className={`flex items-center gap-2.5 rounded-xl px-2 py-2 ${collapsed ? 'justify-center' : ''}`}
+          >
+            <ArrowLeftRight className="shrink-0 text-[var(--gold)]" aria-hidden="true" />
+            {!collapsed && <span className="min-w-0 break-words text-sm">{portalSwitch.label}</span>}
+          </Link>
+        </div>
+      )}
 
       {/* Bottom Section: User Profile Pill or Bottom Nav */}
 
