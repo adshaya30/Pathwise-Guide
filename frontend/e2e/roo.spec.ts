@@ -258,6 +258,9 @@ for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const)
         const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: "USER", emailVerified: true, accountLocked: false };
         return route.fulfill({ json: { success: true, data: { user } } });
       }
+      if (path.endsWith('/auth/csrf')) {
+        return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' } });
+      }
       if (path.endsWith('/advisor/chat')) {
         return route.fulfill({ json: {
           answer: 'Check the subject requirements first. [UGC Handbook Page 12]\n- **Course A** — review grades\n- Course B — check aptitude test\n---\nAdditional course details.',
