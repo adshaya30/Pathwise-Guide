@@ -72,9 +72,9 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
   const routeLabels: Record<string, string> = {
     '/before-al/dashboard': t('nav.dashboard', 'Dashboard'),
     '/before-al/career': t('nav.career', 'Career'),
-    '/before-al/interest': 'Interest',
+    '/before-al/interest': t('portal.interest'),
     '/before-al/streams-and-subjects': t('nav.streamsAndSubjects', 'Streams & Subjects'),
-    '/before-al/course': 'Course',
+    '/before-al/course': t('portal.course'),
     '/before-al/universities': t('nav.universities', 'Universities'),
     '/before-al/saved-courses': t('nav.savedCourses', 'Saved Courses'),
     '/before-al/pathwise-ai': t('nav.pathwiseAi', 'PathWise AI'),

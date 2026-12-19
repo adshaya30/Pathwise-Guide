@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FC, type ReactNode } from 'react';
 import { useNavigate } from '@/lib/routerCompat';
+import { getCourseTranslation, getUniversityTranslation } from '@/utils/translationHelpers';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, ArrowRight, Search, X, Sparkles } from 'lucide-react';
 import { AfterAlLayout } from '@/components/after-al/AfterAlLayout';
@@ -171,7 +172,8 @@ export const AlEligibilityPage: FC = () => {
       const explanation = item.explanation.toLowerCase();
       const uniCode = item.uniCode.toLowerCase();
       const medium = (item.mediumOfInstruction || '').toLowerCase();
-      const fullText = `${courseName} ${university} ${uniCode} ${explanation} ${medium}`;
+      const translated = [getCourseTranslation(item.courseName, t), getUniversityTranslation(item.university, t)].join(' ').toLowerCase();
+      const fullText = `${translated} ${courseName} ${university} ${uniCode} ${explanation} ${medium}`;
 
       // Check direct inclusion
       if (fullText.includes(trimmedQuery)) return true;
@@ -196,7 +198,7 @@ export const AlEligibilityPage: FC = () => {
       }
       return b.cutoff - a.cutoff;
     });
-  }, [activeFilter, searchQuery, courses]);
+  }, [activeFilter, searchQuery, courses, t]);
 
   const totalPages = Math.ceil(filteredItems.length / ITEMS_PER_PAGE);
 
@@ -248,13 +250,8 @@ export const AlEligibilityPage: FC = () => {
             </div>
             <div className="max-w-md mx-auto">
               <h2 className="text-xl font-bold text-slate-900 font-heading">
-                Enter Your A/L Results to Check Eligibility
-              </h2>
-              <p className="text-sm text-slate-500 mt-2 leading-relaxed">
-                Please enter your A/L stream, examination subjects, district, and Z-Score in the{' '}
-                <strong className="text-slate-700">My A/L Results</strong> page. The eligibility engine will then
-                calculate your course eligibility.
-              </p>
+                {t('nav.myResults')}</h2>
+              <p className="text-sm text-slate-500 mt-2 leading-relaxed">{t('portal.start')}</p>
             </div>
             <div className="pt-2">
               <button
@@ -262,7 +259,7 @@ export const AlEligibilityPage: FC = () => {
                 onClick={() => navigate('/after-al/results')}
                 className="inline-flex items-center gap-2 px-6 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
               >
-                <span>Go to My A/L Results</span>
+                <span>{t('portal.go')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -295,14 +292,14 @@ export const AlEligibilityPage: FC = () => {
                 <div className="flex items-center justify-between text-xs px-1 text-slate-500">
                   <span className="flex items-center gap-1.5 font-medium">
                     <Sparkles className="w-3.5 h-3.5 text-(--pine)" />
-                    Showing <strong className="text-slate-800">{filteredItems.length}</strong> matching courses sorted by search relevance
+                    {t('portal.records', { count: filteredItems.length })}
                   </span>
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     className="text-(--pine) hover:underline font-semibold cursor-pointer"
                   >
-                    Clear search
+                    {t('portal.clearSearch')}
                   </button>
                 </div>
               )}
@@ -362,8 +359,8 @@ export const AlEligibilityPage: FC = () => {
               {filteredItems.length === 0 ? (
                 <div className="p-12 text-center">
                   <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm font-semibold text-slate-700">No matching university courses found</p>
-                  <p className="text-xs text-slate-400 mt-1">Try selecting a different filter or clearing your search.</p>
+                  <p className="text-sm font-semibold text-slate-700">{t('portal.match')}</p>
+                  <p className="text-xs text-slate-400 mt-1">{t('portal.clear')}</p>
                 </div>
               ) : (
                 <>
@@ -379,9 +376,9 @@ export const AlEligibilityPage: FC = () => {
                             style={{ backgroundColor: getDotColor(item.status) }}
                           />
                           <h3 className="font-extrabold text-slate-900 text-base leading-snug font-heading group-hover:text-(--pine) transition-colors">
-                            {highlightText(item.courseName, searchQuery)}{' '}
+                            {highlightText(getCourseTranslation(item.courseName, t), searchQuery)}{' '}
                             <span className="font-normal text-slate-400">—</span>{' '}
-                            {highlightText(item.university, searchQuery)}
+                            {highlightText(getUniversityTranslation(item.university, t), searchQuery)}
                           </h3>
                           <SavedCourseButton uniCode={item.uniCode} size="sm" />
                         </div>

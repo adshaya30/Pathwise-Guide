@@ -21,26 +21,46 @@ const resources = {
   si: { translation: si },
 };
 
-const getInitialLanguage = (): string => {
+export function isLanguage(value: unknown): value is SupportedLanguage {
+  return SUPPORTED_LANGUAGES.some(lang => lang.code === value);
+}
+
+export function storedLanguage(): SupportedLanguage | null {
   if (typeof window !== 'undefined') {
     try {
       const stored = localStorage.getItem('pathwise_language');
-      if (stored && (stored === 'en' || stored === 'ta' || stored === 'si')) {
+      if (isLanguage(stored)) {
         return stored;
       }
     } catch {
       // ignore
     }
   }
-  return 'en';
-};
+  return null;
+}
+
+let chosen = false;
+
+export function applyLanguage(code: SupportedLanguage) {
+  chosen = true;
+  try { localStorage.setItem('pathwise_language', code); } catch { /* Session only */ }
+  document.documentElement.lang = code;
+  void i18n.changeLanguage(code);
+}
+
+export function restoreLanguage(preference?: unknown) {
+  if (chosen) return;
+  const code = storedLanguage() ?? preference;
+  if (isLanguage(code)) applyLanguage(code);
+}
 
 if (!i18n.isInitialized) {
   i18n
     .use(initReactI18next)
     .init({
       resources,
-      lng: getInitialLanguage(),
+      lng: 'en',
+      initAsync: false,
       fallbackLng: 'en',
       interpolation: {
         escapeValue: false,

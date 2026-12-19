@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -22,6 +23,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   showItemCount = true,
   className = '',
 }) => {
+  const { t } = useTranslation();
   if (totalPages <= 1) return null;
 
   const getPageNumbers = (): (number | string)[] => {
@@ -67,13 +69,13 @@ export const Pagination: React.FC<PaginationProps> = ({
       {/* Item count text */}
       {showItemCount && totalItems !== undefined ? (
         <div className="text-xs font-medium text-[#435e50]">
-          Showing <span className="font-bold text-(--ink)">{startItem}</span> to{' '}
-          <span className="font-bold text-(--ink)">{endItem}</span> of{' '}
-          <span className="font-bold text-(--ink)">{totalItems}</span> results
+          {t('portal.showing')} <span className="font-bold text-(--ink)">{startItem}</span> {t('portal.to')}{' '}
+          <span className="font-bold text-(--ink)">{endItem}</span> {t('portal.of')}{' '}
+          <span className="font-bold text-(--ink)">{totalItems}</span> {t('portal.results')}
         </div>
       ) : (
         <div className="text-xs font-medium text-[#435e50]">
-          Page <span className="font-bold text-(--ink)">{currentPage}</span> of{' '}
+          {t('portal.page')} <span className="font-bold text-(--ink)">{currentPage}</span> {t('portal.of')}{' '}
           <span className="font-bold text-(--ink)">{totalPages}</span>
         </div>
       )}
@@ -93,7 +95,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           aria-label="Previous Page"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Prev</span>
+          <span className="hidden sm:inline">{t('portal.prev')}</span>
         </button>
 
         {/* Page Numbers */}
@@ -143,7 +145,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           }`}
           aria-label="Next Page"
         >
-          <span className="hidden sm:inline">Next</span>
+          <span className="hidden sm:inline">{t('common.next')}</span>
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>

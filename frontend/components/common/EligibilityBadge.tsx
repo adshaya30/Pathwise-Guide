@@ -34,7 +34,7 @@ export const EligibilityBadge: FC<EligibilityBadgeProps> = ({ status, size = 'md
         className={`inline-flex items-center gap-1.5 rounded-full font-bold border shadow-2xs whitespace-nowrap ${paddingClass}`}
       >
         {showIcon && <CheckCircle2 className={`${iconSizeClass} text-[#16A34A] flex-shrink-0`} />}
-        <span>Eligible</span>
+        <span>{t('eligibility.eligibleTag')}</span>
       </span>
     );
   }
@@ -68,7 +68,7 @@ export const EligibilityBadge: FC<EligibilityBadgeProps> = ({ status, size = 'md
         className={`inline-flex items-center gap-1.5 rounded-full font-bold border shadow-2xs whitespace-nowrap ${paddingClass}`}
       >
         {showIcon && <XCircle className={`${iconSizeClass} text-[#DC2626] flex-shrink-0`} />}
-        <span>Not eligible</span>
+        <span>{t('eligibility.notEligibleTag')}</span>
       </span>
     );
   }

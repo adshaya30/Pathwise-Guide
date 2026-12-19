@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslation } from 'react-i18next';
+import { getCourseTranslation, getUniversityTranslation, getDistrictTranslation, getSubjectTranslation, getStreamTranslation } from '@/utils/translationHelpers';
 
 import { useMemo, type FC } from 'react';
 import { useNavigate } from '@/lib/routerCompat';
@@ -25,7 +26,7 @@ import { getUniversityCode, UNIVERSITY_LOCATIONS } from '@/utils/eligibilityUtil
 import { formatDegreeName } from '@/constants/universities';
 
 export const AlOverviewPage: FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { result, courses, byUniversity, counts, hasResult, studentZ, isLoading } = useStudentEligibility();
   const { savedCodes, savedCount } = useSavedCourses();
@@ -44,23 +45,23 @@ export const AlOverviewPage: FC = () => {
         {
           label: 'Z-Score',
           value: studentZ.toFixed(4),
-          desc: district,
+          desc: getDistrictTranslation(district, t),
           icon: Calculator,
         },
         {
-          label: 'Eligible programs',
+          label: t('dashboard.eligibleCount'),
           value: String(counts.eligible),
-          desc: `${examYear} cutoffs`,
+          desc: `${examYear} ${t('zscore.cutoffMarks')}`,
           icon: CheckCircle2,
         },
         {
-          label: 'Universities',
+          label: t('nav.universities'),
           value: String(byUniversity.length),
-          desc: 'With matching courses',
+          desc: t('portal.matched'),
           icon: Building2,
         },
         {
-          label: 'Courses evaluated',
+          label: t('portal.evaluated'),
           value: String(counts.all),
           desc: t('dashboard.reviewCount', { count: counts.needsReview }),
           icon: BookOpen,
@@ -86,26 +87,13 @@ export const AlOverviewPage: FC = () => {
   };
 
   const formatTimeAgo = (dateStr?: string) => {
-    if (!dateStr) return '2 days ago';
-    try {
-      const date = new Date(dateStr);
-      if (isNaN(date.getTime())) return '2 days ago';
-      const now = new Date();
-      const diffSeconds = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 1000));
-      if (diffSeconds < 60) return 'Just now';
-      const diffMins = Math.floor(diffSeconds / 60);
-      if (diffMins < 60) return `${diffMins} min${diffMins > 1 ? 's' : ''} ago`;
-      const diffHours = Math.floor(diffMins / 60);
-      if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
-      const diffDays = Math.floor(diffHours / 24);
-      if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
-      const diffWeeks = Math.floor(diffDays / 7);
-      if (diffWeeks < 4) return `${diffWeeks} week${diffWeeks > 1 ? 's' : ''} ago`;
-      const diffMonths = Math.floor(diffDays / 30);
-      return `${diffMonths} month${diffMonths > 1 ? 's' : ''} ago`;
-    } catch {
-      return '2 days ago';
-    }
+    if (!dateStr || !Number.isFinite(Date.parse(dateStr))) return '—';
+    const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(dateStr)) / 60000));
+    const relative = new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto' });
+    if (!minutes) return relative.format(0, 'second');
+    if (minutes < 60) return relative.format(-minutes, 'minute');
+    if (minutes < 1440) return relative.format(-Math.floor(minutes / 60), 'hour');
+    return relative.format(-Math.floor(minutes / 1440), 'day');
   };
 
   const subjectsList = useMemo(() => {
@@ -206,12 +194,12 @@ export const AlOverviewPage: FC = () => {
   const campusBanner = (
     <section className="pw-campus" aria-labelledby="dashboard-welcome">
       <h2 id="dashboard-welcome">
-        {hasResult ? 'Your University Options' : 'Find Your University Path'}
+        {hasResult ? t('portal.options') : t('landing.heroTitle')}
       </h2>
       <p>
         {hasResult
-          ? 'Check which courses match your A/L results and compare universities.'
-          : 'Add your A/L results and district to see which courses you qualify for.'}
+          ? t('portal.description')
+          : t('portal.start')}
       </p>
       <div className="flex flex-wrap gap-3 mt-5">
         <button
@@ -219,7 +207,7 @@ export const AlOverviewPage: FC = () => {
           onClick={() => navigate(hasResult ? '/after-al/eligibility' : '/after-al/results')}
           className="inline-flex items-center gap-2 px-5 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-xl text-sm font-bold transition-colors cursor-pointer"
         >
-          {hasResult ? `View Eligible Courses (${counts.eligible})` : 'Go to My A/L Results'}
+          {hasResult ? t('portal.eligible', { count: counts.eligible }) : t('portal.go')}
           <ArrowRight className="w-4 h-4 text-(--gold)" />
         </button>
         {hasResult && (
@@ -228,7 +216,7 @@ export const AlOverviewPage: FC = () => {
             onClick={() => navigate('/after-al/results')}
             className="px-5 py-3 border border-(--pine) text-(--pine) hover:bg-[#ffebac] font-bold text-sm rounded-xl transition-colors cursor-pointer"
           >
-            Update A/L Results
+            {t('portal.update')}
           </button>
         )}
       </div>
@@ -267,13 +255,13 @@ export const AlOverviewPage: FC = () => {
                       <FileText className="w-5 h-5 stroke-[2.2]" />
                     </div>
                     <div>
-                      <h3 className="font-extrabold text-slate-900 text-lg font-heading group-hover:text-(--pine) transition-colors">My A/L Results</h3>
+                      <h3 className="font-extrabold text-slate-900 text-lg font-heading group-hover:text-(--pine) transition-colors">{t('nav.myResults')}</h3>
                           </div>
                   </div>
                   <button
                     onClick={() => navigate('/after-al/results')}
                     className="p-2 rounded-xl bg-(--pine)/10 text-(--pine) hover:bg-(--pine)/20 transition-colors cursor-pointer"
-                    title="Edit Results"
+                    title={t('portal.update')}
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -282,7 +270,7 @@ export const AlOverviewPage: FC = () => {
                 <div>
                   <div className="inline-flex items-center gap-2 px-3 py-1 bg-(--pine)/10 text-(--pine) rounded-full text-xs font-bold border border-(--pine)/20">
                     <span className="w-2 h-2 rounded-full bg-(--pine)"></span>
-                    <span>{result?.stream || 'Physical Science'} Stream</span>
+                    <span>{getStreamTranslation(result?.stream, t)}</span>
                   </div>
                 </div>
 
@@ -291,7 +279,7 @@ export const AlOverviewPage: FC = () => {
                   {subjectsList.map((subj, i) => (
                     <div key={i} className="py-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center">
                       <div className="text-sm font-semibold text-slate-800">
-                        <span>{subj.name}</span>
+                        <span>{getSubjectTranslation(subj.name, t)}</span>
                         {subj.isOptional && (
                           <span className="text-slate-400 text-xs font-normal ml-2">· optional</span>
                         )}
@@ -311,10 +299,10 @@ export const AlOverviewPage: FC = () => {
                 <div className="pt-3 border-t border-dashed border-slate-200 space-y-1.5">
                   <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-5 gap-y-1">
                     <div>
-                      Year: <strong className="text-slate-900 font-bold">{result?.examYear || '2026'}</strong>
+                      {t('portal.year')}: <strong className="text-slate-900 font-bold">{result?.examYear || '2026'}</strong>
                     </div>
                     <div>
-                      District: <strong className="text-slate-900 font-bold">{result?.district || 'Colombo'}</strong>
+                      {t('portal.district')}: <strong className="text-slate-900 font-bold">{getDistrictTranslation(result?.district, t)}</strong>
                     </div>
                     <div>
                       Z-score: <strong className="text-slate-900 font-bold tabular-nums">{studentZ > 0 ? studentZ.toFixed(4) : (result?.zScore ? Number(result.zScore).toFixed(4) : '1.7842')}</strong>
@@ -324,7 +312,7 @@ export const AlOverviewPage: FC = () => {
                     </div>
                   </div>
                   <div className="text-xs text-slate-400">
-                    Last updated: {formatTimeAgo(result?.updatedAt || result?.createdAt)}
+                    {t('portal.updated')}: {formatTimeAgo(result?.updatedAt || result?.createdAt)}
                   </div>
                 </div>
               </div>
@@ -340,11 +328,11 @@ export const AlOverviewPage: FC = () => {
                       <TrendingUp className="w-5 h-5 stroke-[2.2]" />
                     </div>
                     <h3 className="font-extrabold text-slate-900 text-lg font-heading group-hover:text-(--pine) transition-colors">
-                      Z-Score Snapshot
+                      {t('portal.snapshot')}
                     </h3>
                   </div>
                   <div className="text-xs font-bold text-(--pine) flex items-center gap-1 group-hover:underline">
-                    <span>View all</span>
+                    <span>{t('portal.all')}</span>
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                   </div>
                 </div>
@@ -358,7 +346,7 @@ export const AlOverviewPage: FC = () => {
                         className="pw-snapshot-course grid grid-cols-[minmax(0,1fr)_auto] content-center items-start gap-3 text-sm group/item cursor-pointer hover:bg-slate-50/80 py-2 transition-colors"
                       >
                         <div className="min-w-0 wrap-anywhere">
-                          <span className="block font-bold text-slate-900">{item.degree}</span>
+                          <span className="block font-bold text-slate-900">{getCourseTranslation(item.degree, t)}</span>
                           <span className="text-slate-500 font-medium">{item.uniCode}</span>
                           <span className="text-slate-300 mx-1.5">·</span>
                           <span className="text-slate-400 font-normal">{item.location}</span>
@@ -374,7 +362,7 @@ export const AlOverviewPage: FC = () => {
                     onClick={() => navigate('/after-al/zscore')}
                     className="py-4 text-center text-slate-400 text-xs cursor-pointer hover:text-(--pine)"
                   >
-                    No course cutoff data available. Click to view all Z-Score Info.
+                    {t('portal.noCutoffs')}
                   </div>
                 )}
               </div>
@@ -391,10 +379,10 @@ export const AlOverviewPage: FC = () => {
                       <Bookmark className="w-5 h-5 stroke-[2.2]" />
                     </div>
                     <h3 className="font-extrabold text-slate-900 text-lg font-heading group-hover:text-(--pine) transition-colors">
-                      Saved Courses
+                      {t('nav.savedCourses')}
                     </h3>
                   </div>
-                  <span className="text-xs text-slate-400 font-bold">{savedCount} saved</span>
+                  <span className="text-xs text-slate-400 font-bold">{t('portal.saved', { count: savedCount })}</span>
                 </div>
 
                 {savedItems.length > 0 ? (
@@ -412,7 +400,7 @@ export const AlOverviewPage: FC = () => {
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="font-bold text-slate-900 text-sm wrap-anywhere group-hover/item:text-(--pine) transition-colors">
-                              {item.courseName} <span className="font-normal text-slate-400">—</span> {uniCode}
+                              {getCourseTranslation(item.courseName, t)} <span className="font-normal text-slate-400">—</span> {uniCode}
                             </div>
                             <div className="text-xs text-slate-400 mt-0.5">
                               <span
@@ -424,10 +412,10 @@ export const AlOverviewPage: FC = () => {
                                     : 'text-slate-500'
                                 }
                               >
-                                {item.status === 'Needs review' ? t('eligibility.needsReviewLabel') : item.status}
+                                {t(item.status === 'Needs review' ? 'eligibility.needsReviewLabel' : item.status === 'Eligible' ? 'eligibility.eligibleTag' : 'eligibility.notEligibleTag')}
                               </span>
                               <span className="mx-1.5">·</span>
-                              <span>Saved recently</span>
+                              <span>{t('portal.recent')}</span>
                             </div>
                           </div>
                         </div>
@@ -436,12 +424,12 @@ export const AlOverviewPage: FC = () => {
                   </div>
                 ) : (
                   <div className="py-2 text-center text-slate-400 text-xs space-y-1">
-                    <p>No saved courses yet.</p>
+                    <p>{t('saved.noSavedCourses')}</p>
                     <button
                       onClick={() => navigate('/after-al/courses')}
                       className="text-xs font-bold text-(--pine) hover:underline cursor-pointer"
                     >
-                      Browse University Courses
+                      {t('portal.browse')}
                     </button>
                   </div>
                 )}
@@ -458,16 +446,16 @@ export const AlOverviewPage: FC = () => {
                     </div>
                     <div>
                       <h3 className="font-extrabold text-slate-900 text-lg font-heading group-hover:text-(--pine) transition-colors">
-                        Eligibility Overview
+                        {t('dashboard.quickStats')}
                       </h3>
-                      <p className="text-xs text-slate-400 font-normal">Real-time degree evaluations</p>
+                      <p className="text-xs text-slate-400 font-normal">{t('portal.evaluations')}</p>
                     </div>
                   </div>
                   <button
                     onClick={() => navigate('/after-al/eligibility')}
                     className="text-xs font-bold text-(--pine) flex items-center gap-1 hover:underline cursor-pointer"
                   >
-                    <span>View all {counts.all}</span>
+                    <span>{t('portal.all')} {counts.all}</span>
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                   </button>
                 </div>
@@ -494,8 +482,8 @@ export const AlOverviewPage: FC = () => {
                           />
                           <div className="space-y-0.5 min-w-0">
                             <div className="font-bold text-slate-900 text-sm wrap-anywhere group-hover/course:text-(--pine) transition-colors">
-                              {course.courseName} <span className="font-normal text-slate-400">—</span>{' '}
-                              {course.university}
+                              {getCourseTranslation(course.courseName, t)} <span className="font-normal text-slate-400">—</span>{' '}
+                              {getUniversityTranslation(course.university, t)}
                             </div>
                             <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
                               {course.explanation}
@@ -511,14 +499,14 @@ export const AlOverviewPage: FC = () => {
                               : 'bg-rose-50 text-rose-700 border-rose-200/80'
                           }`}
                         >
-                          {course.status === 'Needs review' ? t('eligibility.needsReviewLabel') : course.status}
+                          {t(course.status === 'Needs review' ? 'eligibility.needsReviewLabel' : course.status === 'Eligible' ? 'eligibility.eligibleTag' : 'eligibility.notEligibleTag')}
                         </span>
                       </div>
                     ))}
                   </div>
                 ) : (
                   <div className="py-6 text-center text-slate-400 text-xs">
-                    No evaluated courses found.
+                    {t('common.noResults')}
                   </div>
                 )}
               </div>
@@ -531,9 +519,9 @@ export const AlOverviewPage: FC = () => {
                   </div>
                   <div>
                     <h3 className="font-extrabold text-slate-900 text-lg font-heading">
-                      Compare Courses
+                      {t('nav.compareCourses')}
                     </h3>
-                    <p className="text-xs text-slate-400 font-normal">Side-by-side degree comparison</p>
+                    <p className="text-xs text-slate-400 font-normal">{t('portal.comparison')}</p>
                   </div>
                 </div>
 
@@ -541,10 +529,10 @@ export const AlOverviewPage: FC = () => {
                   {/* Slot 1: Active Course */}
                   <div className="flex flex-col justify-center p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl space-y-1">
                     <div className="font-bold text-slate-900 text-xs wrap-anywhere">
-                      {compareCourse1?.courseName || 'Computer Science'}
+                      {getCourseTranslation(compareCourse1?.courseName || 'Computer Science', t)}
                     </div>
                     <div className="text-xs text-slate-400 wrap-anywhere font-medium">
-                      {compareCourse1?.university || 'University of Colombo'}
+                      {getUniversityTranslation(compareCourse1?.university || 'University of Colombo', t)}
                     </div>
                   </div>
 
@@ -553,7 +541,7 @@ export const AlOverviewPage: FC = () => {
                     onClick={() => navigate('/after-al/compare')}
                     className="py-4 px-3 border border-dashed border-slate-200 rounded-xl flex items-center justify-center text-xs font-bold text-slate-500 hover:border-(--pine)/40 hover:text-(--pine) transition-colors cursor-pointer bg-slate-50/30"
                   >
-                    <span>+ Add a course</span>
+                    <span>+ {t('portal.add')}</span>
                   </div>
                 </div>
 
@@ -566,7 +554,7 @@ export const AlOverviewPage: FC = () => {
                   }
                   className="w-full py-2.5 bg-[#fffdf6] border border-slate-200 hover:border-(--pine)/40 text-slate-800 font-bold rounded-xl text-xs shadow-2xs hover:bg-(--pine)/5 transition-all cursor-pointer"
                 >
-                  Compare now
+                  {t('portal.compare')}
                 </button>
               </div>
             </div>
@@ -580,16 +568,16 @@ export const AlOverviewPage: FC = () => {
                   </div>
                   <div>
                     <h3 className="font-extrabold text-slate-900 text-lg font-heading">
-                      University Courses
+                      {t('nav.universityCourses')}
                     </h3>
-                    <p className="text-xs text-slate-400 font-normal">Explore participating state campuses</p>
+                    <p className="text-xs text-slate-400 font-normal">{t('portal.explore')}</p>
                   </div>
                 </div>
                 <button
                   onClick={() => navigate('/after-al/courses')}
                   className="text-xs font-bold text-(--pine) flex items-center gap-1 hover:underline cursor-pointer"
                 >
-                  <span>Explore all</span>
+                  <span>{t('portal.all')}</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </button>
               </div>
@@ -606,17 +594,17 @@ export const AlOverviewPage: FC = () => {
                         {uni.code}
                       </div>
                       <div className="font-bold text-slate-900 text-sm group-hover/uni:text-(--pine) transition-colors wrap-anywhere">
-                        {uni.name}
+                        {getUniversityTranslation(uni.name, t)}
                       </div>
                       <div className="text-xs text-slate-400 font-medium">
-                        {uni.eligibleCount} eligible course{uni.eligibleCount !== 1 ? 's' : ''}
+                        {t('portal.count', { count: uni.eligibleCount })}
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="py-6 text-center text-slate-400 text-xs">
-                  No university course data available.
+                  {t('common.noResults')}
                 </div>
               )}
             </div>

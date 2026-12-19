@@ -86,6 +86,8 @@ export interface SearchableSelectFieldProps {
   label?: string;
   value: string;
   options: readonly string[];
+  optionLabel?: (option: string) => string;
+  emptyLabel?: string;
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
@@ -96,6 +98,8 @@ export function SearchableSelectField({
   label,
   value,
   options,
+  optionLabel = option => option,
+  emptyLabel = 'No subjects found',
   onChange,
   placeholder = 'Search...',
   className = '',
@@ -109,15 +113,15 @@ export function SearchableSelectField({
 
   const normalizedQuery = query.trim().toLowerCase();
   const filteredOptions = options.filter((option) =>
-    option.toLowerCase().includes(normalizedQuery),
+    option.toLowerCase().includes(normalizedQuery) || optionLabel(option).toLowerCase().includes(normalizedQuery),
   );
   const safeActiveIndex = filteredOptions.length === 0
     ? 0
     : Math.min(activeIndex, filteredOptions.length - 1);
-  const displayValue = isOpen ? query : value;
+  const displayValue = isOpen ? query : optionLabel(value);
 
   const handleSelect = (option: string) => {
-    setQuery(option);
+    setQuery(optionLabel(option));
     onChange(option);
     setIsOpen(false);
   };
@@ -184,7 +188,7 @@ export function SearchableSelectField({
           value={displayValue}
           onChange={handleInputChange}
           onFocus={() => {
-            setQuery(value);
+            setQuery(optionLabel(value));
             setActiveIndex(Math.max(options.indexOf(value), 0));
             setIsOpen(true);
           }}
@@ -244,11 +248,11 @@ export function SearchableSelectField({
                       : 'text-slate-700 hover:bg-slate-50'
                   } ${option === value ? 'font-semibold' : ''}`}
                 >
-                  {option}
+                  {optionLabel(option)}
                 </button>
               ))
             ) : (
-              <div className="px-3 py-3 text-sm text-slate-400">No subjects found</div>
+              <div className="px-3 py-3 text-sm text-slate-400">{emptyLabel}</div>
             )}
           </div>
         )}
