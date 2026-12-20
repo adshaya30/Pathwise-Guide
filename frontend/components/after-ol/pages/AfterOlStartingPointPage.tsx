@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from 'react-i18next';
 import type { FC } from 'react';
 import { useNavigate, Link } from '@/lib/routerCompat';
 import { ArrowRight, ArrowLeft } from 'lucide-react';
@@ -7,6 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import { FloatingChatWidget } from '@/components/chat/FloatingChatWidget';
 
 export const AfterOlStartingPointPage: FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
 
@@ -49,21 +51,21 @@ export const AfterOlStartingPointPage: FC = () => {
               <span>PathWise</span>
             </Link>
             <span className="px-2.5 py-0.5 rounded-full bg-[#fff0c7] text-(--pine) border border-(--gold)/70 font-sans text-xs font-bold">
-              Before A/L Portal
+              {t('nav.afterOlPortal')}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex w-full sm:w-auto items-center justify-between gap-3">
             <Link
               to="/after-al/results"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-(--pine) transition-colors px-3 py-1.5 rounded-xl hover:bg-slate-100/70"
+              className="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-(--pine) transition-colors px-3 py-1.5 rounded-xl hover:bg-slate-100/70"
             >
-              <span>Switch to After A/L Portal</span>
+              <span>{t('nav.switchToAfterAl')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
 
             {isAuthenticated ? (
-              <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
+              <div className="flex shrink-0 items-center gap-2.5 pl-2 border-l border-slate-200">
                 <div className="w-8 h-8 rounded-full bg-(--pine) text-white font-semibold text-xs flex items-center justify-center shadow-2xs">
                   {user?.fullName?.charAt(0) || 'U'}
                 </div>

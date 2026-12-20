@@ -82,6 +82,7 @@ export const AfterAlLayout: FC<AfterAlLayoutProps> = ({
       badgeBgColor="text-(--pine)"
       themeColor="blue"
       sections={afterAlNavSections}
+      portalSwitch={{ to: '/before-al', label: t('nav.switchToBeforeAl') }}
       showUserProfile={true}
       userStream={result?.stream}
       userYear={result?.examYear}

@@ -119,6 +119,7 @@ export const AfterOlLayout: FC<AfterOlLayoutProps> = ({
       badgeBgColor="text-(--pine)"
       themeColor="teal"
       sections={dynamicSections}
+      portalSwitch={{ to: '/after-al/results', label: t('nav.switchToAfterAl') }}
       showUserProfile={true}
       userStream="O/L Pathways"
       userYear="2026"

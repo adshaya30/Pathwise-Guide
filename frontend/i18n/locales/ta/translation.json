@@ -33,6 +33,8 @@
     "student": "மாணவர்"
   },
   "nav": {
+    "switchToBeforeAl": "A/L முன் பகுதிக்கு மாறவும்",
+    "switchToAfterAl": "A/L பின் பகுதிக்கு மாறவும்",
     "overview": "மேலோட்டம்",
     "dashboard": "முகப்புப் பலகை",
     "myAlJourney": "என் A/L பயணம்",

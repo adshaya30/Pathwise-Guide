@@ -268,6 +268,37 @@ for (const width of [375, 768, 1440, 1920]) {
   });
 }
 
+for (const width of [375, 1440]) {
+  test('Student can switch portals in both directions at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 840 });
+    await page.route('**/backend-api/**', route => {
+      if (new URL(route.request().url()).pathname.endsWith('/auth/me')) {
+        const user = { id: '1', email: 'test@example.test', role: 'USER', emailVerified: true, accountLocked: false };
+        return route.fulfill({ json: { success: true, data: { user } } });
+      }
+      return route.fulfill({ status: 204 });
+    });
+    const openDrawer = async () => {
+      if (width < 1024) await page.getByRole('button', { name: 'Open menu' }).click();
+    };
+    await page.goto('/after-al/dashboard');
+    await page.evaluate(() => localStorage.setItem('pathwise_education_stage', 'al'));
+    await openDrawer();
+    await page.getByRole('link', { name: 'Switch to Before A/L Portal' }).click();
+    await expect(page).toHaveURL(/\/before-al$/);
+    await expect(page.locator('.pw-choice img')).toHaveCount(3);
+    const after = page.getByRole('link', { name: 'Switch to After A/L Portal' });
+    await expect(after).toBeInViewport({ ratio: 1 });
+    await after.click();
+    await expect(page.locator('.pw-results form')).toBeVisible();
+    await page.goto('/before-al/dashboard');
+    await openDrawer();
+    await after.click();
+    await expect(page).toHaveURL(/\/after-al\/results$/);
+    expect(await page.evaluate(() => localStorage.getItem('pathwise_education_stage'))).toBe('al');
+  });
+}
+
 test('Phone header stays on one row and both account actions fit', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');

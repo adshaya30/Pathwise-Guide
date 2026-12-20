@@ -33,6 +33,8 @@
     "student": "Student"
   },
   "nav": {
+    "switchToBeforeAl": "Switch to Before A/L Portal",
+    "switchToAfterAl": "Switch to After A/L Portal",
     "overview": "Overview",
     "dashboard": "Dashboard",
     "myAlJourney": "My A/L Journey",

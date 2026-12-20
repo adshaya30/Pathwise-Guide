@@ -33,6 +33,8 @@
     "student": "ශිෂ්‍යයා"
   },
   "nav": {
+    "switchToBeforeAl": "උසස් පෙළට පෙර කොටසට මාරු වන්න",
+    "switchToAfterAl": "උසස් පෙළට පසු කොටසට මාරු වන්න",
     "overview": "දළ විශ්ලේෂණය",
     "dashboard": "පාලක පුවරුව",
     "myAlJourney": "මගේ A/L ගමන",
