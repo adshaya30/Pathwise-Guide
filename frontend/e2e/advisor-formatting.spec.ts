@@ -27,27 +27,3 @@ test('Roo cleans saved Tamil replies and keeps the details toggle usable', async
   await page.getByRole('button', {name:'Show more', exact:true}).click();
   await expect(page.getByText('பௌதிகவியல் [UGC Handbook Page 4]')).toBeVisible();
 });
-
-for (const width of [390, 1280]) {
-  test('Roo typing area stays borderless at ' + width + 'px', async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await page.route('**/backend-api/**', route => route.fulfill({ status: 401, json: { success: false } }));
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Try PathWise AI' }).click();
-    const form = page.locator('.pw-advisor-input');
-    const input = form.getByRole('textbox');
-    const send = form.getByRole('button', { name: 'Send message' });
-    await expect(send).toBeDisabled();
-    await input.fill('எந்தப் பிரிவு?');
-    await expect(input).toBeFocused();
-    await expect(input).toHaveValue('எந்தப் பிரிவு?');
-    await expect(send).toBeEnabled();
-    await expect(form).toHaveCSS('border-width', '0px');
-    await expect(form).toHaveCSS('box-shadow', 'none');
-    await expect(input).toHaveCSS('border-width', '0px');
-    await expect(input).toHaveCSS('outline-style', 'none');
-    await expect(input).toHaveCSS('box-shadow', /inset/);
-    await input.clear();
-    await expect(send).toBeDisabled();
-  });
-}

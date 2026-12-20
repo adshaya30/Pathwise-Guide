@@ -562,19 +562,8 @@
 .pw-advisor-question { background:#fffaf0; border-color:#b4c2a0; color:var(--ink); font-size:.83rem }
 .pw-advisor-question:is(:hover,:focus-visible) { border-color:#b57300; background:#ffe6a0 }
 .pw-advisor-compose { background:#fff9ed; border-top:1px solid var(--line) }
-.pw-advisor-input, .pw-advisor-input input {
-  background:transparent;
-  border:0;
-  border-radius:0;
-  box-shadow:none;
-}
-.pw-advisor-input input:focus {
-  outline:none;
-  box-shadow:inset 0 -2px var(--pine);
-}
-@media (forced-colors: active) {
-  .pw-advisor-input input:focus { border-bottom:2px solid Highlight }
-}
+.pw-advisor-input { border-color:#92a68a; background:#fffef8 }
+.pw-advisor-input:focus-within { border-color:var(--pine); box-shadow:0 0 0 2px #00452e22 }
 .pw-advisor-send { background:var(--gold); color:var(--ink) }
 .pw-advisor-send:enabled:hover { background:var(--pine); color:white }
 @media(max-width:520px) {
