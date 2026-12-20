@@ -71,13 +71,29 @@ public class AuthChallengeService {
         if (pepper.length() < 32) throw new IllegalStateException("OTP secret not configured");
     }
 
+    public record ChallengeWindow(boolean sent, long expiresIn, long resendIn) {}
+
+    private ChallengeWindow window(AuthChallenge challenge, boolean sent) {
+        Instant now = Instant.now();
+        return new ChallengeWindow(sent,
+            Math.max(0, Duration.between(now, challenge.getExpiresAt()).toSeconds()),
+            Math.max(0, (Duration.between(now, challenge.getIssuedAt().plusSeconds(60)).toMillis() + 999) / 1000));
+    }
+
     @Transactional
     public boolean issue(UUID userId, AuthChallenge.Purpose purpose) {
+        return issueWithWindow(userId, purpose).sent();
+    }
+
+    @Transactional
+    public ChallengeWindow issueWithWindow(UUID userId, AuthChallenge.Purpose purpose) {
         requireSecret();
         var user = users.findById(userId).orElseThrow();
         var now = Instant.now();
         var challenge = challenges.findByUserIdAndPurpose(userId, purpose).orElseGet(AuthChallenge::new);
-        if (challenge.getIssuedAt() != null && challenge.getIssuedAt().plusSeconds(60).isAfter(now)) return false;
+        if (challenge.getIssuedAt() != null && challenge.getIssuedAt().plusSeconds(60).isAfter(now)) {
+            return window(challenge, false);
+        }
         String code = String.format(Locale.ROOT, "%06d", random.nextInt(1000000));
         challenge.setUserId(userId);
         challenge.setPurpose(purpose);
@@ -108,7 +124,7 @@ public class AuthChallengeService {
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Email delivery temporarily unavailable");
         }
-        return true;
+        return window(challenge, true);
     }
 
     @Transactional

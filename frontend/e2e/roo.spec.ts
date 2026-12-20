@@ -707,6 +707,55 @@ test('Registration explains a conflict and offers only the two A/L stages', asyn
   await expect(form.getByText("I'm still exploring")).toHaveCount(0);
 });
 
+test('Admin login verifies a six-digit code and respects resend and expiry', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const user = { id: '1', email: 'admin@example.test', role: 'ADMIN', emailVerified: true };
+  let sent = 0;
+  let verified = false;
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/csrf')) return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } });
+    if (path.endsWith('/me')) return verified
+      ? route.fulfill({ json: { success: true, data: { user } } })
+      : route.fulfill({ status: 401, json: {} });
+    if (path.endsWith('/login')) {
+      const { otp } = route.request().postDataJSON();
+      if (!otp) {
+        sent++;
+        return route.fulfill({ status: 428, json: { success: false, message: 'ADMIN_OTP_REQUIRED',
+          challenge: { sent: true, expiresIn: sent === 1 ? 2 : 300, resendIn: 1 } } });
+      }
+      if (otp !== '012345') return route.fulfill({ status: 401, json: { success: false, message: 'Invalid credentials' } });
+      verified = true;
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/login');
+  await page.locator('input[type=email]').fill(user.email);
+  await page.locator('input[type=password]').fill('TestOnly123!');
+  await page.locator('button[type=submit]').click();
+  const code = page.locator('input[autocomplete="one-time-code"]');
+  const verify = page.getByRole('button', { name: 'Verify OTP' });
+  const resend = page.getByRole('button', { name: /Resend OTP/ });
+  await expect(code).toBeAttached();
+  await expect(page.locator('input[type=password]')).toHaveCount(0);
+  await expect(resend).toBeDisabled();
+  await expect(page.getByText(/Code expired/)).toBeVisible();
+  await expect(verify).toBeDisabled();
+  await resend.click();
+  await expect(page.getByText(/Code expires in/)).toBeVisible();
+  expect(sent).toBe(2);
+  await code.fill('123');
+  await expect(verify).toBeDisabled();
+  await code.fill('111111');
+  await verify.click();
+  await expect(page.getByText(/Invalid or expired code/)).toBeVisible();
+  await code.fill('012345');
+  await verify.click();
+  await expect(page).toHaveURL(/\/admin\/documents/);
+});
+
 test('Sign-in shows one success notification', async ({ page }) => {
   const user = { email: 'test@example.test', role: 'USER', id: '1', emailVerified: true };
   await page.route('**/backend-api/**', route => {
