@@ -805,7 +805,7 @@ test('Mobile notifications persist read state and admin preview requires publica
   const bell = page.getByRole('button', { name: 'Notifications' });
   await expect(bell).toContainText('2');
   await bell.click();
-  await expect(page.getByRole('region', { name: 'Notifications' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('region', { name: 'Notifications', exact: true })).toBeInViewport({ ratio: 1 });
   await page.getByText('Notice a').click();
   await expect(bell).toContainText('1');
   await page.getByText('Mark all as read').click();
