@@ -774,3 +774,53 @@ test('Cut-offs require three distinct stream subjects and reset them on stream c
   await score.clear();
   await expect(section.locator('table')).toHaveCount(0);
 });
+
+test('Mobile notifications persist read state and admin preview requires publication', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 820 });
+  let admin = false;
+  const seen = new Set<string>();
+  const published: Record<string, string>[] = [];
+  await page.route('**/backend-api/**', route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: admin ? 'ADMIN' : 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/csrf')) return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } });
+    if (path.endsWith('/user/notifications')) return route.fulfill({ json: ['a','b'].map(id => ({
+      id, title: 'Notice ' + id, body: 'Read this', destination: 'NONE', published_at: '2026-01-01', read_at: seen.has(id) ? '2026-01-02' : null,
+    })) });
+    if (path.endsWith('/notifications/read')) {
+      request.postDataJSON().ids.forEach((id: string) => seen.add(id));
+      return route.fulfill({ status: 204 });
+    }
+    if (path.endsWith('/admin/announcements')) {
+      if (request.method() === 'POST') published.push(request.postDataJSON());
+      return route.fulfill({ json: published });
+    }
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/after-al/dashboard');
+  const bell = page.getByRole('button', { name: 'Notifications' });
+  await expect(bell).toContainText('2');
+  await bell.click();
+  await expect(page.getByRole('region', { name: 'Notifications' })).toBeInViewport({ ratio: 1 });
+  await page.getByText('Notice a').click();
+  await expect(bell).toContainText('1');
+  await page.getByText('Mark all as read').click();
+  await expect(bell).toHaveText('');
+  await page.reload();
+  await bell.click();
+  await expect(page.getByText('Notice b')).toBeVisible();
+  await expect(bell).toHaveText('');
+  admin = true;
+  await page.goto('/admin/announcements');
+  await page.getByLabel('English title').fill('Study update');
+  await page.getByLabel('English message').fill('Read the latest notice');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  expect(published).toHaveLength(0);
+  await page.getByRole('button', { name: 'Publish announcement' }).click();
+  await expect(page.getByText('Announcement published.')).toBeVisible();
+  expect(published).toHaveLength(1);
+});

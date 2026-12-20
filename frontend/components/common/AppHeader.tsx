@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect, type FC, type ReactNode } from 'react';
-import { Bell, Menu, LogOut, Search, ArrowLeft } from 'lucide-react';
+import { NotificationBell } from './NotificationBell';
+import { Menu, LogOut, Search, ArrowLeft } from 'lucide-react';
 import { useNavigate } from '@/lib/routerCompat';
 import { useAuth } from '@/context/AuthContext';
 import { LanguageSelector } from '@/components/common/LanguageSelector';
@@ -42,9 +43,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const notificationRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -55,9 +54,6 @@ export const AppHeader: FC<AppHeaderProps> = ({
     const handleClickOutside = (event: MouseEvent) => {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
         setShowUserMenu(false);
-      }
-      if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
-        setShowNotifications(false);
       }
     };
 
@@ -173,30 +169,9 @@ export const AppHeader: FC<AppHeaderProps> = ({
         {/* Multilingual Selector */}
         <LanguageSelector variant="globe" themeColor={themeColor} />
 
-        {/* Notification Bell */}
-        <div className="relative hidden sm:block" ref={notificationRef}>
-          <button
-            onClick={() => setShowNotifications(!showNotifications)}
-            className="p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors relative cursor-pointer"
-            aria-label="Notifications"
-          >
-            <Bell className="w-5 h-5" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>
-          </button>
-
-          {showNotifications && (
-            <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-100 p-4 z-30 animate-in fade-in zoom-in-95 duration-150">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <span className="text-xs font-bold text-slate-900 uppercase">Alerts</span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${accent}`}>New Cutoffs</span>
-              </div>
-              <div className="py-3 text-xs text-slate-600">
-                <div className="font-semibold text-slate-800">UGC Cutoffs 2026 Updated</div>
-                <div className="text-slate-400 mt-0.5">Physical Science and Engineering cutoffs are now available.</div>
-              </div>
-            </div>
-          )}
-        </div>
+        {user && themeColor !== 'admin' && (
+          <NotificationBell key={user.id} userId={user.id} portal={themeColor === 'teal' ? 'BEFORE' : 'AFTER'} />
+        )}
 
         {/* User Profile Menu */}
         <div className="relative" ref={userMenuRef}>
