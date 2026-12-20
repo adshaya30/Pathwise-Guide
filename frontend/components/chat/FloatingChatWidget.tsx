@@ -434,7 +434,7 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
                 e.preventDefault();
                 handleSend();
               }}
-              className="pw-advisor-input flex w-full items-center gap-2"
+              className={`w-full border border-slate-300 rounded-2xl p-2 sm:p-2.5 bg-white flex items-center gap-2 shadow-2xs pw-advisor-input focus-within:ring-2 transition-all`}
             >
               <button
                 type="button"
@@ -449,8 +449,7 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
                 placeholder="Ask a detailed question..."
-                aria-label="Ask a detailed question"
-                className="flex-1 min-w-0 py-2 text-[13.5px] text-slate-800 placeholder-slate-500"
+                className="flex-1 min-w-0 bg-transparent border-none text-[13.5px] text-slate-800 placeholder-slate-400 focus:outline-none"
               />
               <button
                 type="submit"

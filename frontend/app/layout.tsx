@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: "Sri Lankan University Course Guide & UGC Portal",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "PathWise", statusBarStyle: "default" },
-  icons: { apple: [{ url: "/pwa/icon-180.png", sizes: "180x180", type: "image/png" }] },
+  icons: { apple: [{ url: "/pwa/roo-180.png", sizes: "180x180", type: "image/png" }] },
 };
 
 export const viewport: Viewport = { themeColor: "#0D645B" };
