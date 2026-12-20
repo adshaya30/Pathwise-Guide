@@ -274,7 +274,7 @@ public class HybridAdvisorService {
                "- **Course** — university and one short reason" line. For comparisons use one bullet per option.
                Keep exact figures, year, district, required subjects, grades, tests, uncertainties and inline page citations
                with the claims they qualify. Meeting a cutoff alone does not establish eligibility or admission.
-               Give one useful next step only if needed. Avoid Markdown tables and large headings.
+               Give one useful next step only if needed. Avoid Markdown tables and large headings. Never draw borders or repeat decorative symbols inside a sentence.
             10. For a requested full list or detailed explanation, give the short answer first, then put a line containing
                 only --- before the optional detail. Use this separator only once. Never put essential conditions,
                 warnings or the short answer's sources solely below the separator. Do not omit requested details.

@@ -20,6 +20,7 @@ import {
 import { AfterAlLayout } from '@/components/after-al/AfterAlLayout';
 import { useChatHistoryPanel } from '@/hooks/useChatHistoryPanel';
 import { RooLoader } from '@/components/common/RooLoader';
+import { cleanAdvisorReply } from '@/utils/cleanAdvisorReply';
 import { ChatMessageContent } from '@/components/chat/ChatMessageContent';
 import { askAdvisor, AdvisorChatResponse } from '@/services/advisorApi';
 import { useStudentEligibility } from '@/hooks/useStudentEligibility';
@@ -143,7 +144,7 @@ export const PathWiseAiPage: FC = () => {
   }, [activeMessages, isLoading]);
 
   const handleCopy = (id: string, text: string) => {
-    void navigator.clipboard.writeText(text);
+    void navigator.clipboard.writeText(cleanAdvisorReply(text));
     setCopiedId(id);
     setTimeout(() => {
       setCopiedId(null);
