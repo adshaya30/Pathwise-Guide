@@ -77,7 +77,7 @@ export function LoginPage() {
 
       // Check role & redirect to Admin dashboard, intended fromPath, or User's stage page
       if (authData.user.role === 'ADMIN') {
-        navigate(typeof fromPath === 'string' && fromPath.startsWith('/admin/') ? fromPath : '/admin/documents');
+        navigate(fromPath && /^\/admin(?:\/|\?|$)/.test(fromPath) ? fromPath : '/admin/documents');
       } else if (fromPath && !fromPath.startsWith('/admin')) {
         navigate(fromPath);
       } else {

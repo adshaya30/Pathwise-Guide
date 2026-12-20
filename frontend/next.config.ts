@@ -14,6 +14,15 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // Old admin bookmarks. Unavailable sections return to the dashboard.
+      { source: '/admin/dashboard', destination: '/admin', permanent: false },
+      { source: '/admin/upload', destination: '/admin/documents', permanent: false },
+      { source: '/admin/document-preview', destination: '/admin/documents', permanent: false },
+      { source: '/admin/data-quality', destination: '/admin/extracted-records', permanent: false },
+      { source: '/admin/university-courses', destination: '/admin/courses', permanent: false },
+      ...['universities', 'users', 'districts', 'audit-logs', 'settings'].map(section => ({
+        source: `/admin/${section}`, destination: '/admin', permanent: false,
+      })),
       { source: '/after-ol/goal', destination: '/before-al/career', permanent: false },
       { source: '/before-al/goal', destination: '/before-al/career', permanent: false },
       { source: '/after-ol/interests', destination: '/before-al/interest', permanent: false },

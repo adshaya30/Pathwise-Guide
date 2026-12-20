@@ -6,10 +6,6 @@ import {
 
 
 
-  FileText,
-
-
-
   Layers,
 
 
@@ -23,10 +19,6 @@ import {
 
 
   GraduationCap,
-
-
-
-  Users,
 
 
 
@@ -62,26 +54,6 @@ import {
 
 
 
-  ClipboardList,
-
-
-
-  MapPin,
-
-
-
-  ScrollText,
-
-
-
-  Upload,
-
-
-
-  FileSearch,
-
-
-
 } from 'lucide-react';
 
 
@@ -94,204 +66,9 @@ import type { NavItem, NavSection } from '@/types/navigation';
 
 
 
-// ==========================================
+// Admin navigation lives in components/admin/AdminSidebar.tsx.
 
-
-
-// 1. ADMIN PORTAL NAVIGATION
-
-
-
-// ==========================================
-
-
-
-export const adminNavSections: NavSection[] = [
-
-
-
-  {
-
-
-
-    title: 'Academic Management',
-
-
-
-    items: [
-
-
-
-      { name: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
-
-
-
-      { name: 'Universities', path: '/admin/universities', icon: Landmark },
-
-
-
-      { name: 'Courses', path: '/admin/courses', icon: GraduationCap },
-
-      { name: 'University Courses', path: '/admin/university-courses', icon: BookOpen },
-
-
-
-
-
-      { name: 'Cutoff Marks', path: '/admin/cutoffs', icon: TrendingUp },
-
-
-
-      { name: 'Arts Subject Baskets', path: '/admin/arts-baskets', icon: Layers },
-
-
-
-      { name: 'Districts', path: '/admin/districts', icon: MapPin },
-
-
-
-    ],
-
-
-
-  },
-
-
-
-  {
-
-
-
-    title: 'Document Management',
-
-
-
-    items: [
-
-
-
-      { name: 'Upload Documents', path: '/admin/upload', icon: Upload },
-
-
-
-      { name: 'Document Preview', path: '/admin/document-preview', icon: FileSearch },
-
-
-
-      { name: 'Document Details', path: '/admin/documents', icon: FileText },
-
-
-
-    ],
-
-
-
-  },
-
-
-
-  {
-
-
-
-    title: 'System Management',
-
-
-
-    items: [
-
-
-
-      { name: 'Data Quality', path: '/admin/data-quality', icon: ClipboardList },
-
-
-
-      { name: 'User Management', path: '/admin/users', icon: Users },
-
-
-
-      { name: 'Audit Logs', path: '/admin/audit-logs', icon: ScrollText },
-
-
-
-      { name: 'Settings', path: '/admin/settings', icon: Settings },
-
-
-
-    ],
-
-
-
-  },
-
-
-
-];
-
-
-
-
-
-
-
-export const adminNavItems: NavItem[] = adminNavSections.flatMap((section) => section.items);
-
-
-
-
-
-
-
-export const adminUtilityNavItems: NavItem[] = [
-
-
-
-  { name: 'Handbook Documents', path: '/admin/documents', icon: FileText },
-
-
-
-
-
-  { name: 'Data Quality', path: '/admin/data-quality', icon: ClipboardList },
-
-
-
-];
-
-
-
-
-
-
-
-export const adminBottomNavItems: NavItem[] = [
-
-
-
-  { name: 'Logout', path: '/login', icon: LogOut },
-
-
-
-];
-
-
-
-
-
-
-
-// ==========================================
-
-
-
-// 2. AFTER A/L STUDENT PORTAL NAVIGATION
-
-
-
-// ==========================================
-
-
-
+// After A/L student navigation
 export const afterAlNavSections: NavSection[] = [
 
 
@@ -432,7 +209,7 @@ export const afterAlBottomNavItems: NavItem[] = [
 
 
 
-// 3. AFTER O/L STUDENT PORTAL NAVIGATION
+// AFTER O/L STUDENT PORTAL NAVIGATION
 
 
 
