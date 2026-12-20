@@ -65,19 +65,10 @@ const AlSubjectSelectionContent: FC = () => {
         lookupCode = localStorage.getItem('pathwise_ol_selected_course_name') || '';
       }
     }
-    if (!lookupCode) lookupCode = '002'; // Default to Dental Surgery or first course
-
-    return (
-      courses.find(
-        (c) =>
-          c.code === lookupCode ||
-          c.name.toLowerCase() === lookupCode.toLowerCase() ||
-          c.id === lookupCode ||
-          c.name.toLowerCase().includes(lookupCode.toLowerCase())
-      ) ||
-      courses.find((c) => c.code === '002') ||
-      courses[0]
-    );
+    if (!lookupCode) return null;
+    return courses.find(c => c.code === lookupCode)
+      ?? courses.find(c => c.id === lookupCode || c.name.toLowerCase() === lookupCode.toLowerCase())
+      ?? null;
   }, [courses, courseCodeParam, goalParam, discoverMode]);
 
   // Determine eligible streams for the selected course dynamically from database
@@ -268,7 +259,7 @@ const AlSubjectSelectionContent: FC = () => {
     navigate(`/before-al/course?${params.toString()}`);
   };
 
-  const careerTitle = targetCourse ? targetCourse.name : 'Law';
+  const careerTitle = targetCourse?.name || '';
   const activeStreamTitle = getStreamTranslation(currentStreamRecord?.name || selectedStreamName, t);
   const hasSelectedStream = Boolean(currentStreamRecord);
 
@@ -283,7 +274,7 @@ const AlSubjectSelectionContent: FC = () => {
     <AfterOlLayout
       title={discoverMode ? t('nav.streamsAndSubjects', 'Streams & Subjects') : t('afterOl.pathways.title', 'Possible Pathways')}
       startingPointOverride={discoverMode ? 'discover' : undefined}
-      subtitle={discoverMode ? undefined : t('afterOl.pathways.subtitleSelectStream', { career: getCourseTranslation(careerTitle, t), defaultValue: `Select an A/L stream to explore degree pathways and subject requirements for ${careerTitle}` })}
+      subtitle={discoverMode || !targetCourse ? undefined : t('afterOl.pathways.subtitleSelectStream', { career: getCourseTranslation(careerTitle, t), defaultValue: `Select an A/L stream to explore degree pathways and subject requirements for ${careerTitle}` })}
     >
       <div className="space-y-6 font-sans">
         {loading ? (

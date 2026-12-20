@@ -56,3 +56,17 @@ test('discover uses the stream picker and matching subjects without a stale care
   expect(params.get('explore')).toBe('1');
   expect(params.has('courseCode')).toBe(false);
 });
+
+test('public Try PathWise AI opens the guest advisor and can reopen after close', async ({page}) => {
+  await page.route('**/backend-api/**', route => route.fulfill({status: 401, json: {success: false}}));
+  await page.goto('/');
+  const open = page.getByRole('button', { name: 'Try PathWise AI' });
+  await open.click();
+  const chat = page.getByRole('heading', {name: 'Chat with PathWise Advisor'});
+  await expect(chat).toBeVisible();
+  await page.getByRole('button', {name:'Close chat'}).click();
+  await expect(chat).toBeHidden();
+  await open.click();
+  await expect(chat).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});

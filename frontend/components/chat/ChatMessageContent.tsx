@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState, type ReactNode } from 'react';
+import { cleanAdvisorReply } from '@/utils/cleanAdvisorReply';
 import { useTranslation } from 'react-i18next';
 
 interface ChatMessageContentProps {
@@ -28,7 +29,7 @@ export function ChatMessageContent({ content, className = '' }: ChatMessageConte
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   if (!content) return null;
-  const [summary, details] = splitReply(content);
+  const [summary, details] = splitReply(cleanAdvisorReply(content));
 
   return (
     <div className={`space-y-2 text-sm leading-relaxed wrap-anywhere ${className}`}>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams, useNavigate } from '@/lib/routerCompat';
@@ -14,9 +14,9 @@ import { RooLoader } from '@/components/common/RooLoader';
 import { AfterOlLayout } from '../AfterOlLayout';
 import { getCourseTranslation } from '@/utils/translationHelpers';
 import {
-  afterOlApiService,
   AcademicCourseDto,
 } from '@/services/afterOlApiService';
+import { matchesCourseStream } from '@/utils/pathwayMatching';
 import { useAcademicCourses } from '@/hooks/queries/useAfterOlQueries';
 
 export const AlStudyOptionsPage: FC = () => {
@@ -32,29 +32,12 @@ export const AlStudyOptionsPage: FC = () => {
   const courses = coursesData ?? [];
   const loading = isPending && !coursesData;
 
-  const [activeStream, setActiveStream] = useState<string>('all');
-  const [targetGoalCode, setTargetGoalCode] = useState<string>('');
+  const stored = typeof window !== 'undefined' && !streamParam && !isWhatIf;
+  const activeStream = streamParam || (stored && localStorage.getItem('pathwise_ol_selected_stream')) || 'all';
+  const targetGoalCode = courseCodeParam || (stored && localStorage.getItem('pathwise_ol_selected_course_code')) || '';
+
   const [searchQuery, setSearchQuery] = useState('');
   const [showAllCourses, setShowAllCourses] = useState(false);
-
-  useEffect(() => {
-    let stream = streamParam;
-    let targetCode = courseCodeParam;
-
-    if (typeof window !== 'undefined') {
-      if (!stream) {
-        stream = localStorage.getItem('pathwise_ol_selected_stream') || '';
-      }
-      if (!targetCode && !isWhatIf) {
-        targetCode = localStorage.getItem('pathwise_ol_selected_course_code') || '';
-      }
-    }
-
-    if (stream) {
-      setActiveStream(stream.toLowerCase().replace(' stream', ''));
-    }
-    setTargetGoalCode(targetCode);
-  }, [streamParam, courseCodeParam, isWhatIf]);
 
   const targetCourse = useMemo(() => {
     if (!targetGoalCode || !courses.length) return null;
@@ -65,12 +48,7 @@ export const AlStudyOptionsPage: FC = () => {
     let result = courses;
     const q = searchQuery.trim().toLowerCase();
 
-    if (activeStream !== 'all') {
-      result = result.filter((c) => {
-        const cStream = (c.streamName || '').toLowerCase();
-        return cStream.includes(activeStream) || cStream.includes('other stream');
-      });
-    }
+    result = result.filter(course => matchesCourseStream(course, activeStream));
 
     if (q) {
       result = result.filter(
@@ -83,7 +61,7 @@ export const AlStudyOptionsPage: FC = () => {
     }
 
     // Sort to put target course first if found
-    if (targetCourse) {
+    if (targetCourse && result.includes(targetCourse)) {
       result = [
         targetCourse,
         ...result.filter((c) => c.code !== targetCourse.code),
@@ -120,7 +98,7 @@ export const AlStudyOptionsPage: FC = () => {
     const popularMap = new Map<string, AcademicCourseDto>();
 
     // 1. Keep selected/target course visible if set
-    if (targetCourse) {
+    if (targetCourse && filteredCourses.includes(targetCourse)) {
       popularMap.set(targetCourse.code, targetCourse);
     }
 

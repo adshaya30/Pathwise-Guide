@@ -12,16 +12,10 @@ import {
 import { RooLoader } from '@/components/common/RooLoader';
 import { AfterOlLayout } from '../AfterOlLayout';
 import { getStreamTranslation, getSubjectTranslation } from '@/utils/translationHelpers';
-import {
-  afterOlApiService,
-  AcademicStreamDto,
-  AcademicSubjectDto,
-  AcademicCourseDto,
-} from '@/services/afterOlApiService';
+import { matchesSubjects } from '@/utils/pathwayMatching';
 import {
   useAcademicStreams,
   useAcademicSubjects,
-  useAcademicCourses,
 } from '@/hooks/queries/useAfterOlQueries';
 
 interface UnifiedSubject {
@@ -36,11 +30,9 @@ export const SubjectInterestsPage: FC = () => {
 
   const { data: streamsData, isPending: isStreamsPending } = useAcademicStreams();
   const { data: subjectsData, isPending: isSubPending } = useAcademicSubjects();
-  const { data: coursesData, isPending: isCoursesPending } = useAcademicCourses();
 
   const streams = streamsData ?? [];
   const allSubjects = subjectsData ?? [];
-  const courses = coursesData ?? [];
 
   const loading = (isStreamsPending && !streamsData) || (isSubPending && !subjectsData);
 
@@ -189,6 +181,7 @@ export const SubjectInterestsPage: FC = () => {
 
   // Handle subject toggle (allowing user to pick exactly up to 3)
   const handleToggle = (name: string) => {
+    setSelectedStreamTarget('');
     setSelectedSubjectNames((prev) => {
       if (prev.includes(name)) {
         return prev.filter((item) => item !== name);
@@ -201,67 +194,26 @@ export const SubjectInterestsPage: FC = () => {
   };
 
   // Determine which streams match the selected subjects
-  const matchingStreams = useMemo(() => {
-    if (selectedSubjectNames.length === 0 || !streams.length) return [];
-
-    const streamScores = streams.map((st) => {
-      const desc = (st.description || '').toLowerCase();
-      let matches = 0;
-      selectedSubjectNames.forEach((sel) => {
-        if (desc.includes(sel.toLowerCase())) {
-          matches++;
-        }
-      });
-      return { stream: st, matches };
-    });
-
-    return streamScores
-      .filter((s) => s.matches > 0)
-      .sort((a, b) => b.matches - a.matches)
-      .map((s) => s.stream);
-  }, [selectedSubjectNames, streams]);
-
-  // Set default target stream when matching streams change
-  useEffect(() => {
-    if (matchingStreams.length > 0) {
-      setSelectedStreamTarget(matchingStreams[0].name);
-    }
-  }, [matchingStreams]);
-
-  const activeStream = selectedStreamTarget || matchingStreams[0]?.name || 'Biological Science Stream';
-  const topStream = matchingStreams[0];
-
-  // Courses matching active recommended stream
-  const streamCourses = useMemo(() => {
-    if (!courses.length || !activeStream) return [];
-    const streamBase = activeStream.replace(' Stream', '').toLowerCase().trim();
-    return courses.filter((c) => {
-      const cStream = (c.streamName || '').toLowerCase().trim();
-      return (
-        cStream === streamBase ||
-        cStream.includes(streamBase) ||
-        streamBase.includes(cStream)
-      );
-    });
-  }, [courses, activeStream]);
+  const matchingStreams = useMemo(
+    () => streams.filter(stream => matchesSubjects(stream.description, selectedSubjectNames)),
+    [streams, selectedSubjectNames]
+  );
+  const activeStream = matchingStreams.find(stream => stream.name === selectedStreamTarget)?.name
+    ?? matchingStreams[0]?.name ?? '';
 
   // Direct to Courses & Degrees page
-  const handleExploreStream = (streamName: string, courseCode?: string) => {
+  const handleExploreStream = (streamName: string) => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('pathwise_ol_starting_point', 'interests');
       localStorage.setItem('pathwise_ol_selected_stream', streamName);
       localStorage.setItem('pathwise_ol_selected_subjects', JSON.stringify(selectedSubjectNames));
-      if (courseCode) {
-        localStorage.setItem('pathwise_ol_selected_course_code', courseCode);
-      }
+      localStorage.removeItem('pathwise_ol_selected_course_name');
+      localStorage.removeItem('pathwise_ol_selected_course_code');
     }
     const params = new URLSearchParams({
       stream: streamName,
       subjects: selectedSubjectNames.join(','),
     });
-    if (courseCode) {
-      params.set('courseCode', courseCode);
-    }
     navigate(`/before-al/course?${params.toString()}`);
   };
 
@@ -329,6 +281,9 @@ export const SubjectInterestsPage: FC = () => {
                 );
               })}
             </div>
+          )}
+          {!loading && selectedSubjectNames.length === 3 && !showMatches && (
+            <p role="status">{t('afterOl.interests.noCommonStream', 'No listed stream matches all three subjects. Try another combination.')}</p>
           )}
           {showMatches && (
             <aside className="pw-stream-matches">

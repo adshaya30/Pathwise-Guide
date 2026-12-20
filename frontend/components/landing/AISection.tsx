@@ -2,11 +2,9 @@
 
 import type { FC } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { useAuthNavigation } from '@/hooks/useAuthNavigation';
 import { useTranslation } from 'react-i18next';
 
-export const AISection: FC = () => {
-  const { navigateWithAuth } = useAuthNavigation();
+export const AISection: FC<{ onTry: () => void }> = ({ onTry }) => {
   const { t } = useTranslation();
 
   return (
@@ -14,7 +12,7 @@ export const AISection: FC = () => {
       <div className="pw-reader-copy">
         <h2>{t('landing.aiTitle')}</h2>
         <p>{t('landing.aiLanguages')}</p>
-        <button type="button" onClick={() => navigateWithAuth('/after-al/ai')}>
+        <button type="button" onClick={onTry}>
           {t('landing.tryAiBtn')} <ArrowRight aria-hidden="true" />
         </button>
       </div>

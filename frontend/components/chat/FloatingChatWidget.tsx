@@ -35,10 +35,12 @@ const ADMIN_STARTER_PROMPTS = [
 ];
 
 export interface FloatingChatWidgetProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   themeColor?: 'blue' | 'teal' | 'admin';
 }
 
-export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = 'teal' }) => {
+export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = 'teal', open, onOpenChange }) => {
   const isTeal = themeColor === 'teal';
   const isAdmin = themeColor === 'admin';
   const avatarSrc = '/roo/roo.webp';
@@ -53,7 +55,9 @@ export const FloatingChatWidget: FC<FloatingChatWidgetProps> = ({ themeColor = '
     ? ADMIN_STARTER_PROMPTS
     : AL_STARTER_PROMPTS;
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = open ?? internalOpen;
+  const setIsOpen = onOpenChange ?? setInternalOpen;
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessageData[]>([]);
   const [inputMessage, setInputMessage] = useState('');

@@ -18,6 +18,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
+import { cleanAdvisorReply } from '@/utils/cleanAdvisorReply';
 import { ChatMessageContent } from '@/components/chat/ChatMessageContent';
 import { askAdvisor, AdvisorChatResponse } from '@/services/advisorApi';
 
@@ -135,7 +136,7 @@ export default function AdvisorPage() {
   }, [activeMessages, isLoading]);
 
   const handleCopy = (id: string, text: string) => {
-    void navigator.clipboard.writeText(text);
+    void navigator.clipboard.writeText(cleanAdvisorReply(text));
     setCopiedId(id);
     setTimeout(() => {
       setCopiedId(null);
