@@ -12,9 +12,9 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: '#F8FAFC',
     theme_color: '#0D645B',
     icons: [
-      { src: '/pwa/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/images/after-ol-logo.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/pwa/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/pwa/roo-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/pwa/roo-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/pwa/roo-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
 }

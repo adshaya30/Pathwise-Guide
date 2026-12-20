@@ -563,6 +563,15 @@
 .pw-advisor-question:is(:hover,:focus-visible) { border-color:#b57300; background:#ffe6a0 }
 .pw-advisor-compose { background:#fff9ed; border-top:1px solid var(--line) }
 .pw-advisor-input { border-color:#92a68a; background:#fffef8 }
+/* The rounded composer provides the focus indicator for the text field. */
+.pw-advisor-input input:is(:focus,:focus-visible) {
+  border:0;
+  outline:none;
+  box-shadow:none;
+}
+@media (forced-colors: active) {
+  .pw-advisor-input:focus-within { outline:2px solid Highlight }
+}
 .pw-advisor-input:focus-within { border-color:var(--pine); box-shadow:0 0 0 2px #00452e22 }
 .pw-advisor-send { background:var(--gold); color:var(--ink) }
 .pw-advisor-send:enabled:hover { background:var(--pine); color:white }
