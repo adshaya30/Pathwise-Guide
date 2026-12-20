@@ -908,3 +908,30 @@ test('Mobile notifications persist read state and admin preview requires publica
   await expect(page.getByText('Announcement published.')).toBeVisible();
   expect(published).toHaveLength(1);
 });
+
+test('Admin bookmarks require login and return admins to the dashboard', async ({ page }) => {
+  let signedIn = false;
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/me') && !signedIn) return route.fulfill({ status: 401, json: {} });
+    if (path.endsWith('/login')) signedIn = true;
+    if (path.endsWith('/auth/me') || path.endsWith('/login')) {
+      const user = { id: '1', email: 'admin@example.test', role: 'ADMIN', emailVerified: true };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/csrf')) return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } });
+    if (path.endsWith('/admin/dashboard')) return route.fulfill({ json: { recentDocuments: [] } });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/admin/dashboard');
+  await expect(page).toHaveURL(/\/login\?redirect=%2Fadmin$/);
+  await page.locator('input[type=email]').fill('admin@example.test');
+  await page.locator('input[type=password]').fill('TestOnly123!');
+  await page.locator('button[type=submit]').click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.locator('.pw-modules')).toBeVisible();
+  for (const section of ['users', 'universities']) {
+    await page.goto('/admin/' + section);
+    await expect(page).toHaveURL(/\/admin$/);
+  }
+});

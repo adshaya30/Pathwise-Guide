@@ -25,7 +25,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children, adminOnly = fals
 
     if (!isAuthenticated) {
       const currentPath = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/';
-      if (isUserRegistered()) {
+      if (adminOnly || isUserRegistered()) {
         navigate(`/login?redirect=${encodeURIComponent(currentPath)}`, { replace: true });
       } else {
         navigate(`/register?redirect=${encodeURIComponent(currentPath)}`);
