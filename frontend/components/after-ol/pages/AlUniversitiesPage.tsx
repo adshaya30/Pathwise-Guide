@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams, Link } from '@/lib/routerCompat';
@@ -54,21 +54,13 @@ export const AlUniversitiesPage: FC = () => {
 
   const loading = (isCoursesPending && !coursesData) || (isUniPending && !uniCodesData);
 
-  const [selectedCourseCode, setSelectedCourseCode] = useState<string>('001');
-
-  useEffect(() => {
-    let initialCode = courseCodeParam;
-    if (!initialCode && typeof window !== 'undefined') {
-      initialCode = localStorage.getItem('pathwise_ol_selected_course_code') || '';
-    }
-    if (!initialCode) initialCode = '001';
-    setSelectedCourseCode(initialCode);
-  }, [courseCodeParam]);
+  const selectedCourseCode = courseCodeParam ||
+    (typeof window !== 'undefined' ? localStorage.getItem('pathwise_ol_selected_course_code') : null);
 
   // Current selected course
   const currentCourse = useMemo(() => {
     if (!courses.length) return null;
-    return courses.find((c) => c.code === selectedCourseCode) || courses[0];
+    return selectedCourseCode ? courses.find(c => c.code === selectedCourseCode) ?? null : courses[0];
   }, [courses, selectedCourseCode]);
 
   // Filter Uni-codes for this course
@@ -135,8 +127,10 @@ export const AlUniversitiesPage: FC = () => {
         </div>
 
         {/* Loading handbook */}
-        {loading || !currentCourse ? (
+        {loading ? (
           <RooLoader label={t('afterOl.common.loadingHandbook', 'Loading university handbook specifications...')} />
+        ) : !currentCourse ? (
+          <p role="status">{t('afterOl.universities.notFound', 'Course not found. Please choose another course.')}</p>
         ) : (
           /* Exact Details View from User Screenshot */
           <div className="bg-[#fffbf0] rounded-2xl shadow-xs border border-slate-200/90 overflow-hidden">

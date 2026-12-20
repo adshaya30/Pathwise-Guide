@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
 import { LandingMotion } from '@/components/landing/LandingMotion';
 import { LandingFooter } from '@/components/landing/LandingFooter';
 import { Header } from '@/components/landing/Header';
@@ -12,6 +14,8 @@ import { useAuthNavigation } from '@/hooks/useAuthNavigation';
 import { useTranslation } from 'react-i18next';
 
 export default function LandingPage() {
+  const { isAuthenticated } = useAuth();
+  const [advisorOpen, setAdvisorOpen] = useState(false);
   const { navigateWithAuth } = useAuthNavigation();
   const { t } = useTranslation();
 
@@ -60,13 +64,13 @@ export default function LandingPage() {
           <JourneySection />
 
           {/* AI Section */}
-          <AISection />
+          <AISection onTry={() => isAuthenticated ? navigateWithAuth('/after-al/ai') : setAdvisorOpen(true)} />
         </div>
       </main>
       <LandingFooter />
 
       {/* Floating PathWise AI Advisor */}
-      <FloatingChatWidget themeColor="teal" />
+      <FloatingChatWidget themeColor="teal" open={advisorOpen} onOpenChange={setAdvisorOpen} />
     </div>
   );
 }
