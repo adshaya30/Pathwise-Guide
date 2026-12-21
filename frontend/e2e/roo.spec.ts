@@ -739,9 +739,9 @@ test('Registration explains a conflict and offers only the two A/L stages', asyn
   await submit.click();
   for (let i = 0; i < 6; i++) await page.locator('#step2-otp-input-' + i).fill(String(i));
   await submit.click();
-  await expect(form.getByText('Before A/L (O/L Completed)')).toBeVisible();
-  await expect(form.getByText('After A/L (A/L Completed)')).toBeVisible();
-  await expect(form.getByText("I'm still exploring")).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Before A\/L \(O\/L Completed\)/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /After A\/L \(A\/L Completed\)/ })).toBeVisible();
+  await expect(page.getByText("I'm still exploring")).toHaveCount(0);
 });
 
 test('Admin login verifies a six-digit code and respects resend and expiry', async ({ page }) => {
@@ -939,35 +939,60 @@ test('Admin bookmarks require login and return admins to the dashboard', async (
 });
 
 
-test('Student registration skips the email OTP only when the backend policy allows it', async ({ page }) => {
-  const user = { email: 'new@example.test', role: 'USER', id: '1', emailVerified: false, accountLocked: false };
-  const otpRequests: string[] = [];
-  await page.route('**/backend-api/**', route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path.endsWith('/csrf')) return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } });
-    if (path.endsWith('/register')) {
-      expect(route.request().postDataJSON()).toEqual({ email: user.email, password: 'TestOnly123!' });
-      return route.fulfill({ json: { success: true, data: { user, verificationRequired: false } } });
+for (const stage of ['al', 'ol'] as const) {
+  test('Student registration opens the selected ' + stage + ' dashboard without OTP or another login page', async ({ page }) => {
+    const user = { email: 'new@example.test', role: 'USER', id: '1', emailVerified: false, accountLocked: false };
+    const otpRequests: string[] = [];
+    let registrations = 0;
+    let logins = 0;
+    let signedIn = false;
+    await page.route('**/backend-api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/csrf')) return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } });
+      if (path.endsWith('/register')) {
+        registrations++;
+        expect(route.request().postDataJSON()).toEqual({ email: user.email, password: 'TestOnly123!' });
+        return route.fulfill({ json: { success: true, data: { user, verificationRequired: false } } });
+      }
+      if (path.endsWith('/verify-otp') || path.endsWith('/resend-otp')) otpRequests.push(path);
+      if (path.endsWith('/login')) {
+        logins++;
+        const { email, password } = route.request().postDataJSON();
+        expect({ email, password }).toEqual({ email: user.email, password: 'TestOnly123!' });
+        // A temporary login failure must not cause a second account creation.
+        if (stage === 'ol' && logins === 1) return route.fulfill({ status: 503, json: { success: false } });
+        signedIn = true;
+        return route.fulfill({ json: { success: true, data: { user } } });
+      }
+      if (path.endsWith('/me')) return signedIn
+        ? route.fulfill({ json: { success: true, data: { user } } })
+        : route.fulfill({ status: 401, json: {} });
+      if (path.endsWith('/after-al/results')) return route.fulfill({ status: 204 });
+      return route.fulfill({ json: [] });
+    });
+    // The selected stage must win over any original navigation intent.
+    await page.goto('/register?redirect=' + encodeURIComponent(stage === 'al' ? '/before-al' : '/after-al/results'));
+    const form = page.locator('form');
+    await expect(form.locator('input[type=text]')).toHaveCount(0);
+    await expect(form.locator('input[type=email]')).toHaveCount(1);
+    await expect(form.locator('input[type=password]')).toHaveCount(1);
+    await form.locator('input[type=email]').fill(user.email);
+    await form.locator('input[type=password]').fill('TestOnly123!');
+    await form.locator('button[type=submit]').click();
+    await expect(page.getByText('Step 2 of 2')).toBeVisible();
+    await expect(page.locator('#step2-otp-input-0')).toHaveCount(0);
+    const dashboard = page.getByRole('button', { name: stage === 'al' ? /After A\/L \(A\/L Completed\)/ : /Before A\/L \(O\/L Completed\)/ });
+    await dashboard.click();
+    if (stage === 'ol') {
+      await expect(page.getByRole('alert').filter({ hasText: 'Your account is ready' })).toBeVisible();
+      await dashboard.click();
     }
-    if (path.endsWith('/verify-otp') || path.endsWith('/resend-otp')) otpRequests.push(path);
-    if (path.endsWith('/me')) return route.fulfill({ status: 401, json: {} });
-    return route.fulfill({ json: [] });
+    await expect(page).toHaveURL(stage === 'al' ? /\/after-al\/dashboard$/ : /\/before-al\/dashboard$/);
+    await expect(page.getByText("You're all set!")).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Create your account' })).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('pathwise_education_stage'))).toBe(stage);
+    expect(registrations).toBe(1);
+    expect(logins).toBe(stage === 'ol' ? 2 : 1);
+    expect(otpRequests).toEqual([]);
   });
-  await page.goto('/register');
-  const form = page.locator('form');
-  await expect(form.locator('input[type=text]')).toHaveCount(0);
-  await expect(form.locator('input[type=email]')).toHaveCount(1);
-  await expect(form.locator('input[type=password]')).toHaveCount(1);
-  await form.locator('input[type=email]').fill(user.email);
-  await form.locator('input[type=password]').fill('TestOnly123!');
-  await form.locator('button[type=submit]').click();
-  await expect(form.getByText('After A/L (A/L Completed)')).toBeVisible();
-  await expect(page.getByText('Step 2 of 3')).toBeVisible();
-  await expect(page.locator('#step2-otp-input-0')).toHaveCount(0);
-  await form.getByText('After A/L (A/L Completed)').click();
-  await form.locator('button[type=submit]').click();
-  await expect(page.getByText('Step 3 of 3')).toBeVisible();
-  await form.locator('button[type=submit]').click();
-  await expect(page).toHaveURL(/\/login\?redirect=%2Fafter-al%2Fresults/);
-  expect(otpRequests).toEqual([]);
-});
+}

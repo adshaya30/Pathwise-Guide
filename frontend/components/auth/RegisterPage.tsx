@@ -3,7 +3,7 @@ import { AuthLayout } from './AuthLayout';
 import { useTranslation } from 'react-i18next';
 
 import React, { useState, useEffect } from 'react';
-import { Mail, Lock, ArrowLeft, AlignLeft, CheckCircle2, Check, Loader2, ShieldCheck, RotateCcw } from 'lucide-react';
+import { Mail, Lock, ArrowLeft, AlignLeft, CheckCircle2, ArrowRight, Loader2, ShieldCheck, RotateCcw } from 'lucide-react';
 import { Link, useNavigate, useLocation } from '@/lib/routerCompat';
 import { InputField } from '@/components/InputField';
 import { PasswordStrengthIndicator } from '@/components/auth/PasswordStrengthIndicator';
@@ -20,11 +20,11 @@ export function RegisterPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const { verifyOtp, resendOtp } = useAuth();
+  const { login, verifyOtp, resendOtp } = useAuth();
   const toast = useToast();
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [verificationRequired, setVerificationRequired] = useState(false);
-  const visibleSteps = verificationRequired ? [1, 2, 3, 4] : [1, 3, 4];
+  const visibleSteps = verificationRequired ? [1, 2, 3] : [1, 3];
 
   const searchParams = new URLSearchParams(location.search);
   const redirectQuery = searchParams.get('redirect');
@@ -42,12 +42,10 @@ export function RegisterPage() {
   const [countdown, setCountdown] = useState(60);
   const [canResend, setCanResend] = useState(false);
 
-  // Step 3 State: Education Stage
+  // Education stage and sign-in progress
   const [conflictEmail, setConflictEmail] = useState<string | null>(null);
-  const [educationStage, setEducationStage] = useState<'ol' | 'al'>(() => {
-    if (redirectQuery?.includes('/after-al')) return 'al';
-    return 'ol';
-  });
+  const [stageError, setStageError] = useState<string | null>(null);
+  const [openingStage, setOpeningStage] = useState<'ol' | 'al' | null>(null);
 
   // Countdown timer for OTP resend in Step 2
   useEffect(() => {
@@ -186,25 +184,28 @@ export function RegisterPage() {
     }
   };
 
-  // Handle Step 3: Save Education Stage -> Move to Step 4
-  const handleStep3Submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('pathwise_education_stage', educationStage);
-      localStorage.setItem('pathwise_has_registered', 'true');
+  // Create a real password-authenticated session using the registration credentials.
+  // The selected dashboard is authoritative, even when registration came from another route.
+  const openDashboard = async (stage: 'ol' | 'al') => {
+    if (isLoading || openingStage) return;
+    setOpeningStage(stage);
+    setIsLoading(true);
+    setStageError(null);
+    try {
+      await login(email, password);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('pathwise_education_stage', stage);
+        localStorage.setItem('pathwise_has_registered', 'true');
+      }
+      setPassword('');
+      toast.success('Welcome to PathWise!');
+      navigate(stage === 'al' ? '/after-al/dashboard' : '/before-al/dashboard', { replace: true });
+    } catch {
+      // The account already exists. Retry sign-in rather than submitting registration again.
+      setStageError('Your account is ready, but we could not sign you in. Please select your dashboard again to retry.');
+      setOpeningStage(null);
+      setIsLoading(false);
     }
-    setStep(4);
-  };
-
-  // Handle Step 4: Finalize and Navigate to Dashboard
-  const handleStep4Finish = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('pathwise_has_registered', 'true');
-    }
-    toast.success('Welcome to PathWise!');
-    const target = redirectQuery && /^\/(after-al|before-al|after-ol)(?:\/|\?|$)/.test(redirectQuery) && !redirectQuery.includes('\\') ? redirectQuery : educationStage === 'al' ? '/after-al/results' : '/before-al';
-    navigate('/login?redirect=' + encodeURIComponent(target), { replace: true });
   };
 
   return (
@@ -228,14 +229,12 @@ export function RegisterPage() {
                 ? 'Account'
                 : step === 2
                 ? 'Verification'
-                : step === 3
-                ? 'Education stage'
-                : 'Done'}
+                : 'Education stage'}
             </span>
           </div>
-          <div className={`grid gap-2 ${verificationRequired ? 'grid-cols-4' : 'grid-cols-3'}`}>
+          <div className={`grid gap-2 ${verificationRequired ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {visibleSteps.map(segment => (
-              <div key={segment} className={`h-1.5 rounded-full transition-colors ${step >= segment ? (segment === 4 ? 'bg-teal' : 'bg-deep-blue') : 'bg-slate-200'}`} />
+              <div key={segment} className={`h-1.5 rounded-full transition-colors ${step >= segment ? 'bg-deep-blue' : 'bg-slate-200'}`} />
             ))}
           </div>
         </div>
@@ -422,172 +421,53 @@ export function RegisterPage() {
           </form>
         )}
 
-        {/* STEP 3: EDUCATION STAGE */}
+        {/* EDUCATION STAGE: click a dashboard to open it directly. */}
         {step === 3 && (
-          <form onSubmit={handleStep3Submit} className="flex flex-col">
+          <div className="flex flex-col">
             <div className="mb-8">
               <h1 className="text-3xl md:text-[2rem] font-bold text-text-main mb-2 tracking-tight font-heading">
-                Where are you in your education journey?
+                Choose your dashboard
               </h1>
               <p className="text-secondary text-[15px] leading-relaxed">
-                This helps PathWise show you the right tools right away — you can change it later.
+                Select your education stage to get started.
               </p>
             </div>
 
-            {/* 3 Options */}
-            <div className="flex flex-col gap-3.5 mb-8">
-              {/* Option 1: I just completed O/L */}
-              <div
-                onClick={() => setEducationStage('ol')}
-                className={`p-4 md:p-5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
-                  educationStage === 'ol'
-                    ? 'border-deep-blue bg-emerald-50/30 ring-1 ring-deep-blue shadow-xs'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-emerald-50 text-deep-blue flex items-center justify-center shrink-0">
-                    <AlignLeft size={22} />
+            <div className="flex flex-col gap-3.5" aria-busy={isLoading}>
+              {([
+                { stage: 'ol', Icon: AlignLeft, title: 'Before A/L (O/L Completed)', description: 'Explore A/L streams, subjects and combinations' },
+                { stage: 'al', Icon: CheckCircle2, title: 'After A/L (A/L Completed)', description: 'Check university eligibility with your results' },
+              ] as const).map(({ stage, Icon, title, description }) => (
+                <button
+                  key={stage}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => void openDashboard(stage)}
+                  className="w-full text-left p-4 md:p-5 rounded-2xl border border-slate-200 bg-white transition-all flex items-center justify-between gap-4 hover:border-deep-blue hover:bg-emerald-50/30 focus-visible:outline-2 focus-visible:outline-deep-blue disabled:opacity-70 disabled:cursor-wait"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="w-12 h-12 rounded-xl bg-emerald-50 text-deep-blue flex items-center justify-center shrink-0">
+                      <Icon size={22} aria-hidden="true" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-text-main leading-tight mb-0.5">{title}</h3>
+                      <p className="text-xs md:text-sm text-secondary leading-snug">{description}</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-base font-bold text-text-main leading-tight mb-0.5">
-                      Before A/L (O/L Completed)
-                    </h3>
-                    <p className="text-xs md:text-sm text-secondary leading-snug">
-                      Explore A/L streams, subjects and combinations
-                    </p>
-                  </div>
-                </div>
-
-                <div className="shrink-0 flex items-center justify-center">
-                  <div
-                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
-                      educationStage === 'ol'
-                        ? 'border-deep-blue'
-                        : 'border-slate-300'
-                    }`}
-                  >
-                    {educationStage === 'ol' && (
-                      <div className="w-2.5 h-2.5 rounded-full bg-deep-blue" />
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Option 2: I completed A/L */}
-              <div
-                onClick={() => setEducationStage('al')}
-                className={`p-4 md:p-5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
-                  educationStage === 'al'
-                    ? 'border-deep-blue bg-emerald-50/30 ring-1 ring-deep-blue shadow-xs'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-teal/10 text-teal flex items-center justify-center shrink-0">
-                    <CheckCircle2 size={22} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-text-main leading-tight mb-0.5">
-                      After A/L (A/L Completed)
-                    </h3>
-                    <p className="text-xs md:text-sm text-secondary leading-snug">
-                      Check university eligibility with your results
-                    </p>
-                  </div>
-                </div>
-
-                <div className="shrink-0 flex items-center justify-center">
-                  <div
-                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
-                      educationStage === 'al'
-                        ? 'border-deep-blue'
-                        : 'border-slate-300'
-                    }`}
-                  >
-                    {educationStage === 'al' && (
-                      <div className="w-2.5 h-2.5 rounded-full bg-deep-blue" />
-                    )}
-                  </div>
-                </div>
-              </div>
-
+                  {openingStage === stage
+                    ? <Loader2 size={20} className="shrink-0 animate-spin text-deep-blue" aria-hidden="true" />
+                    : <ArrowRight size={20} className="shrink-0 text-deep-blue" aria-hidden="true" />}
+                </button>
+              ))}
             </div>
 
-            <button
-              type="submit"
-              className="w-full py-3.5 px-4 bg-deep-blue hover:bg-deep-blue-hover text-white font-semibold rounded-xl shadow-md shadow-deep-blue/20 transition-all active:scale-[0.99] text-[15px] cursor-pointer"
-            >
-              {t('authUi.k30')}
-            </button>
-
-            {verificationRequired && (
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="mt-4 text-sm font-semibold text-secondary hover:text-text-main transition-colors text-center py-2 cursor-pointer"
-              >
-                ← Back
-              </button>
+            {openingStage && (
+              <p role="status" className="text-sm text-secondary mt-4 text-center">Opening your dashboard…</p>
             )}
-          </form>
-        )}
-
-        {/* STEP 4: ALL SET / DONE */}
-        {step === 4 && (
-          <form onSubmit={handleStep4Finish} className="flex flex-col text-center items-center">
-            {/* Success Teal Icon */}
-            <div className="w-16 h-16 rounded-full bg-teal/10 flex items-center justify-center text-teal mb-6">
-              <Check size={28} className="stroke-[3]" />
-            </div>
-
-            <h1 className="text-3xl md:text-[2rem] font-bold text-text-main mb-2 tracking-tight font-heading">
-              You're all set!
-            </h1>
-            
-            <p className="text-secondary text-[15px] leading-relaxed mb-8">
-              Your dashboard is ready — built around{' '}
-              <strong className="text-text-main font-semibold">
-                {educationStage === 'ol'
-                  ? 'O/L → A/L subject exploration'
-                  : 'A/L university eligibility'}
-              </strong>
-              .
-            </p>
-
-            {/* Summary Card */}
-            <div className="w-full bg-white border border-slate-200/80 rounded-2xl p-5 mb-8 text-left shadow-xs">
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-secondary font-medium">Account</span>
-                <span className="text-text-main font-medium">{email || 'student@example.com'}</span>
-              </div>
-              
-              <div className="border-b border-slate-100 my-3.5" />
-              
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-secondary font-medium">Stage</span>
-                <span className="text-deep-blue font-semibold">
-                  {educationStage === 'ol' ? 'O/L Complete' : 'A/L Complete'}
-                </span>
-              </div>
-            </div>
-
-            {/* Go to Dashboard Button */}
-            <button
-              type="submit"
-              className="w-full py-3.5 px-4 bg-teal hover:bg-[#0f766e] text-white font-semibold rounded-xl shadow-md shadow-teal/20 transition-all active:scale-[0.99] text-[15px] cursor-pointer"
-            >
-              {t('authUi.k45')}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStep(3)}
-              className="mt-4 text-sm font-semibold text-secondary hover:text-text-main transition-colors text-center py-2 cursor-pointer"
-            >
-              ← Back
-            </button>
-          </form>
+            {stageError && (
+              <p role="alert" className="text-sm text-red-700 mt-4">{stageError}</p>
+            )}
+          </div>
         )}
       </div>
     </AuthLayout>
