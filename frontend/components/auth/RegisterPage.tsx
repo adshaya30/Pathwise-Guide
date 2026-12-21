@@ -25,6 +25,8 @@ export function RegisterPage() {
   const { verifyOtp, resendOtp } = useAuth();
   const toast = useToast();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [verificationRequired, setVerificationRequired] = useState(false);
+  const visibleSteps = verificationRequired ? [1, 2, 3, 4] : [1, 3, 4];
 
   const searchParams = new URLSearchParams(location.search);
   const redirectQuery = searchParams.get('redirect');
@@ -106,10 +108,16 @@ export function RegisterPage() {
       setIsLoading(true);
       setFieldErrors({});
 
-      // Register with backend & dispatch 6-digit OTP email
-      await authApiService.register(email, password);
-
-      // Notification Strategy: Toast on OTP sent
+      const result = await authApiService.register(email, password);
+      // The backend decides whether email verification is required.
+      // Older backends without the flag still require OTP.
+      const requiresOtp = result.verificationRequired !== false;
+      setVerificationRequired(requiresOtp);
+      if (!requiresOtp) {
+        toast.success('Account created successfully!');
+        setStep(3);
+        return;
+      }
       toast.info('Verification code sent to your email!');
 
       // Move to Step 2: OTP Verification
@@ -231,10 +239,10 @@ export function RegisterPage() {
       </Link>
 
       <div className="w-full max-w-[460px] flex flex-col">
-        {/* Stepper Progress Header (4 Steps) */}
+        {/* Show only the steps applicable to this registration. */}
         <div className="mb-6">
           <div className="flex justify-between items-center text-xs font-medium text-slate-500 mb-2 font-mono">
-            <span>Step {step} of 4</span>
+            <span>Step {visibleSteps.indexOf(step) + 1} of {visibleSteps.length}</span>
             <span>
               {step === 1
                 ? 'Account'
@@ -245,12 +253,10 @@ export function RegisterPage() {
                 : 'Done'}
             </span>
           </div>
-          {/* 4-Segment Progress Bar */}
-          <div className="grid grid-cols-4 gap-2">
-            <div className={`h-1.5 rounded-full transition-colors ${step >= 1 ? 'bg-deep-blue' : 'bg-slate-200'}`} />
-            <div className={`h-1.5 rounded-full transition-colors ${step >= 2 ? 'bg-deep-blue' : 'bg-slate-200'}`} />
-            <div className={`h-1.5 rounded-full transition-colors ${step >= 3 ? 'bg-deep-blue' : 'bg-slate-200'}`} />
-            <div className={`h-1.5 rounded-full transition-colors ${step === 4 ? 'bg-teal' : 'bg-slate-200'}`} />
+          <div className={`grid gap-2 ${verificationRequired ? 'grid-cols-4' : 'grid-cols-3'}`}>
+            {visibleSteps.map(segment => (
+              <div key={segment} className={`h-1.5 rounded-full transition-colors ${step >= segment ? (segment === 4 ? 'bg-teal' : 'bg-deep-blue') : 'bg-slate-200'}`} />
+            ))}
           </div>
         </div>
 
@@ -564,13 +570,15 @@ export function RegisterPage() {
               {t('authUi.k30')}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setStep(2)}
-              className="mt-4 text-sm font-semibold text-secondary hover:text-text-main transition-colors text-center py-2 cursor-pointer"
-            >
-              ← Back
-            </button>
+            {verificationRequired && (
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="mt-4 text-sm font-semibold text-secondary hover:text-text-main transition-colors text-center py-2 cursor-pointer"
+              >
+                ← Back
+              </button>
+            )}
           </form>
         )}
 

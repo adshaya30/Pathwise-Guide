@@ -98,7 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const data = await authApiService.register(email, password);
       notify.success('Account registered successfully', {
-        description: 'Welcome to PathWise! Please verify your email.',
+        description: data.verificationRequired === false ? 'Welcome to PathWise! You can now sign in.' : 'Welcome to PathWise! Please verify your email.',
       });
       return data;
     } finally {

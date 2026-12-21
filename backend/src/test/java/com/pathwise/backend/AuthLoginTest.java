@@ -21,7 +21,7 @@ class AuthLoginTest {
     private final UserRepository users = mock(UserRepository.class);
     private final PasswordEncoder passwords = mock(PasswordEncoder.class);
     private final AuthChallengeService challenges = mock(AuthChallengeService.class);
-    private final AuthController controller = new AuthController(users, new LoginAccounts(users), passwords, challenges, null);
+    private final AuthController controller = new AuthController(users, new LoginAccounts(users, true), passwords, challenges, null);
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final String email = "student@example.test";
     private final User account = User.builder().id(UUID.randomUUID()).email(email)
@@ -63,6 +63,62 @@ class AuthLoginTest {
         when(challenges.consume(account.getId(), AuthChallenge.Purpose.ADMIN_LOGIN, "123456")).thenReturn(true);
         assertEquals(200, login("123456"));
         verify(users, times(3)).findByEmail(email);
+    }
+
+    @Test
+    void studentRegistrationSkipsOtpAndPreservesUnverifiedStatus() {
+        var studentController = new AuthController(users, new LoginAccounts(users, false), passwords, challenges, null);
+        when(passwords.encode("TestOnly123!")).thenReturn("test-hash");
+        when(users.save(any(User.class))).thenAnswer(invocation -> {
+            User saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            assertFalse(saved.isEmailVerified());
+            assertEquals("USER", saved.getRole());
+            assertEquals("test-hash", saved.getPasswordHash());
+            return saved;
+        });
+        var response = studentController.register(Map.of("email", email, "password", "TestOnly123!"));
+        assertEquals(200, response.getStatusCode().value());
+        var data = (Map<?, ?>) ((Map<?, ?>) response.getBody()).get("data");
+        assertEquals(false, data.get("verificationRequired"));
+        assertEquals(false, ((Map<?, ?>) data.get("user")).get("emailVerified"));
+        verifyNoInteractions(challenges);
+    }
+
+    @Test
+    void registrationStillSendsOtpWhenReenabled() {
+        when(passwords.encode("TestOnly123!")).thenReturn("test-hash");
+        when(users.save(any(User.class))).thenAnswer(invocation -> {
+            User saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+        var response = controller.register(Map.of("email", email, "password", "TestOnly123!"));
+        assertEquals(200, response.getStatusCode().value());
+        var data = (Map<?, ?>) ((Map<?, ?>) response.getBody()).get("data");
+        assertEquals(true, data.get("verificationRequired"));
+        verify(challenges).issue(any(UUID.class), eq(AuthChallenge.Purpose.EMAIL_VERIFICATION));
+    }
+
+    @Test
+    void unverifiedStudentCanSignInOnlyWithValidCredentialsDuringPause() {
+        var studentController = new AuthController(users, new LoginAccounts(users, false), passwords, challenges, null);
+        account.setEmailVerified(false);
+        when(users.findByEmail(email)).thenReturn(java.util.Optional.of(account));
+        when(passwords.matches("example", "test-hash")).thenReturn(true);
+        var body = Map.of("email", email, "password", "example");
+        assertEquals(401, studentController.login(Map.of("email", email, "password", "wrong"), request, new MockHttpServletResponse()).getStatusCode().value());
+        assertEquals(200, studentController.login(body, request, new MockHttpServletResponse()).getStatusCode().value());
+        assertFalse(account.isEmailVerified());
+        assertEquals(email, SecurityContextHolder.getContext().getAuthentication().getName());
+        verifyNoInteractions(challenges);
+        account.setAccountLocked(true);
+        assertThrows(org.springframework.security.core.userdetails.UsernameNotFoundException.class,
+            () -> new LoginAccounts(users, false).requireActive(email));
+        account.setAccountLocked(false);
+        account.setRole("ADMIN");
+        assertThrows(org.springframework.security.core.userdetails.UsernameNotFoundException.class,
+            () -> new LoginAccounts(users, false).requireActive(email));
     }
 
     @Test

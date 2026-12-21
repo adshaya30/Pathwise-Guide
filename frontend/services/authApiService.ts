@@ -15,6 +15,7 @@ export interface AuthResponseDto {
   tokenType: string;
   expiresIn: number;
   user: UserDto;
+  verificationRequired?: boolean;
 }
 
 export interface ApiResponse<T> {
