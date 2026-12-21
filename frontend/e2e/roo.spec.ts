@@ -722,13 +722,15 @@ test('Registration explains a conflict and offers only the two A/L stages', asyn
   });
   await page.goto('/register');
   const form = page.locator('form');
-  await form.locator('input[type=text]').first().fill('Test Student');
+  await expect(form.locator('input[type=text]')).toHaveCount(0);
+  await expect(form.locator('input[type=email]')).toHaveCount(1);
+  await expect(form.locator('input[type=password]')).toHaveCount(1);
   const email = form.locator('input[type=email]');
   await email.fill(user.email);
   await expect(page.getByRole('button', { name: /google/i })).toHaveCount(0);
   await form.locator('input[type=password]').first().fill('password');
   await expect(form.locator('.grid-cols-4 > div').first()).toHaveCSS('background-color', 'rgb(0, 69, 46)');
-  for (const input of await form.locator('input[type=password]').all()) await input.fill('TestOnly123!');
+  await form.locator('input[type=password]').fill('TestOnly123!');
   const submit = form.locator('button[type=submit]');
   await submit.click();
   await expect(form.getByText(/This email is already in use/)).toBeVisible();
@@ -943,16 +945,21 @@ test('Student registration skips the email OTP only when the backend policy allo
   await page.route('**/backend-api/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/csrf')) return route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } });
-    if (path.endsWith('/register')) return route.fulfill({ json: { success: true, data: { user, verificationRequired: false } } });
+    if (path.endsWith('/register')) {
+      expect(route.request().postDataJSON()).toEqual({ email: user.email, password: 'TestOnly123!' });
+      return route.fulfill({ json: { success: true, data: { user, verificationRequired: false } } });
+    }
     if (path.endsWith('/verify-otp') || path.endsWith('/resend-otp')) otpRequests.push(path);
     if (path.endsWith('/me')) return route.fulfill({ status: 401, json: {} });
     return route.fulfill({ json: [] });
   });
   await page.goto('/register');
   const form = page.locator('form');
-  await form.locator('input[type=text]').first().fill('Test Student');
+  await expect(form.locator('input[type=text]')).toHaveCount(0);
+  await expect(form.locator('input[type=email]')).toHaveCount(1);
+  await expect(form.locator('input[type=password]')).toHaveCount(1);
   await form.locator('input[type=email]').fill(user.email);
-  for (const input of await form.locator('input[type=password]').all()) await input.fill('TestOnly123!');
+  await form.locator('input[type=password]').fill('TestOnly123!');
   await form.locator('button[type=submit]').click();
   await expect(form.getByText('After A/L (A/L Completed)')).toBeVisible();
   await expect(page.getByText('Step 2 of 3')).toBeVisible();
