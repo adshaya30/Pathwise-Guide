@@ -1,6 +1,7 @@
 package com.pathwise.backend.config;
 
 import com.pathwise.backend.repository.UserRepository;
+import com.pathwise.backend.service.LoginAccounts;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -11,7 +12,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 @Configuration
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, UserRepository users) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, UserRepository users, LoginAccounts loginAccounts) throws Exception {
         http.cors(cors -> {})
             .logout(logout -> logout.disable())
             .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
@@ -37,7 +38,7 @@ public class SecurityConfig {
                 if (auth != null && auth.isAuthenticated() && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
                     var account = users.findByEmail(auth.getName()).orElse(null);
                     boolean admin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-                    if (account == null || account.isAccountLocked() || !account.isEmailVerified() || account.getPasswordHash() == null || admin != "ADMIN".equals(account.getRole())) {
+                    if (!loginAccounts.isActive(account) || admin != "ADMIN".equals(account.getRole())) {
                         new org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler().logout(req, res, auth);
                         res.sendError(401);
                         return;

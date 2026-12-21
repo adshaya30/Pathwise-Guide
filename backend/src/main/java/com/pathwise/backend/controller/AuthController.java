@@ -136,9 +136,13 @@ public class AuthController {
         var user = users.save(com.pathwise.backend.entity.User.builder().email(email)
             .fullName("PathWise Student").role("USER").preferredLanguage("en")
             .passwordHash(passwords.encode(password)).emailVerified(false).build());
-        challenges.issue(user.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.EMAIL_VERIFICATION);
-        return ResponseEntity.ok(Map.of("success", true, "message", "Verification required",
-            "data", Map.of("user", Map.of("id", user.getId().toString(), "email", email, "role", "USER", "emailVerified", false, "accountLocked", false))));
+        boolean verificationRequired = details.studentEmailVerificationRequired();
+        if (verificationRequired)
+            challenges.issue(user.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.EMAIL_VERIFICATION);
+        return ResponseEntity.ok(Map.of("success", true,
+            "message", verificationRequired ? "Verification required" : "Account created. Please sign in.",
+            "data", Map.of("verificationRequired", verificationRequired,
+                "user", Map.of("id", user.getId().toString(), "email", email, "role", "USER", "emailVerified", false, "accountLocked", false))));
     }
 
     @org.springframework.transaction.annotation.Transactional

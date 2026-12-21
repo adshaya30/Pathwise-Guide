@@ -10,7 +10,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "pathwise.auth.student-email-verification-required=false")
 class SecurityAuthorizationTest {
     @Autowired WebApplicationContext context;
     @Autowired com.pathwise.backend.repository.UserRepository users;
@@ -37,6 +37,22 @@ class SecurityAuthorizationTest {
     void guestCannotReadAdminDocuments() throws Exception {
         MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build()
             .perform(get("/api/admin/documents")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unverifiedStudentSessionCanReadProfileButNotAdminData() throws Exception {
+        var student = users.findByEmail("student@example.test").orElseThrow();
+        student.setEmailVerified(false);
+        users.save(student);
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        mvc.perform(get("/api/auth/me").with(user("student@example.test").roles("USER")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.user.emailVerified").value(false));
+        mvc.perform(get("/api/admin/documents").with(user("student@example.test").roles("USER")))
+            .andExpect(status().isForbidden());
+        student.setAccountLocked(true);
+        users.save(student);
+        mvc.perform(get("/api/auth/me").with(user("student@example.test").roles("USER")))
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
