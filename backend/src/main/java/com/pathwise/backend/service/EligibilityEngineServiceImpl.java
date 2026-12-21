@@ -164,6 +164,9 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 continue;
             }
 
+            // Enforce published course-specific A/L grade minima independently of Z-score.
+            AlGradeCheck alGradeCheck = checkCourseAlGrades(result, courseCodePrefix, courseName);
+
             // Check O/L requirements
             OlRequirement olReq = olReqsByUniCode.get(uCode.toUpperCase(Locale.ROOT));
             if (olReq == null && !courseCodePrefix.isBlank()) {
@@ -227,6 +230,9 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             } else if (!subjectCheck.isCompatible()) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = subjectCheck.note();
+            } else if (alGradeCheck.failure() != null) {
+                eligibilityStatus = "NOT_ELIGIBLE";
+                ineligibilityNote = alGradeCheck.failure();
             } else if (!ol.failures.isEmpty()) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = String.join("; ", ol.failures);
@@ -295,7 +301,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                     .durationLabel(duration)
                     .facultyOrSelection(uniName)
                     .alPrerequisitesSummary(minimumEligibility.isBlank() ? null : minimumEligibility)
-                    .alMinimumGrade("3 S passes in approved A/L subjects")
+                    .alMinimumGrade(alGradeCheck.minimum())
                     .aptitudeTestNotes(hasAptitude ? "Requires passing the official University Aptitude Test" : null)
                     .build();
 
@@ -505,6 +511,55 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
 
         // 11. Open / All-Island Degrees (Law 025, Architecture 023, Design 024, MIT 027, ICT 038, IS 096, Facilities Mgt 056, Sports Science 074, Translation 098, Software Eng 114, Green Tech 095)
         return new SubjectMatchResult(true, "Minimum Eligibility met");
+    }
+
+    // These course-code rules mirror explicit above-S A/L minima in the current
+    // course catalogue. O/L credit requirements are evaluated separately.
+    private record AlGradeCheck(String minimum, String failure) {}
+
+    private static AlGradeCheck checkCourseAlGrades(AlResult result, String courseCode, String courseName) {
+        Map<String, Integer> grades = new HashMap<>();
+        addAlGrade(grades, result.getSubject1(), result.getSubject1Grade());
+        addAlGrade(grades, result.getSubject2(), result.getSubject2Grade());
+        addAlGrade(grades, result.getSubject3(), result.getSubject3Grade());
+
+        if ("001".equals(courseCode) || "MEDICINE".equals(normalizeKey(courseName))) {
+            String minimum = "At least two C grades and one S grade in Biology, Chemistry and Physics at G.C.E. (A/L)";
+            List<Integer> required = List.of(grades.getOrDefault("BIOLOGY", 0),
+                    grades.getOrDefault("CHEMISTRY", 0), grades.getOrDefault("PHYSICS", 0));
+            boolean meets = required.stream().allMatch(g -> g >= 1)
+                    && required.stream().filter(g -> g >= 2).count() >= 2;
+            return new AlGradeCheck(minimum, meets ? null : "A/L Medicine requirement not met: " + minimum + ".");
+        }
+
+        List<String> subjects = switch (courseCode) {
+            case "068" -> List.of("MUSIC", "MUSICORIENTAL", "MUSICWESTERN", "ORIENTALMUSIC", "WESTERNMUSIC");
+            case "069" -> List.of("DANCE", "DANCEINDIGENOUS", "INDIGENOUSDANCE");
+            case "070", "072", "085" -> List.of("ART");
+            case "071" -> List.of("DRAMATHEATRE", "DRAMAANDTHEATRE");
+            case "098" -> List.of("ENGLISH", "ENGLISHLITERATURE", "SINHALA", "TAMIL");
+            default -> List.of();
+        };
+        if (subjects.isEmpty()) return new AlGradeCheck("3 S passes in approved A/L subjects", null);
+
+        String requiredSubject = switch (courseCode) {
+            case "068" -> "Music";
+            case "069" -> "Dance";
+            case "070", "072", "085" -> "Art";
+            case "071" -> "Drama & Theatre";
+            case "098" -> "English, Sinhala or Tamil";
+            default -> "";
+        };
+        String minimum = "At least a C grade in " + requiredSubject + " and S grades in the other two G.C.E. (A/L) subjects";
+        boolean meets = grades.size() == 3 && grades.values().stream().allMatch(g -> g >= 1)
+                && subjects.stream().anyMatch(subject -> grades.getOrDefault(subject, 0) >= 2);
+        return new AlGradeCheck(minimum, meets ? null : "A/L subject grade requirement not met: " + minimum + ".");
+    }
+
+    private static void addAlGrade(Map<String, Integer> grades, String subject, String grade) {
+        if (subject == null || subject.isBlank()) return;
+        int value = grade == null ? 0 : gradeValue(grade.trim().toUpperCase(Locale.ROOT));
+        grades.merge(normalizeKey(subject), value, Math::min);
     }
 
     private static boolean isGradeF(String grade) {
