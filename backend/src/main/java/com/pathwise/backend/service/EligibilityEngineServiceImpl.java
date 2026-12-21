@@ -532,6 +532,18 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             return new AlGradeCheck(minimum, meets ? null : "A/L Medicine requirement not met: " + minimum + ".");
         }
 
+        // The 104 programme requires the A/L ICT subject itself, not merely a
+        // qualifying stream, high score or O/L technology grade.
+        if ("104".equals(courseCode)) {
+            String minimum = "At least S grades in Information and Communication Technology (ICT) and two other approved A/L subjects";
+            boolean hasIctPass = List.of("ICT", "INFORMATIONCOMMUNICATIONTECHNOLOGYICT",
+                            "INFORMATIONANDCOMMUNICATIONTECHNOLOGYICT", "INFORMATIONCOMMUNICATIONTECHNOLOGY",
+                            "INFORMATIONANDCOMMUNICATIONTECHNOLOGY")
+                    .stream().anyMatch(subject -> grades.getOrDefault(subject, 0) >= 1);
+            boolean meets = grades.size() == 3 && grades.values().stream().allMatch(g -> g >= 1) && hasIctPass;
+            return new AlGradeCheck(minimum, meets ? null : "A/L subject grade requirement not met: " + minimum + ".");
+        }
+
         List<String> subjects = switch (courseCode) {
             case "068" -> List.of("MUSIC", "MUSICORIENTAL", "MUSICWESTERN", "ORIENTALMUSIC", "WESTERNMUSIC");
             case "069" -> List.of("DANCE", "DANCEINDIGENOUS", "INDIGENOUSDANCE");

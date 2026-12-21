@@ -89,6 +89,15 @@ class CourseAlGradeRequirementTest {
         }
     }
 
+    @Test void ictProgrammeRequiresAnActualAlIctPass() {
+        assertEquals("NOT_ELIGIBLE", evaluate("104","Information Communication Technology","Biological Science",
+                new String[]{"Biology","Physics","Chemistry"}, new String[]{"A","A","A"},
+                "2.5",null,false).getEligibilityStatus());
+        assertEquals("ELIGIBLE", evaluate("104","Information Communication Technology","Technology",
+                new String[]{"Information & Communication Technology (ICT)","Engineering Technology","Science for Technology"},
+                new String[]{"S","S","S"}, "1.8","1.5",false).getEligibilityStatus());
+    }
+
     @Test void translationNeedsCreditInAnAlLanguageNotAnUnrelatedSubject() {
         String[] subjects = {"Tamil","History","Geography"};
         assertEquals("NOT_ELIGIBLE", evaluate("098","Translation Studies","Arts",subjects,
