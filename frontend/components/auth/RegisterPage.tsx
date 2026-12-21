@@ -3,7 +3,7 @@ import { AuthLayout } from './AuthLayout';
 import { useTranslation } from 'react-i18next';
 
 import React, { useState, useEffect } from 'react';
-import { User, Mail, Lock, ArrowLeft, AlignLeft, CheckCircle2, Check, Loader2, ShieldCheck, RotateCcw } from 'lucide-react';
+import { Mail, Lock, ArrowLeft, AlignLeft, CheckCircle2, Check, Loader2, ShieldCheck, RotateCcw } from 'lucide-react';
 import { Link, useNavigate, useLocation } from '@/lib/routerCompat';
 import { InputField } from '@/components/InputField';
 import { PasswordStrengthIndicator } from '@/components/auth/PasswordStrengthIndicator';
@@ -12,10 +12,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 
 interface FieldErrors {
-  fullName?: string;
   email?: string;
   password?: string;
-  confirmPassword?: string;
 }
 
 export function RegisterPage() {
@@ -33,10 +31,8 @@ export function RegisterPage() {
   const loginLink = redirectQuery ? `/login?redirect=${encodeURIComponent(redirectQuery)}` : '/login';
   
   // Step 1 State: Account Creation
-  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isLoading, setIsLoading] = useState(false);
 
@@ -68,11 +64,6 @@ export function RegisterPage() {
     const errors: FieldErrors = {};
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    // Full name check
-    if (!fullName.trim()) {
-      errors.fullName = 'Full name is required';
-    }
-
     // Email check
     if (!email.trim()) {
       errors.email = t('authUi.k19');
@@ -85,13 +76,6 @@ export function RegisterPage() {
       errors.password = t('authUi.k21');
     } else if (password.length < 8 || password.length > 128) {
       errors.password = 'Password must contain 8 to 128 characters';
-    }
-
-    // Confirm password check
-    if (!confirmPassword) {
-      errors.confirmPassword = 'Confirm password is required';
-    } else if (password !== confirmPassword) {
-      errors.confirmPassword = t('authUi.k40');
     }
 
     setFieldErrors(errors);
@@ -207,7 +191,6 @@ export function RegisterPage() {
     e.preventDefault();
     if (typeof window !== 'undefined') {
       localStorage.setItem('pathwise_education_stage', educationStage);
-      localStorage.setItem('pathwise_full_name', fullName);
       localStorage.setItem('pathwise_has_registered', 'true');
     }
     setStep(4);
@@ -223,9 +206,6 @@ export function RegisterPage() {
     const target = redirectQuery && /^\/(after-al|before-al|after-ol)(?:\/|\?|$)/.test(redirectQuery) && !redirectQuery.includes('\\') ? redirectQuery : educationStage === 'al' ? '/after-al/results' : '/before-al';
     navigate('/login?redirect=' + encodeURIComponent(target), { replace: true });
   };
-
-  // Extract first name for personalized greeting
-  const firstName = fullName.trim().split(' ')[0] || 'Student';
 
   return (
     <AuthLayout>
@@ -277,20 +257,6 @@ export function RegisterPage() {
 
             <form onSubmit={handleStep1Submit} className="flex flex-col gap-4" noValidate>
               <InputField
-                label={t('authUi.k27')}
-                type="text"
-                placeholder={t('authUi.k28')}
-                value={fullName}
-                onChange={(e) => {
-                  setFullName(e.target.value);
-                  if (fieldErrors.fullName) setFieldErrors({ ...fieldErrors, fullName: undefined });
-                }}
-                icon={<User size={18} />}
-                error={fieldErrors.fullName}
-                required
-              />
-
-              <InputField
                 label={t('authUi.k6')}
                 type="email"
                 placeholder="you@example.com"
@@ -328,21 +294,6 @@ export function RegisterPage() {
                 />
                 <PasswordStrengthIndicator password={password} />
               </div>
-
-              <InputField
-                label={t('authUi.k29')}
-                type="password"
-                placeholder="Repeat your password"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                  if (fieldErrors.confirmPassword) setFieldErrors({ ...fieldErrors, confirmPassword: undefined });
-                }}
-                icon={<Lock size={18} />}
-                showPasswordToggle
-                error={fieldErrors.confirmPassword}
-                required
-              />
 
               <button
                 type="submit"
@@ -591,7 +542,7 @@ export function RegisterPage() {
             </div>
 
             <h1 className="text-3xl md:text-[2rem] font-bold text-text-main mb-2 tracking-tight font-heading">
-              You're all set, {firstName}
+              You're all set!
             </h1>
             
             <p className="text-secondary text-[15px] leading-relaxed mb-8">
