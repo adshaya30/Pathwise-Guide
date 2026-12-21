@@ -12,7 +12,7 @@ import { EligibilityBadge, type EligibilityStatus } from '@/components/common/El
 import { SavedCourseButton } from '@/components/common/SavedCourseButton';
 import { useStudentEligibility } from '@/hooks/useStudentEligibility';
 import { useSavedCourses } from '@/hooks/useSavedCourses';
-import { formatZScoreDiff } from '@/utils/eligibilityUtils';
+import { formatCutoff, formatZScoreDiff } from '@/utils/eligibilityUtils';
 
 export const SavedCoursesPage: FC = () => {
   const { t } = useTranslation();
@@ -128,11 +128,11 @@ export const SavedCoursesPage: FC = () => {
                         {t('eligibility.cutoffZScore')}
                       </div>
                       <div className="text-sm md:text-base font-bold text-slate-900 tabular-nums leading-tight">
-                        {item.cutoff.toFixed(4)}
+                        {formatCutoff(item.cutoff)}
                       </div>
                       <div
                         className={`text-xs tabular-nums font-bold ${
-                          item.zScoreDiff >= 0 ? 'text-[#166534]' : 'text-[#991B1B]'
+                          item.zScoreDiff === null ? 'text-slate-400' : item.zScoreDiff >= 0 ? 'text-[#166534]' : 'text-[#991B1B]'
                         }`}
                       >
                         {formatZScoreDiff(item.zScoreDiff)}

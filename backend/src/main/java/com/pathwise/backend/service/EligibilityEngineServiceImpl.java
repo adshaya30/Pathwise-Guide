@@ -234,7 +234,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 // Strict Z-score cutoff requirement: Candidate must meet or exceed cutoff
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = String.format("Z-score (%.4f) below cutoff (%.4f)", studentZ.doubleValue(), cutoffValue.doubleValue());
-            } else if (!ol.missing.isEmpty() || hasAptitude) {
+            } else if (cutoffValue == null || !ol.missing.isEmpty() || hasAptitude) {
                 eligibilityStatus = "NEEDS_REVIEW";
             } else {
                 // Non-aptitude degree: Candidate meets minimum eligibility, O/L, and Z-score cutoff!
@@ -246,7 +246,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 reachChance++;
             } else if ("NEEDS_REVIEW".equals(eligibilityStatus)) {
                 chanceCategory = "NEEDS_REVIEW";
-            } else if (diff == null || diff.compareTo(HIGH_CHANCE_THRESHOLD) >= 0) {
+            } else if (diff != null && diff.compareTo(HIGH_CHANCE_THRESHOLD) >= 0) {
                 highChance++;
             } else {
                 chanceCategory = "TARGET_CHANCE";
@@ -261,6 +261,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 prereqNote = ineligibilityNote;
             } else if ("NEEDS_REVIEW".equals(eligibilityStatus)) {
                 List<String> steps = new ArrayList<>();
+                if (cutoffValue == null) steps.add("District cutoff unavailable. Check published UGC requirements.");
                 if (!ol.missing.isEmpty()) steps.add("Enter your O/L grades for " + String.join(", ", ol.missing) + ".");
                 if (hasAptitude) steps.add("An aptitude or practical test is required.");
                 prereqNote = String.join(" ", steps);
@@ -283,7 +284,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                     .zScoreDifference(diff)
                     .chanceCategory(chanceCategory)
                     .eligibilityStatus(eligibilityStatus)
-                    .selectionMethod(cutoffValue != null ? "MERIT_AND_DISTRICT" : "ALL_ISLAND_MERIT_ONLY")
+                    .selectionMethod(cutoffValue != null ? "MERIT_AND_DISTRICT" : null)
                     .hasAptitudeTest(hasAptitude)
                     .prerequisitesMet(prereqNote)
                     .olRequirementsMet(olMet)

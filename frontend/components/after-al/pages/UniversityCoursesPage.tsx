@@ -13,7 +13,7 @@ import { SavedCourseButton } from '@/components/common/SavedCourseButton';
 import { afterAlApiService } from '@/services/afterAlApiService';
 import { useStudentEligibility } from '@/hooks/useStudentEligibility';
 import { studentQueryKeys } from '@/lib/queryKeys';
-import { buildComparePath, mapApiCoursesToEvaluated, type EvaluatedCourse } from '@/utils/eligibilityUtils';
+import { buildComparePath, compareCutoffDescending, formatCutoff, mapApiCoursesToEvaluated, type EvaluatedCourse } from '@/utils/eligibilityUtils';
 import { formatDegreeName, formatUniversityName } from '@/constants/universities';
 
 export const UniversityCoursesPage: FC = () => {
@@ -72,9 +72,9 @@ export const UniversityCoursesPage: FC = () => {
 
             return matchesQuery && matchesStatus;
           })
-          .sort((a, b) => b.cutoff - a.cutoff || a.courseName.localeCompare(b.courseName));
+          .sort((a, b) => compareCutoffDescending(a.cutoff, b.cutoff) || a.courseName.localeCompare(b.courseName));
 
-        const topCutoff = matchedCourses.reduce((max, c) => Math.max(max, c.cutoff), Number.NEGATIVE_INFINITY);
+        const topCutoff = matchedCourses.reduce((max, c) => Math.max(max, c.cutoff ?? Number.NEGATIVE_INFINITY), Number.NEGATIVE_INFINITY);
 
         return {
           ...uni,
@@ -354,7 +354,7 @@ export const UniversityCoursesPage: FC = () => {
                       <span>{t('eligibility.eligibleTag')}</span>
                     </div>
                     <p className="text-xs text-emerald-900/90 leading-relaxed">
-                      {t('portal.above', { score: studentZ.toFixed(4), cutoff: selectedCourseInfo.course.cutoff.toFixed(4) })}
+                      {t('portal.above', { score: studentZ.toFixed(4), cutoff: formatCutoff(selectedCourseInfo.course.cutoff) })}
                     </p>
                   </div>
                 )}
@@ -378,8 +378,8 @@ export const UniversityCoursesPage: FC = () => {
                       <span>{t('eligibility.notEligibleTag')}</span>
                     </div>
                     <p className="text-xs text-rose-900/90 leading-relaxed">
-                      {studentZ < selectedCourseInfo.course.cutoff
-                        ? t('portal.below', { score: studentZ.toFixed(4), cutoff: selectedCourseInfo.course.cutoff.toFixed(4) })
+                      {selectedCourseInfo.course.cutoff !== null && studentZ < selectedCourseInfo.course.cutoff
+                        ? t('portal.below', { score: studentZ.toFixed(4), cutoff: formatCutoff(selectedCourseInfo.course.cutoff) })
                         : selectedCourseInfo.course.explanation || t('portal.criteriaMissing')}
                     </p>
                   </div>
@@ -446,7 +446,7 @@ export const UniversityCoursesPage: FC = () => {
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
                     <span className="text-xs text-slate-400 font-bold uppercase">{t('eligibility.cutoffZScore')}</span>
                     <div className="text-base font-bold text-slate-900 tabular-nums mt-0.5">
-                      {selectedCourseInfo.course.cutoff.toFixed(4)}
+                      {formatCutoff(selectedCourseInfo.course.cutoff)}
                     </div>
                   </div>
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">

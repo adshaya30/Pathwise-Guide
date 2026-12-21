@@ -437,6 +437,36 @@ for (const [portal, width] of [['before-al', 375], ['after-al', 1440]] as const)
   });
 }
 
+test('Missing district cutoff stays under review while real zero cutoffs stay numeric', async ({ page }) => {
+  const courses = [
+    { uniCode: 'M1', courseName: 'Medicine Missing Cutoff', universityName: 'University of Colombo', cutoffZScore: null, zScoreDifference: null, eligibilityStatus: 'ELIGIBLE', prerequisitesMet: 'Minimum Eligibility met' },
+    { uniCode: 'Z1', courseName: 'Real Zero Cutoff', universityName: 'University of Colombo', cutoffZScore: 0, zScoreDifference: 0.2315, eligibilityStatus: 'ELIGIBLE' },
+    { uniCode: 'N1', courseName: 'Negative Cutoff', universityName: 'University of Colombo', cutoffZScore: -0.1, eligibilityStatus: 'ELIGIBLE' },
+  ];
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/me')) {
+      const user = { id: '1', email: 'test@example.test', fullName: 'Test', role: 'USER', emailVerified: true, accountLocked: false };
+      return route.fulfill({ json: { success: true, data: { user } } });
+    }
+    if (path.endsWith('/after-al/results')) return route.fulfill({ json: { cgtMarks: 68, zScore: 0.2315, district: 'Colombo', examYear: 2025, stream: 'Biological Science', subject1: 'Biology', subject1Grade: 'C', subject2: 'Chemistry', subject2Grade: 'C', subject3: 'Physics', subject3Grade: 'S' } });
+    if (path.endsWith('/after-al/universities')) return route.fulfill({ json: { universities: [{ code: 'UOC', name: 'University of Colombo', courses }] } });
+    if (path.endsWith('/after-al/cutoffs')) return route.fulfill({ json: [] });
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/after-al/eligibility');
+  const main = page.locator('#portal-main');
+  await main.getByRole('button', { name: 'Needs Review (1)', exact: true }).click();
+  await expect(main.getByText('Medicine Missing Cutoff', { exact: false })).toBeVisible();
+  await expect(main.getByText('District cutoff unavailable. Check published UGC requirements.', { exact: true })).toBeVisible();
+  await expect(main.getByText('N/A', { exact: true })).toBeVisible();
+  await expect(main.getByText('+0.2315', { exact: true })).toHaveCount(0);
+  await expect(main.getByText('0.0000', { exact: true })).toHaveCount(0);
+  await main.getByRole('button', { name: 'All (3)', exact: true }).click();
+  await expect(main.getByText('0.0000', { exact: true })).toBeVisible();
+  await expect(main.getByText('-0.1000', { exact: true })).toBeVisible();
+});
+
 test('Eligibility pagination keeps the portal palette across page changes', async ({ page }, testInfo) => {
   let cgtMarks: number | undefined = 68;
   const courses = Array.from({ length: 95 }, (_, i) => ({

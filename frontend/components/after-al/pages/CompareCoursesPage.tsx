@@ -11,6 +11,7 @@ import { ComparisonSkeleton } from '@/components/common/skeleton';
 import { useStudentEligibility } from '@/hooks/useStudentEligibility';
 import {
   buildComparePath,
+  formatCutoff,
   mapEvaluatedToComparisonItem,
   parseCompareCoursesParam,
   type CourseComparisonItem,
@@ -459,7 +460,7 @@ export const CompareCoursesPage: FC = () => {
                     {selectedCourses.map((course) => (
                       <td key={course.id} className="py-5 px-6">
                         <span className="font-bold text-slate-900 text-base tabular-nums">
-                          {course.cutoff.toFixed(4)}
+                          {formatCutoff(course.cutoff)}
                         </span>
                       </td>
                     ))}
@@ -557,7 +558,7 @@ export const CompareCoursesPage: FC = () => {
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-xs tabular-nums font-bold text-slate-700">{c.cutoff.toFixed(4)}</span>
+                        <span className="text-xs tabular-nums font-bold text-slate-700">{formatCutoff(c.cutoff)}</span>
                         <div className="text-xs text-slate-400">{t('eligibility.cutoffZScore')}</div>
                       </div>
                     </div>
