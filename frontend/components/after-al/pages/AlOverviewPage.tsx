@@ -110,7 +110,7 @@ export const AlOverviewPage: FC = () => {
 
   const topSnapshotCourses = useMemo(() => {
     if (courses && courses.length > 0) {
-      const valid = courses.filter((c) => c.cutoff > 0);
+      const valid = courses.flatMap((c) => c.cutoff === null ? [] : [{ ...c, cutoff: c.cutoff }]);
       if (valid.length > 0) {
         return [...valid]
           .sort((a, b) => b.cutoff - a.cutoff)

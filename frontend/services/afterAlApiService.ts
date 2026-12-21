@@ -30,10 +30,10 @@ export interface EligibleCourseItem {
   courseName: string;
   uniCode?: string;
   universityName: string;
-  cutoffMark?: number;
-  cutoffZScore?: number;
+  cutoffMark?: number | null;
+  cutoffZScore?: number | null;
   studentZScore?: number;
-  zScoreDifference?: number;
+  zScoreDifference?: number | null;
   chanceCategory?: string;
   eligibilityStatus?: 'ELIGIBLE' | 'NEEDS_REVIEW' | 'NOT_ELIGIBLE';
   proposedIntake?: number;

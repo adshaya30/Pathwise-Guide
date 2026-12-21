@@ -11,7 +11,7 @@ import { EligibilityBadge, type EligibilityStatus } from '@/components/common/El
 import { SavedCourseButton } from '@/components/common/SavedCourseButton';
 import { Pagination } from '@/components/Pagination';
 import { useStudentEligibility } from '@/hooks/useStudentEligibility';
-import { formatZScoreDiff, type EvaluatedCourse } from '@/utils/eligibilityUtils';
+import { formatCutoff, compareCutoffDescending, formatZScoreDiff, type EvaluatedCourse } from '@/utils/eligibilityUtils';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -187,7 +187,7 @@ export const AlEligibilityPage: FC = () => {
     });
 
     if (!trimmedQuery) {
-      return filtered.sort((a, b) => b.cutoff - a.cutoff);
+      return filtered.sort((a, b) => compareCutoffDescending(a.cutoff, b.cutoff));
     }
 
     return filtered.sort((a, b) => {
@@ -196,7 +196,7 @@ export const AlEligibilityPage: FC = () => {
       if (scoreB !== scoreA) {
         return scoreB - scoreA;
       }
-      return b.cutoff - a.cutoff;
+      return compareCutoffDescending(a.cutoff, b.cutoff);
     });
   }, [activeFilter, searchQuery, courses, t]);
 
@@ -394,11 +394,11 @@ export const AlEligibilityPage: FC = () => {
                             {t('eligibility.cutoffZScore')}
                           </div>
                           <div className="text-sm md:text-base font-bold text-slate-900 tabular-nums leading-tight">
-                            {item.cutoff.toFixed(4)}
+                            {formatCutoff(item.cutoff)}
                           </div>
                           <div
                             className={`text-xs tabular-nums font-bold ${
-                              item.zScoreDiff >= 0 ? 'text-[#166534]' : 'text-[#991B1B]'
+                              item.zScoreDiff === null ? 'text-slate-400' : item.zScoreDiff >= 0 ? 'text-[#166534]' : 'text-[#991B1B]'
                             }`}
                           >
                             {formatZScoreDiff(item.zScoreDiff)}

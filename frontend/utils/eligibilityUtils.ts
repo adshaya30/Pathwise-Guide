@@ -14,8 +14,8 @@ export interface EvaluatedCourse {
   courseCode?: string;
   courseName: string;
   university: string;
-  cutoff: number;
-  zScoreDiff: number;
+  cutoff: number | null;
+  zScoreDiff: number | null;
   hasAptitudeTest: boolean;
   status: EligibilityStatus;
   explanation: string;
@@ -78,13 +78,14 @@ export function hasFailedSubject(result: AlResultResponse | null): boolean {
 export function resolveEligibilityStatus(params: {
   hasFailedSubject: boolean;
   hasAptitudeTest: boolean;
-  zScoreDiff: number;
+  zScoreDiff: number | null;
   chanceCategory?: string;
   olRequirementsMet?: boolean;
 }): EligibilityStatus {
   if (params.hasFailedSubject) return 'Not eligible';
   if (params.olRequirementsMet === false) return 'Not eligible';
   // Strict cutoff requirement: Student Z-score must be at or above cutoff Z-score (zScoreDiff >= 0)
+  if (params.zScoreDiff === null) return 'Needs review';
   if (params.zScoreDiff < 0) return 'Not eligible';
   if (params.hasAptitudeTest) {
     return 'Needs review';
@@ -129,7 +130,24 @@ export function buildExplanation(
   return parts.join(' • ');
 }
 
-export function formatZScoreDiff(diff: number): string {
+function parseNumericScore(value: unknown): number | null {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+  const score = Number(value);
+  return Number.isFinite(score) ? score : null;
+}
+
+export function formatCutoff(cutoff: number | null): string {
+  return cutoff === null ? 'N/A' : cutoff.toFixed(4);
+}
+
+export function compareCutoffDescending(a: number | null, b: number | null): number {
+  if (a === null) return b === null ? 0 : 1;
+  if (b === null) return -1;
+  return b - a;
+}
+
+export function formatZScoreDiff(diff: number | null): string {
+  if (diff === null) return '—';
   return `${diff >= 0 ? '+' : ''}${diff.toFixed(4)}`;
 }
 
@@ -191,12 +209,9 @@ export function mapBackendItemToEvaluated(
   result: AlResultResponse,
   index: number
 ): EvaluatedCourse {
-  const studentZ = Number(result.zScore);
-  const cutoff = Number(item.cutoffZScore ?? item.cutoffMark ?? 0);
-  const zScoreDiff =
-    item.zScoreDifference !== undefined && item.zScoreDifference !== null
-      ? Number(item.zScoreDifference)
-      : studentZ - cutoff;
+  const studentZ = parseNumericScore(result.zScore);
+  const cutoff = parseNumericScore(item.cutoffZScore ?? item.cutoffMark);
+  const zScoreDiff = studentZ === null || cutoff === null ? null : studentZ - cutoff;
   const failed = hasFailedSubject(result);
   const hasAptitudeTest = Boolean(item.hasAptitudeTest);
   let status =
@@ -209,10 +224,21 @@ export function mapBackendItemToEvaluated(
       olRequirementsMet: item.olRequirementsMet,
     });
 
-  // A review may be for missing O/L grades even without an aptitude test.
-  if (zScoreDiff < 0 && cutoff > 0) {
+  // Missing district cutoff data must never be treated as a zero threshold.
+  // Keep confirmed failures, including negative numeric cutoffs.
+  if (zScoreDiff !== null && zScoreDiff < 0) {
     status = 'Not eligible';
+  } else if (zScoreDiff === null && status === 'Eligible') {
+    status = 'Needs review';
   }
+
+  const missingCutoffNote = 'District cutoff unavailable. Check published UGC requirements.';
+  const prerequisites = cutoff === null && status === 'Needs review'
+    ? item.prerequisitesMet?.includes('District cutoff unavailable')
+      ? item.prerequisitesMet
+      : [missingCutoffNote, item.prerequisitesMet && item.prerequisitesMet !== 'Minimum Eligibility met' ? item.prerequisitesMet : undefined]
+          .filter(Boolean).join(' ')
+    : item.prerequisitesMet;
 
   const uniCode = item.uniCode?.trim() || `UGC-${index + 1}`;
   const university = formatUniversityName(item.universityName) || item.universityName;
@@ -226,9 +252,9 @@ export function mapBackendItemToEvaluated(
     zScoreDiff,
     hasAptitudeTest,
     status,
-    explanation: buildExplanation(status, result.examYear, item.prerequisitesMet, item.olRequirementsSummary, hasAptitudeTest),
-    chanceCategory: item.chanceCategory,
-    prerequisitesMet: item.prerequisitesMet,
+    explanation: buildExplanation(status, result.examYear, prerequisites, item.olRequirementsSummary, hasAptitudeTest),
+    chanceCategory: status === 'Needs review' ? 'NEEDS_REVIEW' : status === 'Not eligible' ? 'NOT_ELIGIBLE' : item.chanceCategory,
+    prerequisitesMet: prerequisites,
     olRequirementsSummary: item.olRequirementsSummary,
     proposedIntake: item.proposedIntake,
     mediumOfInstruction: item.mediumOfInstruction,
@@ -254,9 +280,10 @@ export function mapCutoffToEvaluated(
     return null;
   }
 
-  const studentZ = Number(result.zScore);
-  const cutoffValue = Number(cutoff.zScore);
-  const zScoreDiff = studentZ - cutoffValue;
+  const studentZ = parseNumericScore(result.zScore);
+  const cutoffValue = parseNumericScore(cutoff.zScore);
+  if (cutoffValue === null) return null;
+  const zScoreDiff = studentZ === null ? null : studentZ - cutoffValue;
   const hasAptitudeTest = detectAptitudeFromName(cutoff.degree);
   const failed = hasFailedSubject(result);
   const status = resolveEligibilityStatus({
@@ -293,15 +320,18 @@ export function mapApiUniversityGroups(
   groups: ApiUniversityGroup[],
   result: AlResultResponse
 ): UniversityGroup[] {
-  return groups.map((uni) => ({
-    id: uni.id,
-    code: uni.code,
-    name: uni.name,
-    location: UNIVERSITY_LOCATIONS[uni.code] || 'Sri Lanka',
-    eligibleCount: uni.eligibleCount,
-    totalMatchedCount: uni.totalMatchedCount,
-    courses: mapApiCoursesToEvaluated(uni.courses, result),
-  }));
+  return groups.map((uni) => {
+    const courses = mapApiCoursesToEvaluated(uni.courses, result);
+    return {
+      id: uni.id,
+      code: uni.code,
+      name: uni.name,
+      location: UNIVERSITY_LOCATIONS[uni.code] || 'Sri Lanka',
+      eligibleCount: courses.filter((course) => course.status === 'Eligible').length,
+      totalMatchedCount: courses.length,
+      courses,
+    };
+  });
 }
 
 export function buildEvaluatedCourses(
@@ -341,8 +371,8 @@ export interface CourseComparisonItem {
   olRequirements?: string;
   olRequirementsSummary?: string;
   stream?: string;
-  cutoff: number;
-  zScoreDiff: number;
+  cutoff: number | null;
+  zScoreDiff: number | null;
   status: EligibilityStatus;
   hasAptitudeTest: boolean;
   notes?: string;
@@ -432,7 +462,7 @@ export function groupCoursesByUniversity(courses: EvaluatedCourse[]): University
 
   return Array.from(uniMap.values())
     .map((uni) => {
-      const sortedCourses = [...uni.courses].sort((a, b) => b.cutoff - a.cutoff);
+      const sortedCourses = [...uni.courses].sort((a, b) => compareCutoffDescending(a.cutoff, b.cutoff));
       return {
         ...uni,
         courses: sortedCourses,
