@@ -98,9 +98,7 @@ export const MyAlResultsPage: FC = () => {
     if (contextResult.subject3Grade) setSubject3Grade(contextResult.subject3Grade);
 
     if (contextResult.englishGrade) setEnglishGrade(contextResult.englishGrade);
-    if (contextResult.cgtMarks !== undefined && contextResult.cgtMarks !== null) {
-      setCgtMarks(String(contextResult.cgtMarks));
-    }
+    setCgtMarks(contextResult.cgtMarks == null ? '' : String(contextResult.cgtMarks));
     if (contextResult.zScore !== undefined && contextResult.zScore !== null) {
       setZScore(String(contextResult.zScore));
     }
