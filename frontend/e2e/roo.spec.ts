@@ -484,7 +484,7 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
       return route.fulfill({ json: { success: true, data: { user } } });
     }
     if (path.endsWith('/after-al/results')) return route.fulfill({ json: { cgtMarks, zScore: 1.74, district: 'Colombo', examYear: 2025, stream: 'Physical Science', subject1: 'Combined Mathematics', subject1Grade: 'A', subject2: 'Physics', subject2Grade: 'B', subject3: 'Chemistry', subject3Grade: 'B' } });
-    if (path.endsWith('/after-al/cutoffs')) return route.fulfill({ json: [{ degree: 'Course 0', university: 'University of Colombo', district: 'Colombo', academicYear: '2025', zScore: 1.9321 }] });
+    if (path.endsWith('/after-al/cutoffs')) return route.fulfill({ json: [{ degree: 'Course 0', university: 'University of Colombo', district: 'Colombo', academicYear: '2025/2026', zScore: 1.9321 }] });
     if (path.endsWith('/after-al/universities')) return route.fulfill({ json: { universities: [{ code: 'UOC', name: 'University of Colombo', courses }] } });
     return route.fulfill({ status: 204 });
   });
@@ -854,6 +854,7 @@ test('Cut-offs require three distinct stream subjects and reset them on stream c
       { ...base, id: 3, degree: 'Engineering', district: 'KANDY' },
       { ...base, id: 4, degree: 'General Studies', streamName: 'Other Stream', zScore: 0 },
       { ...base, id: 5, degree: 'Architecture', academicYear: '2025/2026', zScore: 1.6 },
+      { ...base, id: 6, degree: 'Future Intake', academicYear: '2026/27', zScore: 1.7 },
     ]});
   });
   await page.goto('/');

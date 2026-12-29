@@ -6,6 +6,7 @@ export interface UserDto {
   emailVerified: boolean;
   accountLocked: boolean;
   preferredLanguage?: string;
+  pendingGuides?: string[];
   createdAt?: string;
 }
 

@@ -47,6 +47,11 @@ public class User {
     @Builder.Default
     private boolean accountLocked = false;
 
+    // Updated only by the conditional claim query, never by a stale profile save.
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "guide_history", columnDefinition = "text", updatable = false)
+    private String guideHistory;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private OffsetDateTime createdAt;

@@ -39,9 +39,25 @@ public class AlResultServiceImpl implements AlResultService {
     private record CacheEntry(EligibilityResultDto dto, long expiresAt) {}
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
+    static void validateResults(AlResultRequestDto dto) {
+        if (dto == null || dto.getDistrict() == null || dto.getDistrict().isBlank()
+                || dto.getStream() == null || dto.getStream().isBlank() || dto.getZScore() == null
+                || !EligibilityEngineServiceImpl.distinctSubjects(dto.getSubject1(), dto.getSubject2(), dto.getSubject3())
+                || !EligibilityEngineServiceImpl.validGrade(dto.getSubject1Grade())
+                || !EligibilityEngineServiceImpl.validGrade(dto.getSubject2Grade())
+                || !EligibilityEngineServiceImpl.validGrade(dto.getSubject3Grade())
+                || (dto.getAttemptNumber() != null && dto.getAttemptNumber() < 1)
+                || (dto.getCgtMarks() != null && (dto.getCgtMarks() < 0 || dto.getCgtMarks() > 100))
+                || (dto.getExamYear() != null && !AdmissionsCycle.matches(dto.getExamYear()))) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Check district, stream, year, Z-score, marks and three distinct graded A/L subjects.");
+        }
+    }
+
     @Override
     @Transactional
     public AlResultResponseDto saveResults(AlResultRequestDto dto, String userEmail, String anonymousId) {
+        validateResults(dto);
         log.debug("Saving After A/L results");
 
         Optional<AlResult> existingOpt = Optional.empty();
@@ -60,21 +76,21 @@ public class AlResultServiceImpl implements AlResultService {
             entity.setAnonymousId(anonymousId);
         }
 
-        entity.setStream(dto.getStream() != null ? dto.getStream().trim() : "Physical Science");
-        entity.setExamYear(dto.getExamYear() != null ? dto.getExamYear().trim() : "2023/2024");
-        entity.setDistrict(dto.getDistrict() != null ? dto.getDistrict().trim() : "COLOMBO");
+        entity.setStream(dto.getStream().trim());
+        entity.setExamYear(AdmissionsCycle.YEAR);
+        entity.setDistrict(dto.getDistrict().trim());
         entity.setAttemptNumber(dto.getAttemptNumber() != null ? dto.getAttemptNumber() : 1);
 
-        entity.setSubject1(dto.getSubject1() != null ? dto.getSubject1().trim() : "");
-        entity.setSubject1Grade(dto.getSubject1Grade() != null ? dto.getSubject1Grade().trim().toUpperCase(Locale.ROOT) : "C");
-        entity.setSubject2(dto.getSubject2() != null ? dto.getSubject2().trim() : "");
-        entity.setSubject2Grade(dto.getSubject2Grade() != null ? dto.getSubject2Grade().trim().toUpperCase(Locale.ROOT) : "C");
-        entity.setSubject3(dto.getSubject3() != null ? dto.getSubject3().trim() : "");
-        entity.setSubject3Grade(dto.getSubject3Grade() != null ? dto.getSubject3Grade().trim().toUpperCase(Locale.ROOT) : "C");
+        entity.setSubject1(dto.getSubject1().trim());
+        entity.setSubject1Grade(dto.getSubject1Grade().trim().toUpperCase(Locale.ROOT));
+        entity.setSubject2(dto.getSubject2().trim());
+        entity.setSubject2Grade(dto.getSubject2Grade().trim().toUpperCase(Locale.ROOT));
+        entity.setSubject3(dto.getSubject3().trim());
+        entity.setSubject3Grade(dto.getSubject3Grade().trim().toUpperCase(Locale.ROOT));
 
         entity.setEnglishGrade(dto.getEnglishGrade() != null ? dto.getEnglishGrade().trim() : null);
         entity.setCgtMarks(dto.getCgtMarks());
-        entity.setZScore(dto.getZScore() != null ? dto.getZScore() : BigDecimal.ZERO);
+        entity.setZScore(dto.getZScore());
 
         entity.setOlEnglish(dto.getOlEnglish() != null ? dto.getOlEnglish().trim().toUpperCase(Locale.ROOT) : null);
         entity.setOlMathematics(dto.getOlMathematics() != null ? dto.getOlMathematics().trim().toUpperCase(Locale.ROOT) : null);
@@ -163,6 +179,7 @@ public class AlResultServiceImpl implements AlResultService {
     private boolean matchesAcademicYear(String targetYear, String itemYear) {
         if (targetYear == null || targetYear.equalsIgnoreCase("All")) return true;
         if (itemYear == null) return false;
+        if (AdmissionsCycle.matches(targetYear)) return AdmissionsCycle.matches(itemYear);
         if (targetYear.equalsIgnoreCase(itemYear)) return true;
         String cleanTarget = targetYear.replace(" ", "");
         String cleanItem = itemYear.replace(" ", "");

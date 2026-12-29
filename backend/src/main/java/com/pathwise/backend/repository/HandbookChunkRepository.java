@@ -14,6 +14,21 @@ public class HandbookChunkRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
+    // Select a single completed edition so equally numbered pages cannot be mixed.
+    // PDF anchors are only enabled for the known 210-page English edition.
+    private static final String EDITION = """
+        WITH edition AS (
+          SELECT id AS source_id,
+                 (lower(file_name) = 'student_handbook_english.pdf'
+                  AND total_pages = 210 AND file_size = 14961593) AS linkable
+          FROM documents
+          WHERE status = 'COMPLETED'
+            AND replace(replace(academic_year, ' ', ''), '-', '/') IN ('2025/26','2025/2026')
+            AND (lower(file_name) LIKE '%handbook%' OR lower(title) LIKE '%handbook%')
+          ORDER BY created_at DESC, id LIMIT 1
+        )
+        """;
+
     /**
      * Inserts a text chunk and its vector embedding into handbook_chunks.
      */
@@ -37,23 +52,23 @@ public class HandbookChunkRepository {
             return Collections.emptyList();
         }
 
-        String sql = """
-            SELECT 
-                id,
-                document_id AS documentId,
-                page_number AS pageNumber,
-                section_title AS sectionTitle,
-                content,
-                (1 - (embedding <=> cast(? as vector))) AS similarityScore
-            FROM handbook_chunks
-            WHERE (1 - (embedding <=> cast(? as vector))) >= ?
-            ORDER BY embedding <=> cast(? as vector)
+        String sql = EDITION + """
+            SELECT h.id, h.document_id AS documentId, h.page_number AS pageNumber,
+                   h.section_title AS sectionTitle, h.content, e.linkable,
+                   (1 - (h.embedding <=> cast(? as vector))) AS similarityScore
+            FROM handbook_chunks h
+            JOIN edition e ON e.source_id = h.document_id
+            JOIN document_pages p ON p.document_id = h.document_id AND p.page_number = h.page_number
+            WHERE p.status = 'PROCESSED' AND h.page_number > 0
+              AND (1 - (h.embedding <=> cast(? as vector))) >= ?
+            ORDER BY h.embedding <=> cast(? as vector)
             LIMIT ?
             """;
 
         try {
             return jdbcTemplate.query(sql, (rs, rowNum) -> {
                 Map<String, Object> map = new HashMap<>();
+                map.put("linkable", rs.getBoolean("linkable"));
                 map.put("id", rs.getObject("id", UUID.class));
                 map.put("documentId", rs.getObject("documentId", UUID.class));
                 map.put("pageNumber", rs.getInt("pageNumber"));
@@ -102,25 +117,25 @@ public class HandbookChunkRepository {
         List<String> validTerms = Arrays.stream(terms)
                 .filter(t -> t.length() >= 3)
                 .filter(t -> !List.of("the", "and", "for", "what", "are", "how", "can", "with", "from", "this", "that").contains(t))
-                .limit(4)
+                .distinct().limit(4)
                 .toList();
 
         if (validTerms.isEmpty()) {
             return Collections.emptyList();
         }
 
-        StringBuilder whereClause = new StringBuilder();
         List<Object> params = new ArrayList<>();
-        for (int i = 0; i < validTerms.size(); i++) {
-            if (i > 0) whereClause.append(" OR ");
-            whereClause.append("raw_text ILIKE ?");
-            params.add("%" + validTerms.get(i) + "%");
+        StringJoiner rank = new StringJoiner(" + ");
+        for (String word : validTerms) {
+            rank.add("CASE WHEN raw_text ILIKE ? THEN 1 ELSE 0 END");
+            params.add("%" + word + "%");
         }
         params.add(topK);
-
-        String sql = "SELECT page_number AS pageNumber, page_type AS sectionTitle, raw_text AS content " +
-                     "FROM document_pages WHERE (" + whereClause + ") AND raw_text IS NOT NULL " +
-                     "ORDER BY page_number ASC LIMIT ?";
+        String sql = EDITION + " SELECT * FROM (SELECT page_number AS pageNumber, page_type AS sectionTitle," +
+                " raw_text AS content, e.linkable, " + rank + " AS hits" +
+                " FROM document_pages JOIN edition e ON document_id = e.source_id" +
+                " WHERE status = 'PROCESSED' AND page_number > 0 AND raw_text IS NOT NULL) ranked" +
+                " WHERE hits > 0 ORDER BY hits DESC, pageNumber ASC LIMIT ?";
 
         try {
             return jdbcTemplate.query(sql, (rs, rowNum) -> {
@@ -128,8 +143,11 @@ public class HandbookChunkRepository {
                 int pageNum = rs.getInt("pageNumber");
                 String pageType = rs.getString("sectionTitle");
                 String rawContent = rs.getString("content");
-                // Cap content size to ~1500 chars to avoid prompt bloat
-                String trimmedContent = rawContent.length() > 1500 ? rawContent.substring(0, 1500) + "..." : rawContent;
+                map.put("linkable", rs.getBoolean("linkable"));
+                String lower = rawContent.toLowerCase(Locale.ROOT);
+                int hit = validTerms.stream().mapToInt(lower::indexOf).filter(i -> i >= 0).min().orElse(0);
+                int start = Math.max(0, Math.min(hit - 400, rawContent.length() - 1500));
+                String trimmedContent = rawContent.substring(start, Math.min(start + 1500, rawContent.length()));
 
                 map.put("pageNumber", pageNum);
                 map.put("sectionTitle", "Handbook Page " + pageNum + " (" + (pageType != null ? pageType : "Guidance") + ")");

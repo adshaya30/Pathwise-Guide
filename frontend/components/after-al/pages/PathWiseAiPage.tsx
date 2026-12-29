@@ -11,7 +11,6 @@ import {
   PanelLeftOpen,
   MessageSquare,
   BookOpen,
-  FileText,
   CheckCircle2,
   HelpCircle,
   Compass,
@@ -21,6 +20,7 @@ import { AfterAlLayout } from '@/components/after-al/AfterAlLayout';
 import { useChatHistoryPanel } from '@/hooks/useChatHistoryPanel';
 import { RooLoader } from '@/components/common/RooLoader';
 import { cleanAdvisorReply } from '@/utils/cleanAdvisorReply';
+import { HandbookSources } from '@/components/chat/HandbookSources';
 import { ChatMessageContent } from '@/components/chat/ChatMessageContent';
 import { askAdvisor, AdvisorChatResponse } from '@/services/advisorApi';
 import { useStudentEligibility } from '@/hooks/useStudentEligibility';
@@ -30,6 +30,7 @@ interface ChatMessage {
   sender: 'user' | 'advisor';
   text: string;
   citedPages?: number[];
+  linkedPages?: number[];
   citedSections?: string[];
   structuredMatchesCount?: number;
   timestamp: string;
@@ -243,6 +244,7 @@ export const PathWiseAiPage: FC = () => {
         sender: 'advisor',
         text: res.answer,
         citedPages: res.citedPages,
+        linkedPages: res.linkedPages,
         citedSections: res.citedSections,
         structuredMatchesCount: res.structuredMatchesCount,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -566,18 +568,7 @@ export const PathWiseAiPage: FC = () => {
                               )}
 
                               {m.citedPages && m.citedPages.length > 0 && (
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-[11px] font-mono text-slate-400">Sources:</span>
-                                  {m.citedPages.map((p) => (
-                                    <span
-                                      key={p}
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-(--pine) border border-amber-200/80 font-mono font-bold text-[11px] shadow-2xs"
-                                    >
-                                      <FileText className="w-3 h-3" />
-                                      <span>Handbook p.{p}</span>
-                                    </span>
-                                  ))}
-                                </div>
+                                <HandbookSources pages={m.citedPages} linked={m.linkedPages} />
                               )}
                             </div>
                           )}

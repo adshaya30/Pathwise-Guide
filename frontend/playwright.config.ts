@@ -1,4 +1,6 @@
 import { defineConfig } from '@playwright/test';
+// Let the offline navigation test intercept Chromium service worker network requests.
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
 
 export default defineConfig({
   testDir: './e2e',

@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect, type FC, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { QuickGuide, guideFor, guideText } from './QuickGuide';
 import { NotificationBell } from './NotificationBell';
 import { Menu, LogOut, Search, ArrowLeft } from 'lucide-react';
 import { useNavigate } from '@/lib/routerCompat';
@@ -46,7 +48,11 @@ export const AppHeader: FC<AppHeaderProps> = ({
   const userMenuRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const path = usePathname();
+  const guide = user?.role === 'USER' && themeColor !== 'admin' ? guideFor(path || '') : undefined;
+  const [replay, setReplay] = useState(0);
+  useEffect(() => { setReplay(0); }, [path, user?.id]);
   const accent = 'text-(--pine) bg-[#ffebac] border-(--line)';
   const focus = 'focus:ring-(--pine)/20 focus:border-(--pine)';
 
@@ -97,6 +103,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
     .toUpperCase() || 'PW';
 
   return (
+    <>
     <header className="bg-white border-b border-slate-200/80 px-2 sm:px-4 md:px-8 min-h-[64px] py-2 flex items-center justify-between sticky top-0 z-20 gap-2 md:gap-6 flex-shrink-0">
       {/* Title & Mobile Toggle / Back Button */}
       <div className="flex items-center gap-1 sm:gap-3.5 min-w-0 flex-1">
@@ -194,6 +201,12 @@ export const AppHeader: FC<AppHeaderProps> = ({
                 <p className="text-[10px] text-slate-400 font-medium truncate">{emailDisplay}</p>
               </div>
 
+              {guide && (
+                <button type="button" className="w-full text-left px-4 py-2 text-xs font-medium hover:bg-slate-50"
+                  onClick={() => { setShowUserMenu(false); setReplay(value => value + 1); }}>
+                  {guideText(i18n.language, 'Replay tips', 'வழிகாட்டியை மீண்டும் காட்டு', 'ඉඟි නැවත බලන්න')}
+                </button>
+              )}
               <button
                 onClick={handleSignOut}
                 className="w-full text-left px-4 py-2 text-xs text-red-600 hover:bg-red-50 flex items-center gap-2 font-medium transition-colors cursor-pointer"
@@ -206,5 +219,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
         </div>
       </div>
     </header>
+    {guide && user && <QuickGuide key={user.id + ':' + path + ':' + replay} page={guide} replay={replay > 0} />}
+    </>
   );
 };

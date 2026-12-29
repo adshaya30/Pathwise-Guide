@@ -1,5 +1,6 @@
 package com.pathwise.backend.controller;
 
+import com.pathwise.backend.service.StudentGuides;
 import com.pathwise.backend.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -114,6 +115,7 @@ public class AuthController {
                 "id", u.getId().toString(), "email", u.getEmail(), "role", u.getRole(),
                 "fullName", u.getFullName() == null ? "" : u.getFullName(),
                 "emailVerified", u.isEmailVerified(), "accountLocked", u.isAccountLocked(),
+                "pendingGuides", StudentGuides.pending(u.getRole(), u.getGuideHistory()),
                 "preferredLanguage", u.getPreferredLanguage() == null ? "en" : u.getPreferredLanguage()
             ))));
     }
@@ -134,6 +136,7 @@ public class AuthController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Valid email and password of 8 to 128 characters required"));
         if (users.existsByEmail(email)) return ResponseEntity.status(409).body(Map.of("success", false, "message", "Unable to register this account"));
         var user = users.save(com.pathwise.backend.entity.User.builder().email(email)
+            .guideHistory(StudentGuides.SIGNUP)
             .fullName("PathWise Student").role("USER").preferredLanguage("en")
             .passwordHash(passwords.encode(password)).emailVerified(false).build());
         boolean verificationRequired = details.studentEmailVerificationRequired();
@@ -169,10 +172,17 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("success", true, "message", "If eligible, a verification code will be sent."));
     }
 
+    private boolean canRecover(com.pathwise.backend.entity.User user) {
+        if (user == null || user.isAccountLocked()) return false;
+        // A student may prove inbox ownership during recovery instead of signup.
+        return user.isEmailVerified() || ("USER".equals(user.getRole())
+            && (!details.studentEmailVerificationRequired() || user.getPasswordHash() == null));
+    }
+
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgot(@RequestBody Map<String,String> body) {
         String email = body.getOrDefault("email", "").strip().toLowerCase(Locale.ROOT);
-        users.findByEmail(email).filter(u -> !u.isAccountLocked() && (u.isEmailVerified() || (u.getPasswordHash() == null && "USER".equals(u.getRole()))))
+        users.findByEmail(email).filter(this::canRecover)
             .ifPresent(u -> challenges.issue(u.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.PASSWORD_RESET));
         return ResponseEntity.ok(Map.of("success", true, "message", "If eligible, password reset instructions will be sent."));
     }
@@ -185,7 +195,7 @@ public class AuthController {
         if (password.length() < 8 || password.length() > 128)
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Password must contain 8 to 128 characters"));
         var user = users.findByEmail(email).orElse(null);
-        if (user == null || user.isAccountLocked() || (!user.isEmailVerified() && !(user.getPasswordHash() == null && "USER".equals(user.getRole()))) ||
+        if (!canRecover(user) ||
             !challenges.consume(user.getId(), com.pathwise.backend.entity.AuthChallenge.Purpose.PASSWORD_RESET, body.get("otp"))) return invalid();
         user.setPasswordHash(passwords.encode(password));
         user.setEmailVerified(true);
