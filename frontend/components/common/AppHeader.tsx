@@ -186,6 +186,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
             onClick={() => setShowUserMenu(!showUserMenu)}
             className="flex items-center gap-2 cursor-pointer focus:outline-none"
             aria-label="User profile"
+            aria-expanded={showUserMenu}
           >
             <div
               className="pw-profile-initials"

@@ -77,7 +77,7 @@ export function LoginPage() {
 
       performance.clearMarks('pathwise.login.start');
       performance.mark('pathwise.login.start', { startTime: started });
-      toast.success(t('authUi.k22'));
+      if (!authData.user.pendingGuides?.includes('language')) toast.success(t('authUi.k22'));
 
       // Check role & redirect to Admin dashboard, intended fromPath, or User's stage page
       if (authData.user.role === 'ADMIN') {

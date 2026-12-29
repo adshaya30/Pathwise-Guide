@@ -96,7 +96,6 @@ export function RegisterPage() {
       const requiresOtp = result.verificationRequired !== false;
       setVerificationRequired(requiresOtp);
       if (!requiresOtp) {
-        toast.success('Account created successfully!');
         setStep(3);
         return;
       }
@@ -198,7 +197,6 @@ export function RegisterPage() {
         localStorage.setItem('pathwise_has_registered', 'true');
       } catch { /* The server session is sufficient to open the selected dashboard. */ }
       setPassword('');
-      toast.success('Welcome to PathWise!');
       navigate(stage === 'al' ? '/after-al/dashboard' : '/before-al/dashboard', { replace: true });
     } catch {
       // The account already exists. Retry sign-in rather than submitting registration again.
@@ -429,7 +427,7 @@ export function RegisterPage() {
                 Choose your dashboard
               </h1>
               <p className="text-secondary text-[15px] leading-relaxed">
-                Select your education stage to get started.
+                Your account is ready. Select your education stage.
               </p>
             </div>
 

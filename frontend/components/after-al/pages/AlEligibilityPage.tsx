@@ -256,6 +256,7 @@ export const AlEligibilityPage: FC = () => {
             <div className="pt-2">
               <button
                 type="button"
+                data-tip-target="enter-results"
                 onClick={() => navigate('/after-al/results')}
                 className="inline-flex items-center gap-2 px-6 py-3 bg-(--pine) hover:bg-(--ink) text-white rounded-2xl text-sm font-bold shadow-md shadow-(--pine)/20 transition-all cursor-pointer"
               >
@@ -320,6 +321,7 @@ export const AlEligibilityPage: FC = () => {
 
               <button
                 type="button"
+                data-tip-target="eligible"
                 onClick={() => setActiveFilter('Eligible')}
                 className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                   activeFilter === 'Eligible'
