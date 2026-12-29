@@ -1,10 +1,11 @@
 'use client';
+import { takeRecoveryEmail } from './recoveryEmail';
 import { AuthLayout } from './AuthLayout';
 import { useTranslation } from 'react-i18next';
 
 import React, { useState, useEffect } from 'react';
 import { Lock, ArrowLeft, Loader2, CheckCircle2, RotateCcw } from 'lucide-react';
-import { Link, useNavigate, useLocation } from '@/lib/routerCompat';
+import { Link, useNavigate } from '@/lib/routerCompat';
 import { InputField } from '@/components/InputField';
 import { PasswordStrengthIndicator } from '@/components/auth/PasswordStrengthIndicator';
 import { useAuth } from '@/context/AuthContext';
@@ -20,12 +21,14 @@ interface FieldErrors {
 export function ResetPasswordPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const location = useLocation();
   const { resetPassword, resendOtp, isLoading } = useAuth();
   const toast = useToast();
 
-  const emailFromState = (location.state as any)?.email || '';
-  const [email, setEmail] = useState(emailFromState);
+  const [email, setEmail] = useState('');
+  useEffect(() => {
+    const pending = takeRecoveryEmail();
+    if (pending) setEmail(pending);
+  }, []);
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -54,7 +57,7 @@ export function ResetPasswordPage() {
     try {
       setIsResending(true);
       await resendOtp(email, 'PASSWORD_RESET');
-      toast.success('A new 6-digit recovery code has been sent to your email!');
+      toast.success('If eligible, check your email for a new recovery code.');
       setCountdown(60);
       setCanResend(false);
     } catch (err: unknown) {
@@ -76,7 +79,7 @@ export function ResetPasswordPage() {
 
     if (!otp.trim()) {
       errors.otp = '6-digit OTP recovery code is required';
-    } else if (otp.trim().length !== 6) {
+    } else if (!/^[0-9]{6}$/.test(otp.trim())) {
       errors.otp = 'OTP code must be exactly 6 digits';
     }
 
@@ -102,7 +105,7 @@ export function ResetPasswordPage() {
 
     try {
       setFieldErrors({});
-      await resetPassword(email, otp, newPassword);
+      await resetPassword(email.trim(), otp.trim(), newPassword);
       setIsSuccess(true);
       toast.success(t('authUi.k41'));
       setTimeout(() => {
@@ -161,7 +164,7 @@ export function ResetPasswordPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-          {!emailFromState && (
+          <>
             <InputField
               label={t('authUi.k5')}
               type="email"
@@ -174,7 +177,7 @@ export function ResetPasswordPage() {
               placeholder="you@example.com"
               error={fieldErrors.email}
             />
-          )}
+          </>
 
           {/* OTP Code */}
           <div className="flex flex-col gap-1.5">

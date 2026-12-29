@@ -48,4 +48,15 @@ class AdvisorReplyTest {
         assertTrue(HybridAdvisorService.pathwayMatches(List.of(other), question).isEmpty());
         assertFalse(HybridAdvisorService.beforeAlFallback(question, "").contains("Z-Score"));
     }
+
+    @Test void onlyCitedEvidenceIsReturnedOnce() {
+        var evidence = java.util.Set.of(77,78);
+        var result = HybridAdvisorService.validateCitations("[UGC Handbook Page 77] [UGC Handbook Page 77]", evidence);
+        assertTrue(result.valid());
+        assertEquals(List.of(77), result.pages());
+        for (String invalid : List.of("[UGC Handbook Page 99]", "[Handbook Page 77]", "Page 99", "[UGC Handbook Page X]")) {
+            assertFalse(HybridAdvisorService.validateCitations(invalid, evidence).valid());
+        }
+        assertFalse(HybridAdvisorService.validateCitations("[UGC Handbook Page 77]", java.util.Set.of()).valid());
+    }
 }

@@ -299,7 +299,7 @@ export const AlOverviewPage: FC = () => {
                 <div className="pt-3 border-t border-dashed border-slate-200 space-y-1.5">
                   <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-5 gap-y-1">
                     <div>
-                      {t('portal.year')}: <strong className="text-slate-900 font-bold">{result?.examYear || '2026'}</strong>
+                      {t('portal.year')}: <strong className="text-slate-900 font-bold">{examYear}</strong>
                     </div>
                     <div>
                       {t('portal.district')}: <strong className="text-slate-900 font-bold">{getDistrictTranslation(result?.district, t)}</strong>

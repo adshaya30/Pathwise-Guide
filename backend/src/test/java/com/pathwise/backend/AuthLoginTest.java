@@ -134,4 +134,41 @@ class AuthLoginTest {
         assertEquals(401, login(""));
         assertNull(request.getSession(false));
     }
+
+    @Test void passwordResetForUnverifiedStudentRequiresResetCodeAndRevokesSessions() {
+        var sessions = mock(org.springframework.session.FindByIndexNameSessionRepository.class);
+        var recovery = new AuthController(users, new LoginAccounts(users, false), passwords, challenges, sessions);
+        account.setEmailVerified(false);
+        when(users.findByEmail(email)).thenReturn(java.util.Optional.of(account));
+        when(sessions.findByPrincipalName(email)).thenReturn(Map.of("old", new org.springframework.session.MapSession()));
+        var purpose = AuthChallenge.Purpose.PASSWORD_RESET;
+        recovery.forgot(Map.of("email", email));
+        recovery.resend(Map.of("email", email, "type", "PASSWORD_RESET"));
+        verify(challenges, times(2)).issue(account.getId(), purpose);
+        var body = Map.of("email", email, "otp", "123456", "newPassword", "Example123!");
+        when(challenges.consume(account.getId(), purpose, "123456")).thenReturn(false, true, false);
+        assertEquals(401, recovery.reset(body).getStatusCode().value());
+        assertFalse(account.isEmailVerified());
+        verify(users, never()).save(any());
+        when(passwords.encode("Example123!")).thenReturn("replacement");
+        assertEquals(200, recovery.reset(body).getStatusCode().value());
+        assertEquals("replacement", account.getPasswordHash());
+        assertTrue(account.isEmailVerified());
+        verify(sessions).deleteById("old");
+        assertEquals(401, recovery.reset(body).getStatusCode().value());
+    }
+
+    @Test void recoveryDoesNotBypassAdminVerificationOrAccountLocks() {
+        var recovery = new AuthController(users, new LoginAccounts(users, false), passwords, challenges, null);
+        when(users.findByEmail(email)).thenReturn(java.util.Optional.of(account));
+        account.setRole("ADMIN");
+        account.setEmailVerified(false);
+        var request = Map.of("email", email);
+        var generic = recovery.forgot(request).getBody();
+        account.setRole("USER");
+        account.setAccountLocked(true);
+        assertEquals(generic, recovery.forgot(request).getBody());
+        assertEquals(generic, recovery.forgot(Map.of("email", "missing@example.test")).getBody());
+        verifyNoInteractions(challenges);
+    }
 }

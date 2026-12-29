@@ -8,10 +8,10 @@ import { useNavigate } from '@/lib/routerCompat';
 import { Search, Filter, BookOpen, Building2, TrendingUp, ArrowRight, MapPin, Loader2, CheckCircle2 } from 'lucide-react';
 import { AfterAlLayout } from '@/components/after-al/AfterAlLayout';
 import { Skeleton, TableSkeleton } from '@/components/common/skeleton';
-import { useCutoffFilters, useStudentCutoffMarks } from '@/hooks/queries/useAfterAlQueries';
+import { useStudentCutoffMarks } from '@/hooks/queries/useAfterAlQueries';
 import { useStudentEligibility } from '@/hooks/useStudentEligibility';
 import { InputField } from '@/components/InputField';
-import { SelectField } from '@/components/SelectField';
+import { ACADEMIC_YEAR_OPTIONS, isCurrentIntake } from '@/constants/academicYears';
 import { Pagination } from '@/components/Pagination';
 import { formatUniversityName, formatDegreeName } from '@/constants/universities';
 
@@ -23,17 +23,9 @@ export const ZScoreInfoPage: FC = () => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-  const [selectedYear, setSelectedYear] = useState<string>('All');
+  const selectedYear = ACADEMIC_YEAR_OPTIONS[0];
   const [currentPage, setCurrentPage] = useState<number>(1);
   const searchTimeoutRef = useRef<number | null>(null);
-
-  const { data: filtersRes } = useCutoffFilters();
-  const availableYears = useMemo(() => {
-    if (filtersRes?.academicYears && filtersRes.academicYears.length > 0) {
-      return filtersRes.academicYears.filter((y) => y && !y.includes('---') && !y.startsWith(':'));
-    }
-    return ['2026/27', '2025/26', '2024/25', '2023/24'];
-  }, [filtersRes]);
 
   const {
     data: cutoffsData,
@@ -42,7 +34,7 @@ export const ZScoreInfoPage: FC = () => {
   } = useStudentCutoffMarks(
     userResult?.district
       ? {
-          academicYear: selectedYear !== 'All' ? selectedYear : undefined,
+          academicYear: selectedYear,
           district: userResult.district,
           search: debouncedSearchQuery.trim() || undefined,
         }
@@ -134,7 +126,7 @@ export const ZScoreInfoPage: FC = () => {
             (item.university && item.university.toLowerCase().includes(normalizedSearchQuery));
 
           // Year Match
-          const matchesYear = selectedYear === 'All' || item.academicYear === selectedYear;
+          const matchesYear = isCurrentIntake(item.academicYear);
 
           return matchesSearch && matchesYear;
         })
@@ -153,16 +145,6 @@ export const ZScoreInfoPage: FC = () => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
     return filteredCutoffs.slice(start, start + ITEMS_PER_PAGE);
   }, [filteredCutoffs, currentPage]);
-
-  const yearOptions = [
-    { label: t('portal.years'), value: 'All' },
-    ...(availableYears.length > 0
-      ? availableYears.map((y) => ({ label: y, value: y }))
-      : [
-          { label: '2025/26', value: '2025/26' },
-          { label: '2024/25', value: '2024/25' },
-        ]),
-  ];
 
   const busy = profileLoading || (hasResult && (isInitialLoading || !hasLoadedCutoffs));
 
@@ -229,15 +211,7 @@ export const ZScoreInfoPage: FC = () => {
                 <div className="flex items-center gap-2 min-w-[160px]">
                   <span className="text-xs font-bold text-slate-500 whitespace-nowrap uppercase tracking-wider">{t('portal.year')}:</span>
                   <div className="flex-1">
-                    <SelectField
-                      value={selectedYear}
-                      onChange={(e) => {
-                        setSelectedYear(e.target.value);
-                        setCurrentPage(1);
-                      }}
-                      options={yearOptions}
-                      className="bg-slate-50 border-slate-200 py-2.5 text-sm rounded-xl"
-                    />
+                    <strong>{selectedYear}</strong>
                   </div>
                 </div>
               </div>

@@ -97,7 +97,7 @@ export const CompareCoursesPage: FC = () => {
   const [hasInitializedSelection, setHasInitializedSelection] = useState(false);
 
   const districtName = result?.district || '';
-  const examYear = result?.examYear || '2026/27';
+  const examYear = result?.examYear || '2025/26';
 
   const availableCourses: CourseComparisonItem[] = useMemo(() => {
     if (!hasResult) return [];

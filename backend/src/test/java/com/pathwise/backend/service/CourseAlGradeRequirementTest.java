@@ -102,7 +102,34 @@ class CourseAlGradeRequirementTest {
         String[] subjects = {"Tamil","History","Geography"};
         assertEquals("NOT_ELIGIBLE", evaluate("098","Translation Studies","Arts",subjects,
                 new String[]{"S","A","A"},"2.5","1.5",false).getEligibilityStatus());
-        assertEquals("ELIGIBLE", evaluate("098","Translation Studies","Arts",subjects,
+        assertEquals("NEEDS_REVIEW", evaluate("098","Translation Studies","Arts",subjects,
                 new String[]{"C","S","S"},"2.5","1.5",false).getEligibilityStatus());
+    }
+
+    @Test void languageAlternativesRequireTamilOrSinhalaCredit() {
+        assertEquals("ELIGIBLE", evaluate("098","Translation Studies","Arts",new String[]{"Tamil","English","History"},
+                new String[]{"C","S","S"},"2","1",false).getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE", evaluate("098","Translation Studies","Arts",new String[]{"English","Geography","History"},
+                new String[]{"C","S","S"},"2","1",false).getEligibilityStatus());
+    }
+
+    @Test void computingAndEngineeringCheckTheSpecificSubjectCombination() {
+        String[] subjects = {"Combined Mathematics","Physics","ICT"};
+        for (String code : List.of("012","014","015","099")) {
+            assertEquals("ELIGIBLE", evaluate(code,"Example","Physical Science",subjects,
+                    new String[]{"S","C","S"},"2","1",false).getEligibilityStatus(), code);
+        }
+        for (String code : List.of("008","012","013","104")) {
+            assertEquals("NOT_ELIGIBLE", evaluate(code,"Example","Physical Science",subjects,
+                    new String[]{"S","S","A"},"2","1",false).getEligibilityStatus(), code);
+        }
+    }
+
+    @Test void technologyAndPracticalTests() {
+        String[] subjects = {"Engineering Technology","Science for Technology","ICT"};
+        String[] grades = {"S","S","S"};
+        assertEquals("ELIGIBLE", evaluate("102","ET","Technology",subjects,grades,"2","1",false).getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE", evaluate("103","BST","Technology",subjects,grades,"2","1",false).getEligibilityStatus());
+        assertEquals("NEEDS_REVIEW", evaluate("082","Sports","Technology",subjects,grades,"2","1",false).getEligibilityStatus());
     }
 }

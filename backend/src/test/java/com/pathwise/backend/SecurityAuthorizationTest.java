@@ -97,4 +97,46 @@ class SecurityAuthorizationTest {
         mvc.perform(get("/api/courses")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/universities")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void signupWithoutVerificationAllowsLoginAndClaimsEachGuideOnce() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String email = java.util.UUID.randomUUID() + "@example.test";
+        String body = """
+            {"email":"%s","password":"ExampleTestOnly123!"}
+            """.formatted(email);
+        mvc.perform(post("/api/auth/register").with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationRequired").value(false));
+        var account = users.findByEmail(email).orElseThrow().getId().toString();
+        for (boolean first : new boolean[]{true, false}) {
+            var login = mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isOk()).andReturn();
+            var session = (org.springframework.mock.web.MockHttpSession) login.getRequest().getSession(false);
+            mvc.perform(post("/api/user/guides/language").session(session).with(csrf()).param("account",account))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.show").value(first));
+        }
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void handbookTextRetrievalSkipsStaleAndUnprocessedPages() {
+        var documents = context.getBean(com.pathwise.backend.repository.DocumentRepository.class);
+        var pages = context.getBean(com.pathwise.backend.repository.DocumentPageRepository.class);
+        var chunks = context.getBean(com.pathwise.backend.repository.HandbookChunkRepository.class);
+        for (String year : java.util.List.of("2025/26","2024/25")) {
+            var doc = documents.saveAndFlush(com.pathwise.backend.entity.Document.builder()
+                .title("Handbook").fileName("student_handbook_english.pdf").fileType("application/pdf")
+                .fileSize(14961593L).totalPages(210).storagePath("test").academicYear(year).status("COMPLETED").build());
+            for (int page : new int[]{77,78}) {
+                pages.saveAndFlush(com.pathwise.backend.entity.DocumentPage.builder().documentId(doc.getId())
+                    .pageNumber(page).status(page == 77 ? "PROCESSED" : "PENDING")
+                    .rawText("PathWiseProbe " + year).build());
+            }
+        }
+        var results = chunks.searchHandbookText("PathWiseProbe", 5);
+        org.junit.jupiter.api.Assertions.assertEquals(1, results.size());
+        org.junit.jupiter.api.Assertions.assertEquals("PathWiseProbe 2025/26", results.get(0).get("content"));
+        org.junit.jupiter.api.Assertions.assertEquals(true, results.get(0).get("linkable"));
+    }
 }

@@ -1,4 +1,5 @@
 'use client';
+import { rememberRecoveryEmail } from './recoveryEmail';
 import { AuthLayout } from './AuthLayout';
 import { useTranslation } from 'react-i18next';
 
@@ -34,8 +35,9 @@ export function ForgotPasswordPage() {
     try {
       setEmailError(null);
       await forgotPassword(email);
-      toast.info('Password recovery code sent to your email!');
-      navigate('/reset-password', { state: { email } });
+      rememberRecoveryEmail(email);
+      toast.info('If the account is eligible, check your email for a recovery code.');
+      navigate('/reset-password');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Unable to send password reset code.';
       if (msg.toLowerCase().includes('not found') || msg.toLowerCase().includes('no account')) {

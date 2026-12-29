@@ -81,10 +81,11 @@ public class HybridAdvisorService {
         // Check if query is seeking Cutoffs / Z-scores
         boolean isCutoffQuery = isCutoffRelated(question);
         if (beforeAl ? asksForCutoff(question) : isCutoffQuery || (zScore != null && !district.isBlank())) {
-            List<Cutoff> cutoffs = cutoffRepository.findAll();
+            List<Cutoff> cutoffs = cutoffRepository.findAll().stream()
+                    .filter(c -> AdmissionsCycle.matches(c.getAcademicYear())).toList();
             List<Map<String, Object>> matchedCutoffs = filterCutoffs(cutoffs, question, district, zScore);
             if (!matchedCutoffs.isEmpty()) {
-                sqlContext.append("### OFFICIAL DATABASE CUTOFF & ADMISSION MARKS:\n");
+                sqlContext.append("### DATABASE CUTOFF & ADMISSION MARKS (2025/26):\n");
                 for (Map<String, Object> c : matchedCutoffs.stream().limit(15).toList()) {
                     sqlContext.append(String.format("- **%s** at %s (Uni-Code: %s) -> Min Z-Score (%s): %s%s\n",
                             c.get("courseName"),
@@ -208,8 +209,8 @@ public class HybridAdvisorService {
         }
 
         StringBuilder ragContext = new StringBuilder();
-        Set<Integer> citedPages = new LinkedHashSet<>();
-        Set<String> citedSections = new LinkedHashSet<>();
+        Map<Integer, String> sources = new LinkedHashMap<>();
+        Set<Integer> linkable = new HashSet<>();
 
         if (!similarChunks.isEmpty()) {
             ragContext.append("### OFFICIAL UGC HANDBOOK NARRATIVE & POLICY SECTIONS:\n");
@@ -217,8 +218,9 @@ public class HybridAdvisorService {
                 int pageNum = (int) chunk.get("pageNumber");
                 String title = (String) chunk.get("sectionTitle");
                 String content = (String) chunk.get("content");
-                citedPages.add(pageNum);
-                if (title != null && !title.isBlank()) citedSections.add(title);
+                if (pageNum < 1 || content == null || content.isBlank()) continue;
+                sources.put(pageNum, title == null ? "" : title);
+                if (Boolean.TRUE.equals(chunk.get("linkable")) && pageNum <= 210) linkable.add(pageNum);
 
                 ragContext.append(String.format("[Handbook Page %d - %s]:\n%s\n\n", pageNum, title != null ? title : "Section", content));
             }
@@ -227,14 +229,36 @@ public class HybridAdvisorService {
         // 3. SYNTHESIS WITH GEMINI
         String synthesizedAnswer = synthesizeResponse(beforeAl, question, district, zScore, stream, sqlContext.toString(), ragContext.toString());
 
+        var citations = validateCitations(synthesizedAnswer, sources.keySet());
+        // Never present a generated page outside retrieval as verified evidence.
+        if (!citations.valid()) synthesizedAnswer = fallbackAnswer(question, sqlContext.toString());
         return AdvisorChatResponse.builder()
                 .answer(synthesizedAnswer)
-                .citedPages(new ArrayList<>(citedPages))
-                .citedSections(new ArrayList<>(citedSections))
+                .citedPages(citations.pages())
+                .linkedPages(citations.pages().stream().filter(linkable::contains).toList())
+                .citedSections(citations.pages().stream().map(sources::get).filter(t -> !t.isBlank()).distinct().toList())
                 .structuredMatchesCount(structuredPreview.size())
                 .ragChunksCount(similarChunks.size())
                 .structuredDataPreview(structuredPreview)
                 .build();
+    }
+
+    record Citations(boolean valid, List<Integer> pages) {}
+    private static final java.util.regex.Pattern REFERENCE = java.util.regex.Pattern.compile(
+            "(?i)\\[UGC\\s+Handbook\\s+Page\\s+([1-9][0-9]{0,4})\\]");
+    private static final java.util.regex.Pattern UNVERIFIED_PAGE = java.util.regex.Pattern.compile(
+            "(?i)\\b(?:pages?|handbook\\s+p\\.?)\\s*[:#]?\\s*[0-9]|\\[(?:UGC\\s+)?Handbook\\b");
+
+    static Citations validateCitations(String answer, Set<Integer> evidence) {
+        Set<Integer> used = new LinkedHashSet<>();
+        var matcher = REFERENCE.matcher(answer);
+        while (matcher.find()) {
+            int page = Integer.parseInt(matcher.group(1));
+            if (!evidence.contains(page)) return new Citations(false, List.of());
+            used.add(page);
+        }
+        if (UNVERIFIED_PAGE.matcher(matcher.replaceAll("")).find()) return new Citations(false, List.of());
+        return new Citations(true, List.copyOf(used));
     }
 
     private String synthesizeResponse(boolean beforeAl, String question, String district, Double zScore, String stream, String sqlContext, String ragContext) {
@@ -263,7 +287,7 @@ public class HybridAdvisorService {
             2. Only greet if the ENTIRE message is a greeting. Never greet or introduce yourself before an answer.
             %s
             3. ACCURACY & CUTOFFS: Use the EXACT numbers from the Database Cutoff context if quoting cutoffs. NEVER make up or hallucinate cutoffs.
-            4. CITATIONS: When referencing handbook policies, subject baskets, or rules, cite the source or page number like "[UGC Handbook Page X]".
+            4. CITATIONS: When referencing handbook policies, subject baskets, or rules, use exactly "[UGC Handbook Page X]" for each supporting PDF page in all languages. Never cite pages for database-only claims.
             5. ELIGIBILITY & ADMISSIONS: If the student asks about course options or cutoff marks and has provided their Z-Score and District, compare their score against the official cutoffs and explain whether they meet the threshold.
             6. MISSING INFORMATION: If data is not present in the provided context for a specific query, clearly state that and recommend checking the latest UGC circulars.
             7. Keep subject combinations and stream names consistent across translations. Never add an alternative stream without supporting evidence. Write in the student's language (including Tamil, Sinhala or conversational Tanglish). Use everyday words.
@@ -288,9 +312,16 @@ public class HybridAdvisorService {
                 beforeAl ? BEFORE_AL_GUIDANCE : ""
         );
 
+        if (sqlContext.isBlank() && ragContext.isBlank() && !GREETING.matcher(question).matches()) {
+            return fallbackAnswer(question, "");
+        }
         String rawAnswer = callGemini(prompt);
         String answer = beforeAl ? directReply(question, rawAnswer) : rawAnswer;
-        if (answer != null && !answer.isBlank()) return answer;
+        if (answer != null && !answer.isBlank()) {
+            if (sqlContext.isBlank() && !ragContext.isBlank() && !REFERENCE.matcher(answer).find())
+                return fallbackAnswer(question, "");
+            return answer;
+        }
         if (beforeAl && !asksForCutoff(question)) return beforeAlFallback(question, sqlContext);
         return fallbackAnswer(question, sqlContext);
     }

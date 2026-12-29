@@ -15,6 +15,10 @@ class ReviewStatusTest {
     }
 
     private MatchedUniCodeDto evaluate(String english, String maths, boolean aptitude, String score, Cutoff cutoff) {
+        return evaluate(english, maths, aptitude, score, cutoff, 30);
+    }
+
+    private MatchedUniCodeDto evaluate(String english, String maths, boolean aptitude, String score, Cutoff cutoff, Integer marks) {
         UniCodeRepository programmes = mock(UniCodeRepository.class);
         CutoffRepository cutoffs = mock(CutoffRepository.class);
         OlRequirementRepository requirements = mock(OlRequirementRepository.class);
@@ -28,6 +32,10 @@ class ReviewStatusTest {
         when(requirements.findAll()).thenReturn(List.of(
                 OlRequirement.builder().uniCodes("123A").english("C").mathematics("S").build()));
         AlResult result = new AlResult();
+        result.setSubject1("Biology"); result.setSubject1Grade("S");
+        result.setSubject2("Chemistry"); result.setSubject2Grade("S");
+        result.setSubject3("Physics"); result.setSubject3Grade("S");
+        result.setCgtMarks(marks);
         result.setDistrict("Jaffna");
         result.setZScore(new BigDecimal(score));
         result.setOlEnglish(english);
@@ -74,5 +82,25 @@ class ReviewStatusTest {
     @Test void confirmedFailuresTakePriorityOverReview() {
         assertEquals("NOT_ELIGIBLE", evaluate("S", null, true, "1.6").getEligibilityStatus());
         assertEquals("NOT_ELIGIBLE", evaluate(null, "S", true, "1.4").getEligibilityStatus());
+    }
+
+    @Test void missingCgtAndOldCutoffsRequireReview() {
+        Cutoff cutoff = Cutoff.builder().academicYear("2025/26").uniCode("123A").jaffna(new BigDecimal("1.5")).build();
+        assertEquals("NEEDS_REVIEW", evaluate("C","S",false,"1.6",cutoff,null).getEligibilityStatus());
+        cutoff.setAcademicYear("2024/25");
+        assertEquals("NEEDS_REVIEW", evaluate("C","S",false,"1.6",cutoff,30).getEligibilityStatus());
+    }
+
+    @Test void resultSubmissionRejectsDuplicateAliasesAndMissingGrades() {
+        var dto = com.pathwise.backend.dto.afteral.AlResultRequestDto.builder()
+            .district("Jaffna").stream("Technology").examYear("2025/26").zScore(BigDecimal.ZERO)
+            .subject1("ICT").subject1Grade("S").subject2("Engineering Technology").subject2Grade("B")
+            .subject3("Science for Technology").subject3Grade("A").build();
+        assertDoesNotThrow(() -> AlResultServiceImpl.validateResults(dto));
+        dto.setSubject2("Information & Communication Technology (ICT)");
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> AlResultServiceImpl.validateResults(dto));
+        dto.setSubject2("Engineering Technology");
+        dto.setSubject1Grade(null);
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> AlResultServiceImpl.validateResults(dto));
     }
 }

@@ -15,6 +15,7 @@ import java.util.Map;
 public class AdvisorChatResponse {
     private String answer;
     private List<Integer> citedPages;
+    private List<Integer> linkedPages;
     private List<String> citedSections;
     private int structuredMatchesCount;
     private int ragChunksCount;

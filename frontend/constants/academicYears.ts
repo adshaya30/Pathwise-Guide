@@ -4,3 +4,7 @@ export const ACADEMIC_YEAR_OPTIONS = [
 ] as const;
 
 export type AcademicYearOption = (typeof ACADEMIC_YEAR_OPTIONS)[number];
+
+export function isCurrentIntake(year?: string | null) {
+  return /^2025[/-](?:20)?26$/.test(year?.replace(/\s/g, '') ?? '');
+}

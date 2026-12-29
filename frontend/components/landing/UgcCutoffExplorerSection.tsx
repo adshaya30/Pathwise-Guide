@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isCurrentIntake } from '@/constants/academicYears';
 import { useAuth } from '@/context/AuthContext';
 import { QuickGuide } from '@/components/common/QuickGuide';
 import { RooLoader } from '@/components/common/RooLoader';
@@ -79,15 +80,11 @@ export const UgcCutoffExplorerSection: FC = () => {
       && item.degree?.length > 1 && !/---|^:/.test(item.degree)
       && !/---|^:/.test(item.university || '')
       && item.zScore != null && Number(item.zScore) >= -1 && Number(item.zScore) <= 3
-      && /^\d{4}(?:[/-](?:\d{2}|\d{4}))?$/.test(item.academicYear?.trim())
+      && isCurrentIntake(item.academicYear)
     );
-    // Treat short and long year labels such as 2025/26 and 2025/2026 as one intake.
-    const startYear = (row: CutoffItem) => Number(row.academicYear.trim().slice(0, 4));
-    const latest = published.reduce((max, row) => Math.max(max, startYear(row)), 0);
-    const current = published.filter(row => startYear(row) === latest);
     return {
-      year: current[0]?.academicYear,
-      filteredCutoffs: current.filter(row => matchesStream(row, selectedStream))
+      year: published[0]?.academicYear,
+      filteredCutoffs: published.filter(row => matchesStream(row, selectedStream))
         .sort((a, b) => Number(b.zScore) - Number(a.zScore)),
     };
   }, [cutoffs, selectedDistrict, selectedStream]);

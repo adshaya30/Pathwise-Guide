@@ -12,6 +12,7 @@ export interface AdvisorChatRequest {
 export interface AdvisorChatResponse {
   answer: string;
   citedPages: number[];
+  linkedPages?: number[];
   citedSections: string[];
   structuredMatchesCount: number;
   ragChunksCount: number;

@@ -34,6 +34,23 @@ export function guideText(lang: string, en: string, ta: string, si: string) {
 // A session snapshot may be stale on another device. Only a successful
 // server claim may trigger an automatic guide. Replay never consumes a guide.
 const claimed = new Set<string>();
+// The portal can remount while the profile loads. Let the replacement header
+// receive the first server decision instead of consuming the same guide twice.
+const decisions = new Map<string, Promise<boolean>>();
+function claimOnce(key: string, url: string) {
+  const pending = decisions.get(key);
+  if (pending) return pending;
+  const request = sessionFetch(url, { method: 'POST' }).then(async response => {
+    if (!response.ok) throw new Error('Guide unavailable');
+    const data = await response.json();
+    if (typeof data?.show !== 'boolean') throw new Error('Invalid guide response');
+    return data.show as boolean;
+  });
+  decisions.set(key, request);
+  const clear = () => { if (decisions.get(key) === request) decisions.delete(key); };
+  void request.then(() => window.setTimeout(clear, 5000), clear);
+  return request;
+}
 type Props = { page: string; replay?: boolean };
 export function QuickGuide({ page, replay = false }: Props) {
   const { user } = useAuth();
@@ -75,13 +92,12 @@ export function QuickGuide({ page, replay = false }: Props) {
         encodeURIComponent(feature) +
         '?account=' +
         encodeURIComponent(account);
-      void sessionFetch(url, { method: 'POST' })
-        .then(async (response) => {
-          if (!response.ok) return;
-          const result = await response.json();
-          if (!active || typeof result?.show !== 'boolean') return;
+      void claimOnce(key, url)
+        .then(show => {
+          if (!active) return;
           claimed.add(key);
-          if (result.show) setTopic(feature);
+          decisions.delete(key);
+          if (show) setTopic(feature);
           else if (wantsLanguage) setPastLanguage(true);
         })
         .catch(() => {
