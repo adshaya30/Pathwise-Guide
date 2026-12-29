@@ -1,5 +1,6 @@
 package com.pathwise.backend.controller;
 
+import com.pathwise.backend.service.StudentGuides;
 import com.pathwise.backend.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -114,6 +115,7 @@ public class AuthController {
                 "id", u.getId().toString(), "email", u.getEmail(), "role", u.getRole(),
                 "fullName", u.getFullName() == null ? "" : u.getFullName(),
                 "emailVerified", u.isEmailVerified(), "accountLocked", u.isAccountLocked(),
+                "pendingGuides", StudentGuides.pending(u.getRole(), u.getGuideHistory()),
                 "preferredLanguage", u.getPreferredLanguage() == null ? "en" : u.getPreferredLanguage()
             ))));
     }
@@ -134,6 +136,7 @@ public class AuthController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Valid email and password of 8 to 128 characters required"));
         if (users.existsByEmail(email)) return ResponseEntity.status(409).body(Map.of("success", false, "message", "Unable to register this account"));
         var user = users.save(com.pathwise.backend.entity.User.builder().email(email)
+            .guideHistory(StudentGuides.SIGNUP)
             .fullName("PathWise Student").role("USER").preferredLanguage("en")
             .passwordHash(passwords.encode(password)).emailVerified(false).build());
         boolean verificationRequired = details.studentEmailVerificationRequired();

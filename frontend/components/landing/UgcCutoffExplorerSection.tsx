@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/context/AuthContext';
 import { QuickGuide } from '@/components/common/QuickGuide';
 import { RooLoader } from '@/components/common/RooLoader';
 import { Building2, CheckCircle2 } from 'lucide-react';
@@ -28,6 +29,7 @@ function matchesStream(item: CutoffItem, selected: string) {
 
 export const UgcCutoffExplorerSection: FC = () => {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [selectedDistrict, setSelectedDistrict] = useState<string>('');
   const [selectedStream, setSelectedStream] = useState<string>('');
   const [subjects, setSubjects] = useState(['', '', '']);
@@ -101,7 +103,7 @@ export const UgcCutoffExplorerSection: FC = () => {
   return (
     <section id="cutoff-explorer" className="pw-block">
       <h2 className="pw-title">UGC Cut-Off Marks Explorer</h2>
-      <QuickGuide page="explorer" account="public" />
+      <QuickGuide key={user?.id || "visitor"} page="explorer" />
       <div className="pw-filters">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
           {/* District */}

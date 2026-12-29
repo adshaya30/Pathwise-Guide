@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Bookmark, Globe, Hand, Menu, RotateCcw, Send, X } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, applyLanguage } from '@/i18n';
 import { saveLanguagePreference } from './LanguageSelector';
+import { useAuth } from '@/context/AuthContext';
+import { sessionFetch } from '@/services/authApiService';
+import { API_BASE_URL } from '@/lib/apiConfig';
 import styles from './QuickGuide.module.css';
 
 const pages: Record<string, string> = {
@@ -28,55 +31,72 @@ export function guideFor(path: string) {
 export function guideText(lang: string, en: string, ta: string, si: string) {
   return lang.startsWith('ta') ? ta : lang.startsWith('si') ? si : en;
 }
-const seen = new Set<string>();
-function wasSeen(key: string) {
-  try {
-    return seen.has(key) || localStorage.getItem(key) === '1';
-  } catch {
-    return seen.has(key);
-  }
-}
-function remember(key: string) {
-  seen.add(key);
-  try {
-    localStorage.setItem(key, '1');
-  } catch {
-    /* Memory fallback for private browsing. */
-  }
-}
-
-type Props = { page: string; account: string; route?: string; replay?: boolean };
-export function QuickGuide({ page, account, route = page, replay = false }: Props) {
+// A session snapshot may be stale on another device. Only a successful
+// server claim may trigger an automatic guide. Replay never consumes a guide.
+const claimed = new Set<string>();
+type Props = { page: string; replay?: boolean };
+export function QuickGuide({ page, replay = false }: Props) {
+  const { user } = useAuth();
+  const account = user?.role === 'USER' ? user.id : undefined;
+  const pending = user?.pendingGuides;
   const { i18n } = useTranslation();
   const tr = (en: string, ta: string, si: string) => guideText(i18n.language || 'en', en, ta, si);
   const root = useRef<HTMLDivElement>(null);
   const [topic, setTopic] = useState('');
   const [cycle, setCycle] = useState(0);
   const [step, setStep] = useState(0);
-  const prefix = 'pw:guide:1:' + account + ':';
-  const routeKey = prefix + route;
+  const [pastLanguage, setPastLanguage] = useState(false);
   const dashboard = page === 'dashboard' || page === 'before';
+  const wantsLanguage = dashboard && !pastLanguage && (replay || !!pending?.includes('language'));
+  const feature = wantsLanguage ? 'language' : page;
+  const offered = !!pending?.includes(feature);
   useEffect(() => {
-    const first = dashboard && (replay || !wasSeen(prefix + 'language')) ? 'language' : page;
-    if (!replay && wasSeen(first === 'language' ? prefix + first : routeKey)) return;
     const host = root.current;
     if (!host) return;
-    // The public explorer can be several screens below the fold.
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      observer.disconnect();
-      setTopic(first);
-    });
     if (replay) {
-      setTopic(first);
+      setTopic(feature);
       host.scrollIntoView({ block: 'center' });
-    } else observer.observe(host);
-    return () => observer.disconnect();
-  }, [prefix, page, routeKey, dashboard, replay]);
+      return;
+    }
+    if (!account || !offered) return;
+    const key = account + ':' + feature;
+    if (claimed.has(key)) {
+      if (wantsLanguage) setPastLanguage(true);
+      return;
+    }
+    let active = true;
+    // Do not consume a guide for a section below the fold.
+    const observer = new IntersectionObserver((entries) => {
+      if (!active || !entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      const url =
+        API_BASE_URL +
+        '/user/guides/' +
+        encodeURIComponent(feature) +
+        '?account=' +
+        encodeURIComponent(account);
+      void sessionFetch(url, { method: 'POST' })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const result = await response.json();
+          if (!active || typeof result?.show !== 'boolean') return;
+          claimed.add(key);
+          if (result.show) setTopic(feature);
+          else if (wantsLanguage) setPastLanguage(true);
+        })
+        .catch(() => {
+          /* Offline or unavailable backend: leave the page usable. */
+        });
+    });
+    observer.observe(host);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [account, offered, feature, replay, wantsLanguage]);
 
   useEffect(() => {
     if (!topic) return;
-    remember(topic === 'language' ? prefix + topic : routeKey);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     setStep(reduce.matches ? 3 : 0);
     const timers = reduce.matches
@@ -90,7 +110,7 @@ export function QuickGuide({ page, account, route = page, replay = false }: Prop
       timers.forEach(clearTimeout);
       document.removeEventListener('keydown', close);
     };
-  }, [prefix, routeKey, topic, cycle]);
+  }, [topic, cycle]);
 
   // The real globe retains its existing preference and account handlers.
   useEffect(() => {
@@ -100,7 +120,10 @@ export function QuickGuide({ page, account, route = page, replay = false }: Prop
     );
     if (!globe) return;
     globe.classList.add(styles.globe);
-    const opened = () => setTopic(page);
+    const opened = () => {
+      setTopic('');
+      setPastLanguage(true);
+    };
     globe.addEventListener('click', opened);
     return () => {
       globe.classList.remove(styles.globe);
@@ -118,7 +141,10 @@ export function QuickGuide({ page, account, route = page, replay = false }: Prop
     return () => target?.classList.remove(styles.globe);
   }, [topic, step]);
 
-  const next = () => setTopic(topic === 'language' ? page : '');
+  const next = () => {
+    setTopic('');
+    setPastLanguage(true);
+  };
   const results = tr('My A/L results', 'என் உ/த முடிவுகள்', 'මගේ උ/පෙළ ප්‍රතිඵල');
   const check = tr('Check eligibility', 'தகுதியைச் சரிபார்', 'සුදුසුකම් බලන්න');
   const save = tr('Save a course', 'பாடநெறியைச் சேமி', 'පාඨමාලාව සුරකින්න');
@@ -265,6 +291,12 @@ export function QuickGuide({ page, account, route = page, replay = false }: Prop
   };
   return (
     <div ref={root} className={styles.host}>
+      {page === 'explorer' && !topic && (
+        <button type="button" className={styles.open} onClick={() => setTopic('explorer')}>
+          <RotateCcw size={15} />
+          {tr('Show tips', 'வழிகாட்டியைக் காட்டு', 'ඉඟි බලන්න')}
+        </button>
+      )}
       {topic && (
         <aside className={styles.card} data-guide={topic} aria-label={titles[topic]}>
           <div className={styles.bar}>

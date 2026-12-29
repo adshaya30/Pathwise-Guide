@@ -219,7 +219,7 @@ export const AppHeader: FC<AppHeaderProps> = ({
         </div>
       </div>
     </header>
-    {guide && user && <QuickGuide key={user.id + ':' + path + ':' + replay} page={guide} route={path || guide} account={user.id} replay={replay > 0} />}
+    {guide && user && <QuickGuide key={user.id + ':' + path + ':' + replay} page={guide} replay={replay > 0} />}
     </>
   );
 };

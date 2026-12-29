@@ -73,6 +73,7 @@ class AuthLoginTest {
             User saved = invocation.getArgument(0);
             saved.setId(UUID.randomUUID());
             assertFalse(saved.isEmailVerified());
+            assertEquals(com.pathwise.backend.service.StudentGuides.SIGNUP, saved.getGuideHistory());
             assertEquals("USER", saved.getRole());
             assertEquals("test-hash", saved.getPasswordHash());
             return saved;
