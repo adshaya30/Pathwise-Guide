@@ -16,17 +16,9 @@ import { formatUniversityName, formatDegreeName } from '@/constants/universities
 import { AL_RESULTS_STREAMS, ALL_AL_SUBJECTS, STREAM_SUBJECTS_MAP, getStreamForDegree } from '@/constants/streams';
 import { getDistrictTranslation, getStreamTranslation, getSubjectTranslation } from '@/utils/translationHelpers';
 
-const ITEMS_PER_PAGE = 10;
+import { matchesSubjects } from '@/utils/cutoffSubjects';
 
-function matchesStream(item: CutoffItem, selected: string) {
-  const stream = item.streamName?.trim() || getStreamForDegree(item.degree);
-  const name = stream.toLowerCase().replace(/\s+stream$/, '');
-  if (['engineering technology', 'biosystems technology', 'bio systems technology'].includes(name)) {
-    return selected === 'Technology';
-  }
-  if (['other', 'other streams', 'general'].includes(name)) return selected === 'Other Stream';
-  return name === selected.toLowerCase();
-}
+const ITEMS_PER_PAGE = 10;
 
 export const UgcCutoffExplorerSection: FC = () => {
   const { t } = useTranslation();
@@ -79,15 +71,15 @@ export const UgcCutoffExplorerSection: FC = () => {
       item.district?.trim().toLowerCase() === selectedDistrict.toLowerCase()
       && item.degree?.length > 1 && !/---|^:/.test(item.degree)
       && !/---|^:/.test(item.university || '')
-      && item.zScore != null && Number(item.zScore) >= -1 && Number(item.zScore) <= 3
+      && item.zScore != null && Number.isFinite(Number(item.zScore))
       && isCurrentIntake(item.academicYear)
     );
     return {
       year: published[0]?.academicYear,
-      filteredCutoffs: published.filter(row => matchesStream(row, selectedStream))
+      filteredCutoffs: published.filter(row => matchesSubjects(row.degree, row.streamName?.trim() || getStreamForDegree(row.degree), selectedStream, subjects))
         .sort((a, b) => Number(b.zScore) - Number(a.zScore)),
     };
-  }, [cutoffs, selectedDistrict, selectedStream]);
+  }, [cutoffs, selectedDistrict, selectedStream, subjects]);
 
   const totalPages = Math.ceil(filteredCutoffs.length / ITEMS_PER_PAGE) || 1;
 
@@ -99,14 +91,14 @@ export const UgcCutoffExplorerSection: FC = () => {
 
   return (
     <section id="cutoff-explorer" className="pw-block">
-      <h2 className="pw-title">UGC Cut-Off Marks Explorer</h2>
+      <h2 className="pw-title">{t('nav.ugcCutoffExplorer')}</h2>
       <QuickGuide key={user?.id || "visitor"} page="explorer" />
       <div className="pw-filters">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
           {/* District */}
           <SelectField
-            label="District *"
-            aria-label="District *"
+            label={t('landing.districtLabel')}
+            aria-label={t('landing.districtLabel')}
             value={selectedDistrict}
             onChange={(e) => setSelectedDistrict(e.target.value)}
             required
@@ -116,8 +108,8 @@ export const UgcCutoffExplorerSection: FC = () => {
 
           {/* A/L Stream */}
           <SelectField
-            label="A/L Stream *"
-            aria-label="A/L Stream *"
+            label={t('landing.streamLabel')}
+            aria-label={t('landing.streamLabel')}
             value={selectedStream}
             onChange={(e) => {
               setSelectedStream(e.target.value);
@@ -129,15 +121,15 @@ export const UgcCutoffExplorerSection: FC = () => {
           />
 
           <InputField
-            label="Z-Score *"
-            aria-label="Z-Score *"
+            label={t('landing.scoreLabel')}
+            aria-label={t('landing.scoreLabel')}
             required
             inputMode="decimal"
             value={userZScore}
             onChange={(e) => setUserZScore(e.target.value.trim())}
             error={userZScore && !validScore ? t('landing.cutoffScoreError') : undefined}
             aria-invalid={!!userZScore && !validScore}
-            placeholder="e.g. 1.7453"
+            placeholder="1.7453"
           />
 
           {selectedStream && subjects.map((subject, index) => {
@@ -176,24 +168,24 @@ export const UgcCutoffExplorerSection: FC = () => {
       {isSelectionComplete && !loading && !failed && year && (
         <div role="status" className="my-4 px-2 text-sm text-(--ink)">
           <strong>{year} · {getDistrictTranslation(selectedDistrict, t)} · {getStreamTranslation(selectedStream, t)}</strong>
-          <p>{filteredCutoffs.filter(item => parsedUserZ >= Number(item.zScore)).length} of {filteredCutoffs.length} cut-offs met. Subject requirements still apply.</p>
+          <p>{t('landing.markSummary', { met: filteredCutoffs.filter(item => parsedUserZ >= Number(item.zScore)).length, total: filteredCutoffs.length })}</p>
         </div>
       )}
 
       {isSelectionComplete && (
         <div className="mt-6 bg-[#fffbf0] rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           {loading ? (
-            <RooLoader label={`Fetching official UGC cut-off records for ${selectedDistrict}...`} />
+            <RooLoader label={t('landing.loadingMarks')} />
           ) : failed ? (
-            <p role="alert" className="p-5">Could not load cut-offs. Please try again.</p>
+            <p role="alert" className="p-5">{t('landing.marksError')}</p>
           ) : filteredCutoffs.length === 0 ? (
             <div className="py-16 text-center px-4">
               <div className="w-12 h-12 rounded-2xl bg-[#ffebac] text-(--pine) flex items-center justify-center mx-auto mb-3">
                 <Building2 className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-slate-800">No Official Cut-off Records Found</h3>
+              <h3 className="text-base font-bold text-slate-800">{t('landing.noMarks')}</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                No official published cutoff records match your selection for {selectedDistrict} in {selectedStream}.
+                {t('landing.marksHelp')}
               </p>
             </div>
           ) : (
@@ -202,9 +194,9 @@ export const UgcCutoffExplorerSection: FC = () => {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                      <th className="py-4 px-6">DEGREE</th>
-                      <th className="py-4 px-6">UNIVERSITY</th>
-                      <th className="py-4 px-6 text-right">Z-SCORE</th>
+                      <th className="py-4 px-6">{t('landing.degreeCol')}</th>
+                      <th className="py-4 px-6">{t('landing.uniCol')}</th>
+                      <th className="py-4 px-6 text-right">{t('landing.scoreCol')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
@@ -216,7 +208,7 @@ export const UgcCutoffExplorerSection: FC = () => {
 
                       return (
                         <tr key={item.id || idx} className={`hover:bg-slate-50/70 transition-colors ${zVal !== null && parsedUserZ < zVal ? 'opacity-60' : ''}`}>
-                          {/* DEGREE */}
+                          {/* {t('landing.degreeCol')} */}
                           <td className="py-4 px-6 font-semibold text-slate-900">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span>{cleanDegree}</span>
@@ -224,22 +216,18 @@ export const UgcCutoffExplorerSection: FC = () => {
                                 meetsCutoff ? (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                     <CheckCircle2 className="w-3 h-3" />
-                                    Meets cut-off
-                                  </span>
-                                ) : (parsedUserZ >= zVal - 0.1) ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                    Close Match
+                                    {t('landing.metMark')}
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
-                                    Below Cut-off
+                                    {t('landing.belowMark')}
                                   </span>
                                 )
                               )}
                             </div>
                           </td>
 
-                          {/* UNIVERSITY (Explicit Full Name) */}
+                          {/* {t('landing.uniCol')} (Explicit Full Name) */}
                           <td className="py-4 px-6 text-slate-700 font-medium">
                             <div className="flex items-center gap-1.5">
                               <Building2 className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
@@ -247,7 +235,7 @@ export const UgcCutoffExplorerSection: FC = () => {
                             </div>
                           </td>
 
-                          {/* Z-SCORE */}
+                          {/* {t('landing.scoreCol')} */}
                           <td className="py-4 px-6 text-right font-bold text-(--pine) tabular-nums text-base whitespace-nowrap">
                             {zVal !== null ? zVal.toFixed(4) : (
                               item.status?.toUpperCase().includes('NVQ') ? (

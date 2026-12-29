@@ -59,4 +59,28 @@ class AdvisorReplyTest {
         }
         assertFalse(HybridAdvisorService.validateCitations("[UGC Handbook Page 77]", java.util.Set.of()).valid());
     }
+
+    @Test void pharmacyRequirementsUseTheReviewedEditionOnly() {
+        for (String q : List.of("What grades do I need for Pharmacy?", "மருந்தியலுக்கு என்ன தரங்கள் தேவை?",
+                "ඖෂධවේදය සඳහා අවශ්‍ය සුදුසුකම් මොනවාද?")) {
+            var answer = HandbookAnswers.lookup(q, "2025/2026");
+            assertNotNull(answer, q);
+            assertEquals(List.of(65), answer.getLinkedPages());
+            assertTrue(answer.getAnswer().contains("C"));
+            assertTrue(answer.getAnswer().contains("S"));
+        }
+        assertNull(HandbookAnswers.lookup("Pharmacy requirements", "2024/25"));
+        assertNull(HandbookAnswers.lookup("Can I get Pharmacy with S in Chemistry?", null));
+        assertNull(HandbookAnswers.lookup("Pharmacy vs Medicine", null));
+    }
+
+    @Test void explicitProgrammeRetainsItsActualCutoffWhenStudentScoreIsLow() {
+        var pharmacy = com.pathwise.backend.entity.Cutoff.builder().courseName("Pharmacy")
+                .universityName("University of Jaffna").jaffna(new java.math.BigDecimal("1.7213")).build();
+        var other = com.pathwise.backend.entity.Cutoff.builder().courseName("Medicine")
+                .universityName("University of Jaffna").jaffna(new java.math.BigDecimal("2.1234")).build();
+        var rows = HybridAdvisorService.filterCutoffs(List.of(other, pharmacy),"Pharmacy cutoff in Jaffna","Jaffna",0.2);
+        assertEquals(1, rows.size());
+        assertEquals(1.7213, rows.get(0).get("score"));
+    }
 }
