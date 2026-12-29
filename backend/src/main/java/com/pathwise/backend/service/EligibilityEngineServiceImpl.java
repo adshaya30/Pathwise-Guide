@@ -52,9 +52,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 || isGradeF(result.getSubject2Grade())
                 || isGradeF(result.getSubject3Grade());
 
-        // UGC Regulation: Mandatory minimum 30% marks in Common General Test (CGT)
-        boolean cgtFailed = result.getCgtMarks() != null && result.getCgtMarks() < 30;
-
+        // CGT is stored for the student only. It never affects PathWise matches.
         BigDecimal studentZ = result.getZScore();
 
         String academicYear = AdmissionsCycle.YEAR;
@@ -250,9 +248,6 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             } else if (hasFailedAl) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = "Minimum 3 'S' passes in G.C.E. (A/L) required";
-            } else if (cgtFailed) {
-                eligibilityStatus = "NOT_ELIGIBLE";
-                ineligibilityNote = "Common General Test score (" + result.getCgtMarks() + ") below 30% minimum";
             } else if (completeSubjects(result) && alGradeCheck.failure() != null) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = alGradeCheck.failure();
@@ -300,9 +295,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 if (hasAptitude) steps.add("An aptitude or practical test is required.");
                 prereqNote = String.join(" ", steps);
             } else {
-                prereqNote = result.getCgtMarks() == null
-                        ? "Provisional match. Common General Test marks not checked."
-                        : "Minimum Eligibility met";
+                prereqNote = "Minimum Eligibility met";
             }
 
             EligibilityResultDto.MatchedUniCodeDto item = EligibilityResultDto.MatchedUniCodeDto.builder()
@@ -345,14 +338,12 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                         .thenComparing(EligibilityResultDto.MatchedUniCodeDto::getCourseName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
         );
 
-        boolean overallEligible = !incomplete && !attemptExceeded && !hasFailedAl && !cgtFailed;
+        boolean overallEligible = !incomplete && !attemptExceeded && !hasFailedAl;
         String ineligibilityReason = null;
         if (attemptExceeded) {
             ineligibilityReason = "Maximum number of attempts (3) for state university admissions exceeded.";
         } else if (hasFailedAl) {
             ineligibilityReason = "Minimum 3 'S' passes in G.C.E. (A/L) required for university admission.";
-        } else if (cgtFailed) {
-            ineligibilityReason = "Common General Test score (" + result.getCgtMarks() + ") is below the mandatory minimum of 30 marks required by the UGC.";
         }
 
         if (incomplete && ineligibilityReason == null) ineligibilityReason = "Complete your A/L results for an eligibility decision.";
@@ -361,7 +352,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 matchedList.size(), rawDistrict, studentZ == null ? "unavailable" : studentZ.toPlainString(), highChance, targetChance
         );
 
-        if (result.getCgtMarks() == null) summaryMessage += " Provisional results. CGT marks not checked.";
+        summaryMessage += " PathWise estimates eligibility without using CGT marks.";
         return EligibilityResultDto.builder()
                 .isEligible(overallEligible)
                 .ineligibilityReason(ineligibilityReason)

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-for (const marks of [null, 0, 30]) {
-  test('CGT is optional and only an omitted mark shows the preview notice - ' + marks, async ({page}) => {
+for (const marks of [null, 0, 29, 30, 65]) {
+  test('CGT is optional and excluded from eligibility - ' + marks, async ({page}) => {
     await page.route('**/backend-api/**', route => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith('/auth/me')) return route.fulfill({json:{success:true,data:{user:{
@@ -12,6 +12,10 @@ for (const marks of [null, 0, 30]) {
         subject1:'Combined Mathematics',subject1Grade:'B',subject2:'Physics',subject2Grade:'A',
         subject3:'Chemistry',subject3Grade:'A',cgtMarks:marks
       }});
+      if (path.endsWith('/after-al/universities')) return route.fulfill({json:{universities:[{
+        code:'UOJ',name:'University of Jaffna',courses:[{uniCode:'013A',courseName:'Physical Science',
+          universityName:'University of Jaffna',cutoffZScore:0.9752,eligibilityStatus:'ELIGIBLE'}]
+      }]}});
       return route.fulfill({json:[]});
     });
     await page.goto('/after-al/results');
@@ -21,7 +25,8 @@ for (const marks of [null, 0, 30]) {
     await expect(cgt).not.toHaveAttribute('required');
     await page.goto('/after-al/eligibility');
     await expect(page.getByText(/Physical Science/).first()).toBeVisible();
-    await expect(page.getByText(/These matches are provisional/)).toHaveCount(marks == null ? 1 : 0);
+    await expect(page.getByText(/without using CGT marks/)).toBeVisible();
+    await expect(page.getByText(/^Eligible \(1\)$/).first()).toBeVisible();
   });
 }
 

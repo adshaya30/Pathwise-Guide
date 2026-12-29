@@ -86,14 +86,11 @@ class ReviewStatusTest {
 
     @Test void optionalCgtDoesNotOverrideOtherRules() {
         Cutoff cutoff = Cutoff.builder().academicYear("2025/26").uniCode("002A").jaffna(new BigDecimal("1.5")).build();
-        var preview = evaluate("C","S",false,"1.6",cutoff,null);
-        assertEquals("ELIGIBLE", preview.getEligibilityStatus());
-        assertTrue(preview.getPrerequisitesMet().contains("not checked"));
-        assertEquals("NEEDS_REVIEW", evaluate(null,"S",false,"1.6",cutoff,null).getEligibilityStatus());
-        assertEquals("NOT_ELIGIBLE", evaluate("C","S",false,"1.4",cutoff,null).getEligibilityStatus());
-        for (int marks : new int[]{0,29})
-            assertEquals("NOT_ELIGIBLE", evaluate("C","S",false,"1.6",cutoff,marks).getEligibilityStatus());
-        assertEquals("ELIGIBLE", evaluate("C","S",false,"1.6",cutoff,30).getEligibilityStatus());
+        for (Integer marks : new Integer[]{null,0,29,30,65,100}) {
+            assertEquals("ELIGIBLE", evaluate("C","S",false,"1.6",cutoff,marks).getEligibilityStatus());
+            assertEquals("NEEDS_REVIEW", evaluate(null,"S",false,"1.6",cutoff,marks).getEligibilityStatus());
+            assertEquals("NOT_ELIGIBLE", evaluate("C","S",false,"1.4",cutoff,marks).getEligibilityStatus());
+        }
         cutoff.setAcademicYear("2024/25");
         assertEquals("NEEDS_REVIEW", evaluate("C","S",false,"1.6",cutoff,30).getEligibilityStatus());
     }
@@ -136,6 +133,10 @@ class ReviewStatusTest {
         assertEquals(java.util.Set.of("013A", "008A", "054A"), rows.keySet());
         assertEquals("ELIGIBLE", rows.get("013A"));
         assertEquals("NOT_ELIGIBLE", rows.get("008A"));
-        assertTrue(summary.getSummaryMessage().contains("CGT marks not checked"));
+        assertTrue(summary.isEligible());
+        for (int marks : new int[]{0, 29, 30, 65, 100}) {
+            result.setCgtMarks(marks);
+            assertEquals(summary, engine.evaluateEligibility(result), "CGT changed eligibility at " + marks);
+        }
     }
 }
