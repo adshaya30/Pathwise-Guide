@@ -40,6 +40,10 @@ public class AlResultServiceImpl implements AlResultService {
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
     static void validateResults(AlResultRequestDto dto) {
+        if (dto != null && dto.getZScore() != null && dto.getZScore().scale() > 4) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Enter a Z-score with at most four decimal places.");
+        }
         if (dto != null && ArtsSubjects.isArts(dto.getStream()) && !ArtsSubjects.valid(new HashSet<>(List.of(
                 EligibilityEngineServiceImpl.subjectKey(dto.getSubject1()), EligibilityEngineServiceImpl.subjectKey(dto.getSubject2()),
                 EligibilityEngineServiceImpl.subjectKey(dto.getSubject3()))))) {

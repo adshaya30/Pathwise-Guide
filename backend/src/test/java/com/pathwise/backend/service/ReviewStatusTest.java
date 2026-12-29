@@ -95,6 +95,19 @@ class ReviewStatusTest {
         assertEquals("NEEDS_REVIEW", evaluate("C","S",false,"1.6",cutoff,30).getEligibilityStatus());
     }
 
+    @Test void zScoreCannotBeSilentlyRoundedAtACutoff() {
+        var dto = com.pathwise.backend.dto.afteral.AlResultRequestDto.builder()
+            .district("Ampara").stream("Physical Science").examYear("2025/26")
+            .subject1("Physics").subject1Grade("A").subject2("Chemistry").subject2Grade("A")
+            .subject3("Combined Mathematics").subject3Grade("B").build();
+        for (String score : new String[]{"0", "-0.1234", "0.9752", "1.7832"}) {
+            dto.setZScore(new BigDecimal(score));
+            assertDoesNotThrow(() -> AlResultServiceImpl.validateResults(dto));
+        }
+        dto.setZScore(new BigDecimal("0.97519"));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> AlResultServiceImpl.validateResults(dto));
+    }
+
     @Test void resultSubmissionRejectsDuplicateAliasesAndMissingGrades() {
         var dto = com.pathwise.backend.dto.afteral.AlResultRequestDto.builder()
             .district("Jaffna").stream("Technology").examYear("2025/26").zScore(BigDecimal.ZERO)
