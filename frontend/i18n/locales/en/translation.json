@@ -237,6 +237,8 @@
     "grade": "Grade",
     "selectGrade": "Select Grade",
     "zScore": "Z-Score",
+    "scoreFormat": "Use up to 4 decimal places, e.g. 1.7832.",
+    "skipGrade": "Skip (optional)",
     "zScorePlaceholder": "e.g. 1.8450",
     "generalEnglish": "General English Grade",
     "cgtMarks": "Common General Test (CGT) Marks (optional)",

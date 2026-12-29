@@ -49,6 +49,7 @@ export const MyAlResultsPage: FC = () => {
   const [englishGrade, setEnglishGrade] = useState(''); // General English
   const [cgtMarks, setCgtMarks] = useState(''); // Common General Test marks (0-100)
   const [zScore, setZScore] = useState('');
+  const invalidScore = zScore !== '' && !/^-?(?:[0-9]+(?:[.][0-9]{0,4})?|[.][0-9]{1,4})$/.test(zScore);
 
   // G.C.E (O/L) Prerequisites State
   const [olEnglish, setOlEnglish] = useState('');
@@ -97,16 +98,16 @@ export const MyAlResultsPage: FC = () => {
     if (contextResult.subject3) setSubject3(isArts(contextResult.stream || "") ? artsName(contextResult.subject3) : contextResult.subject3);
     if (contextResult.subject3Grade) setSubject3Grade(contextResult.subject3Grade);
 
-    if (contextResult.englishGrade) setEnglishGrade(contextResult.englishGrade);
+    setEnglishGrade(contextResult.englishGrade ?? '');
     setCgtMarks(contextResult.cgtMarks == null ? '' : String(contextResult.cgtMarks));
     if (contextResult.zScore !== undefined && contextResult.zScore !== null) {
       setZScore(String(contextResult.zScore));
     }
 
-    if (contextResult.olEnglish) setOlEnglish(contextResult.olEnglish);
-    if (contextResult.olMathematics) setOlMathematics(contextResult.olMathematics);
-    if (contextResult.olScience) setOlScience(contextResult.olScience);
-    if (contextResult.olLanguage) setOlLanguage(contextResult.olLanguage);
+    setOlEnglish(contextResult.olEnglish ?? '');
+    setOlMathematics(contextResult.olMathematics ?? '');
+    setOlScience(contextResult.olScience ?? '');
+    setOlLanguage(contextResult.olLanguage ?? '');
 
     if (contextResult.updatedAt) {
       setLastUpdatedTime(new Date(contextResult.updatedAt).toLocaleDateString(undefined, {
@@ -120,7 +121,10 @@ export const MyAlResultsPage: FC = () => {
   }
 
   const handleStreamChange = (newStream: string) => {
+    if (newStream === stream) return;
     setStream(newStream);
+    setZScore('');
+    setErrorMessage(null);
     setSubject1('');
     setSubject2('');
     setSubject3('');
@@ -155,8 +159,8 @@ export const MyAlResultsPage: FC = () => {
       return;
     }
     const parsedZScore = parseFloat(zScore);
-    if (isNaN(parsedZScore)) {
-      const msg = 'Please provide a valid Z-Score (e.g. 1.7453).';
+    if (invalidScore || !Number.isFinite(parsedZScore)) {
+      const msg = t('results.scoreFormat');
       setErrorMessage(msg);
       notify.warning('Invalid Z-Score', { description: msg });
       return;
@@ -192,7 +196,7 @@ export const MyAlResultsPage: FC = () => {
       await queryClient.invalidateQueries({ queryKey: studentQueryKeys.afterAl });
       await refresh();
       navigate('/after-al/eligibility');
-    } catch (err: any) {
+    } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to save results. Please check your backend connection.';
       setErrorMessage(msg);
       notify.error('Failed to save A/L results', { description: msg });
@@ -367,7 +371,7 @@ export const MyAlResultsPage: FC = () => {
                 value={englishGrade}
                 onChange={(e) => setEnglishGrade(e.target.value)}
               >
-                {!englishGrade && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                <option value="">— {t('results.skipGrade')} —</option>
                 {gradeOptions.map((g) => (
                   <option key={g} value={g} className="text-slate-900">{g}</option>
                 ))}
@@ -391,7 +395,12 @@ export const MyAlResultsPage: FC = () => {
                 step="0.0001"
                 data-result-field="zScore"
                 value={zScore}
-                onChange={(e) => setZScore(e.target.value)}
+                error={invalidScore ? t('results.scoreFormat') : undefined}
+                aria-invalid={invalidScore}
+                onChange={(e) => {
+                  setZScore(e.target.value);
+                  setErrorMessage(null);
+                }}
                 placeholder={t('results.zScorePlaceholder', 'e.g. 1.7453')}
                 required
               />
@@ -416,7 +425,7 @@ export const MyAlResultsPage: FC = () => {
                 value={olEnglish}
                 onChange={(e) => setOlEnglish(e.target.value)}
               >
-                {!olEnglish && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                <option value="">— {t('results.skipGrade')} —</option>
                 {gradeOptions.map((g) => (
                   <option key={g} value={g} className="text-slate-900">{g}</option>
                 ))}
@@ -428,7 +437,7 @@ export const MyAlResultsPage: FC = () => {
                 value={olMathematics}
                 onChange={(e) => setOlMathematics(e.target.value)}
               >
-                {!olMathematics && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                <option value="">— {t('results.skipGrade')} —</option>
                 {gradeOptions.map((g) => (
                   <option key={g} value={g} className="text-slate-900">{g}</option>
                 ))}
@@ -440,7 +449,7 @@ export const MyAlResultsPage: FC = () => {
                 value={olScience}
                 onChange={(e) => setOlScience(e.target.value)}
               >
-                {!olScience && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                <option value="">— {t('results.skipGrade')} —</option>
                 {gradeOptions.map((g) => (
                   <option key={g} value={g} className="text-slate-900">{g}</option>
                 ))}
@@ -452,7 +461,7 @@ export const MyAlResultsPage: FC = () => {
                 value={olLanguage}
                 onChange={(e) => setOlLanguage(e.target.value)}
               >
-                {!olLanguage && <option value="" disabled hidden>— {t('results.selectGrade', 'Select grade')} —</option>}
+                <option value="">— {t('results.skipGrade')} —</option>
                 {gradeOptions.map((g) => (
                   <option key={g} value={g} className="text-slate-900">{g}</option>
                 ))}
@@ -472,7 +481,7 @@ export const MyAlResultsPage: FC = () => {
             <button
               data-result-field="save"
               type="submit"
-              disabled={isSaving || contextLoading}
+              disabled={invalidScore || isSaving || contextLoading}
               className="w-full py-3.5 bg-(--pine) hover:bg-(--ink) active:bg-(--ink) disabled:opacity-70 text-white font-bold rounded-xl shadow-md shadow-(--pine)/20 hover:shadow-lg hover:shadow-(--pine)/30 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
             >
               {isSaving ? (

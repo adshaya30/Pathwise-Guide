@@ -67,6 +67,10 @@ const fields = [
   'subject3', 'subject3Grade', 'englishGrade', 'cgtMarks', 'zScore',
   'olEnglish', 'olMathematics', 'olScience', 'olLanguage', 'save',
 ] as const;
+// Optional controls receive help on focus without interrupting the required steps.
+const requiredFields = ['stream', 'district', 'subject1', 'subject1Grade', 'subject2',
+  'subject2Grade', 'subject3', 'subject3Grade', 'zScore', 'save'] as const;
+const requiredIndices = requiredFields.map(name => fields.indexOf(name));
 const fieldSelector = (name: string) =>
   `[data-result-field="${name}"], [data-result-subject="${name}"] input[role="combobox"]`;
 
@@ -83,7 +87,10 @@ export function QuickGuide({ page, replay = false }: Props) {
   const [topic, setTopic] = useState('');
   const guidingResults = topic === 'results';
   const field = fields[index];
-  const last = index === fields.length - 1;
+  const last = field === 'save';
+  const optional = !requiredIndices.includes(index);
+  const nextIndex = requiredIndices.find(i => i > index) ?? index;
+  const previousIndex = requiredIndices.filter(i => i < index).at(-1) ?? 0;
   const [cycle, setCycle] = useState(0);
   const [step, setStep] = useState(0);
   const [pastLanguage, setPastLanguage] = useState(false);
@@ -133,7 +140,7 @@ export function QuickGuide({ page, replay = false }: Props) {
     let shouldScroll = true;
     const selector = fieldSelector(field);
     const selected = () => document.querySelector<HTMLElement>(selector);
-    const moveNext = () => setIndex(Math.min(index + 1, fields.length - 1));
+    const moveNext = () => setIndex(nextIndex);
     const changed = (event: Event) => {
       if (event.target instanceof HTMLSelectElement && event.target.matches(selector) && event.target.value) {
         moveNext();
@@ -245,7 +252,7 @@ export function QuickGuide({ page, replay = false }: Props) {
       document.removeEventListener('click', activate, true);
       document.removeEventListener('keydown', close);
     };
-  }, [topic, guidingResults, field, index]);
+  }, [topic, guidingResults, field, index, nextIndex]);
 
   useEffect(() => {
     if (!topic || topic === 'results') return;
@@ -288,7 +295,7 @@ export function QuickGuide({ page, replay = false }: Props) {
     dashboard: tr('Explore the menu', 'பட்டியலைப் பார்', 'මෙනුව බලන්න'),
     results: fieldTitle,
     eligibility: needsResults ? tr('Add your results first', 'முதலில் முடிவுகளை உள்ளிடுங்கள்', 'මුලින් ප්‍රතිඵල ඇතුළත් කරන්න')
-      : tr('Tap Eligible to see your matches', '‘தகைமையுடையவை’ என்பதைத் தட்டுங்கள்', '‘සුදුසුකම් ලත්’ ඔබන්න'),
+      : tr('Tap Eligible for matches. Needs Review shows what to check.', 'தகுதியான பாடநெறிகளைப் பார்க்கத் தட்டுங்கள். மேலதிகச் சரிபார்ப்புக்கு அடுத்த தாவலைப் பாருங்கள்.', 'සුදුසු පාඨමාලා බැලීමට ඔබන්න. පරීක්ෂා කළ යුතු දේ ඊළඟ ටැබයෙන් බලන්න.'),
     explorer: tr('Find cutoffs', 'வெட்டுப்புள்ளிகளைத் தேடு', 'කඩඉම් ලකුණු සොයන්න'),
     scores: tr('Compare scores', 'புள்ளிகளை ஒப்பிடு', 'ලකුණු සසඳන්න'),
     saved: save,
@@ -421,12 +428,12 @@ export function QuickGuide({ page, replay = false }: Props) {
             background:'#004638',color:'white',padding:'14px 16px',borderRadius:18,
             boxShadow:'0 10px 32px #002a2240',fontSize:14,lineHeight:1.45}}>
           {guidingResults ? <div className={styles.fieldRow}>
-            {index > 0 && <button type="button" aria-label={tr('Back','முந்தையது','ආපසු')} onClick={() => setIndex(index - 1)}><ChevronLeft size={17}/></button>}
+            {index > 0 && <button type="button" aria-label={tr('Back','முந்தையது','ආපසු')} onClick={() => setIndex(previousIndex)}><ChevronLeft size={17}/></button>}
             <strong aria-live="polite">{fieldTitle}</strong>
             <button type="button" className={styles.done}
-              aria-label={last ? tr('Got it','சரி','හරි') : tr('Next','அடுத்து','ඊළඟ')}
-              onClick={() => last ? finish() : setIndex(index+1)}>
-              {last ? tr('Got it','சரி','හරි') : <ChevronRight size={18}/>}
+              aria-label={last ? tr('Got it','சரி','හරි') : optional ? tr('Skip','தவிர்','මඟ හරින්න') : tr('Next','அடுத்து','ඊළඟ')}
+              onClick={() => last ? finish() : setIndex(nextIndex)}>
+              {last ? tr('Got it','சரி','හරි') : optional ? tr('Skip','தவிர்','මඟ හරින්න') : <ChevronRight size={18}/>}
             </button>
             <button type="button" aria-label={tr('Dismiss','மூடு','වසන්න')} onClick={() => finish()}><X size={17}/></button>
           </div> : <>

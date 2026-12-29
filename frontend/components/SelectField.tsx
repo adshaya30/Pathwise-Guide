@@ -120,6 +120,13 @@ export function SearchableSelectField({
     : Math.min(activeIndex, filteredOptions.length - 1);
   const displayValue = isOpen ? query : optionLabel(value);
 
+  const openChoices = () => {
+    // A saved subject is the selection, not a search filter.
+    setQuery('');
+    setActiveIndex(Math.max(options.indexOf(value), 0));
+    setIsOpen(true);
+  };
+
   const handleSelect = (option: string) => {
     setQuery(optionLabel(option));
     onChange(option);
@@ -187,16 +194,11 @@ export function SearchableSelectField({
           }
           value={displayValue}
           onChange={handleInputChange}
-          onFocus={() => {
-            setQuery(optionLabel(value));
-            setActiveIndex(Math.max(options.indexOf(value), 0));
-            setIsOpen(true);
-          }}
-          onBlur={() => {
-            window.setTimeout(() => setIsOpen(false), 120);
-          }}
+          onFocus={openChoices}
+          onClick={() => { if (!isOpen) openChoices(); }}
+          onBlur={() => setIsOpen(false)}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder}
+          placeholder={isOpen && value ? optionLabel(value) : placeholder}
           autoComplete="off"
           disabled={disabled}
           className={`w-full py-3 pl-11 pr-10 bg-slate-50/75 hover:bg-slate-100/80 focus:bg-white border-0 rounded-xl text-slate-900 font-medium text-sm focus:outline-none transition-all placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60 focus:ring-2 focus:ring-(--pine)/20 ${className}`}
@@ -208,6 +210,7 @@ export function SearchableSelectField({
             aria-label="Clear selection"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
+              document.getElementById(inputId)?.focus();
               setQuery('');
               onChange('');
               setActiveIndex(0);
