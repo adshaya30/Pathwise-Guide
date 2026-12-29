@@ -34,15 +34,24 @@ public class SecurityConfig {
                 .accessDeniedHandler((req, res, ex) -> res.sendError(403)));
         http.addFilterBefore(new org.springframework.web.filter.OncePerRequestFilter() {
             @Override protected void doFilterInternal(jakarta.servlet.http.HttpServletRequest req, jakarta.servlet.http.HttpServletResponse res, jakarta.servlet.FilterChain chain) throws jakarta.servlet.ServletException, java.io.IOException {
+                if ("POST".equals(req.getMethod()) && "/api/auth/login".equals(req.getServletPath())) {
+                    // A stale session must not prevent a fresh password login.
+                    chain.doFilter(req, res);
+                    return;
+                }
                 var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
                 if (auth != null && auth.isAuthenticated() && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
                     var account = users.findByEmail(auth.getName()).orElse(null);
                     boolean admin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-                    if (!loginAccounts.isActive(account) || admin != "ADMIN".equals(account.getRole())) {
+                    var session = req.getSession(false);
+                    boolean expired = session != null && session.getMaxInactiveInterval() == StudentSessionCookies.WEEK
+                            && System.currentTimeMillis() - session.getCreationTime() >= StudentSessionCookies.WEEK * 1000L;
+                    if (expired || !loginAccounts.isActive(account) || admin != "ADMIN".equals(account.getRole())) {
                         new org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler().logout(req, res, auth);
                         res.sendError(401);
                         return;
                     }
+                    req.setAttribute(LoginAccounts.class.getName(), account);
                 }
                 chain.doFilter(req, res);
             }

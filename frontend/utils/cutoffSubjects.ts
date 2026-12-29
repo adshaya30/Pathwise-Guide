@@ -1,3 +1,4 @@
+import { artsIssue, artsMatches } from './arts';
 // Public explorer knows subject names only. Grades, O/L and tests belong to the full check.
 // UGC 2025/26 English handbook, PDF pp. 50, 54–55, 57–88, 90–116.
 const ict = 'Information & Communication Technology (ICT)';
@@ -18,6 +19,7 @@ const clinical = new Set([
 ]);
 
 export function matchesSubjects(degree: string, stream: string, selected: string, subjects: string[]) {
+  if (selected === 'Arts' && (artsIssue(subjects) || !artsMatches(degree, subjects))) return false;
   const chosen = new Set(subjects);
   if (chosen.size !== 3 || chosen.has('')) return false;
   const has = (...required: string[]) => required.every(s => chosen.has(s));
@@ -97,10 +99,6 @@ export function matchesSubjects(degree: string, stream: string, selected: string
     case 'Environmental Conservation & Management': case 'Agribusiness Management': case 'Green Technology':
     case 'Animal Science & Fisheries': case 'Animal Production and Food Technology':
     case 'Export Agriculture': case 'Aquatic Resources Technology': return has('Biology', 'Chemistry');
-    case 'Music': return any('Music (Oriental)', 'Music (Western)');
-    case 'Dance': return has('Dance (Indigenous)');
-    case 'Drama & Theatre': return has(name);
-    case 'Art & Design': case 'Visual & Technological Arts': case 'Visual Arts': return has('Art');
     default: return true; // Keep unmodelled courses visible for manual review.
   }
 }

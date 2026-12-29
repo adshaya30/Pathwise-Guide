@@ -1,4 +1,6 @@
 'use client';
+import { artsIssue, artsChoices, artsName, isArts } from '@/utils/arts';
+import { ArtsHint } from '@/components/common/ArtsHint';
 
 import { useState, type FC, type FormEvent } from 'react';
 import { useNavigate } from '@/lib/routerCompat';
@@ -68,10 +70,12 @@ export const MyAlResultsPage: FC = () => {
     ? allSubjects
     : (streamSubjectsMap[stream] || []);
 
+  const chosen = [subject1, subject2, subject3];
+  const issue = isArts(stream) && artsIssue(chosen);
   // Filter out subjects already selected in other slots
-  const availableSubjects1 = currentSubjects.filter((s) => s === subject1 || (s !== subject2 && s !== subject3));
-  const availableSubjects2 = currentSubjects.filter((s) => s === subject2 || (s !== subject1 && s !== subject3));
-  const availableSubjects3 = currentSubjects.filter((s) => s === subject3 || (s !== subject1 && s !== subject2));
+  const availableSubjects1 = isArts(stream) ? artsChoices(currentSubjects, chosen, 0) : currentSubjects.filter((s) => s === subject1 || (s !== subject2 && s !== subject3));
+  const availableSubjects2 = isArts(stream) ? artsChoices(currentSubjects, chosen, 1) : currentSubjects.filter((s) => s === subject2 || (s !== subject1 && s !== subject3));
+  const availableSubjects3 = isArts(stream) ? artsChoices(currentSubjects, chosen, 2) : currentSubjects.filter((s) => s === subject3 || (s !== subject1 && s !== subject2));
 
   // Populate the form from the shared eligibility context (already fetched by
   // StudentEligibilityProvider; avoids a second /results + full engine evaluation per load).
@@ -81,16 +85,16 @@ export const MyAlResultsPage: FC = () => {
   if (contextResult && contextResult.updatedAt !== syncedResultUpdatedAt) {
     setSyncedResultUpdatedAt(contextResult.updatedAt);
 
-    if (contextResult.stream) setStream(contextResult.stream);
+    if (contextResult.stream) setStream(isArts(contextResult.stream) ? 'Arts' : contextResult.stream);
     if (contextResult.district) setDistrict(contextResult.district);
 
-    if (contextResult.subject1) setSubject1(contextResult.subject1);
+    if (contextResult.subject1) setSubject1(isArts(contextResult.stream || "") ? artsName(contextResult.subject1) : contextResult.subject1);
     if (contextResult.subject1Grade) setSubject1Grade(contextResult.subject1Grade);
 
-    if (contextResult.subject2) setSubject2(contextResult.subject2);
+    if (contextResult.subject2) setSubject2(isArts(contextResult.stream || "") ? artsName(contextResult.subject2) : contextResult.subject2);
     if (contextResult.subject2Grade) setSubject2Grade(contextResult.subject2Grade);
 
-    if (contextResult.subject3) setSubject3(contextResult.subject3);
+    if (contextResult.subject3) setSubject3(isArts(contextResult.stream || "") ? artsName(contextResult.subject3) : contextResult.subject3);
     if (contextResult.subject3Grade) setSubject3Grade(contextResult.subject3Grade);
 
     if (contextResult.englishGrade) setEnglishGrade(contextResult.englishGrade);
@@ -122,6 +126,7 @@ export const MyAlResultsPage: FC = () => {
     setSubject1('');
     setSubject2('');
     setSubject3('');
+    setSubject1Grade(''); setSubject2Grade(''); setSubject3Grade('');
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -145,6 +150,10 @@ export const MyAlResultsPage: FC = () => {
       const msg = 'Please select all 3 A/L subjects and their respective grades.';
       setErrorMessage(msg);
       notify.warning('Validation Required', { description: msg });
+      return;
+    }
+    if (issue) {
+      setErrorMessage(t('artsRules.' + issue));
       return;
     }
     const parsedZScore = parseFloat(zScore);
@@ -263,6 +272,7 @@ export const MyAlResultsPage: FC = () => {
             </div>
 
             <div className="space-y-4">
+              {isArts(stream) && <ArtsHint selected={chosen} />}
               {/* Subject 1 */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                 <div className="md:col-span-8">
@@ -272,7 +282,7 @@ export const MyAlResultsPage: FC = () => {
                     label={`${t('results.subject1', 'Subject 1')} *`}
                     value={subject1}
                     options={availableSubjects1}
-                    onChange={setSubject1}
+                    onChange={value => { if (value !== subject1) setSubject1Grade(''); setSubject1(value); }}
                     placeholder={`${t('results.subject1', 'Subject 1')}...`}
                   />
                 </div>
@@ -299,7 +309,7 @@ export const MyAlResultsPage: FC = () => {
                     label={`${t('results.subject2', 'Subject 2')} *`}
                     value={subject2}
                     options={availableSubjects2}
-                    onChange={setSubject2}
+                    onChange={value => { if (value !== subject2) setSubject2Grade(''); setSubject2(value); }}
                     placeholder={`${t('results.subject2', 'Subject 2')}...`}
                   />
                 </div>
@@ -326,7 +336,7 @@ export const MyAlResultsPage: FC = () => {
                     label={`${t('results.subject3', 'Subject 3')} *`}
                     value={subject3}
                     options={availableSubjects3}
-                    onChange={setSubject3}
+                    onChange={value => { if (value !== subject3) setSubject3Grade(''); setSubject3(value); }}
                     placeholder={`${t('results.subject3', 'Subject 3')}...`}
                   />
                 </div>

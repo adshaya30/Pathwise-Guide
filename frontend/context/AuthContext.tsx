@@ -44,12 +44,14 @@ function LoginRouteTiming() {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const initialSession = React.useRef<AbortController | null>(null);
   useEffect(() => {
-    let active = true;
-    authApiService.refreshToken().then(data => {
-      if (active) setUser(data?.user ?? null);
-    }).finally(() => { if (active) setIsLoading(false); });
-    return () => { active = false; };
+    const controller = new AbortController();
+    initialSession.current = controller;
+    authApiService.refreshToken(controller.signal).then(data => {
+      if (!controller.signal.aborted) setUser(data?.user ?? null);
+    }).finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
   }, []);
   const isAuthenticated = Boolean(user);
   const isAdmin = Boolean(isAuthenticated && user?.role === 'ADMIN');
@@ -58,7 +60,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const expired = () => { setUser(null); queryClient.clear(); setSessionExpired(true); };
     window.addEventListener('pathwise:session-expired', expired);
-    for (const key of ['pathwise_saved_courses','pathwise_anon_id','pathwise_remembered_email']) localStorage.removeItem(key);
+    try {
+      for (const key of ['pathwise_saved_courses','pathwise_anon_id','pathwise_remembered_email']) localStorage.removeItem(key);
+    } catch { /* Cookie-only session when storage is unavailable. */ }
     return () => window.removeEventListener('pathwise:session-expired', expired);
   }, []);
   const warningSecondsLeft = 120;
@@ -81,6 +85,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, password: string, rememberMe = false, otp?: string): Promise<AuthResponseDto> => {
+    // An old anonymous /me response must not replace a fresh password login.
+    initialSession.current?.abort();
     setIsLoading(true);
     try {
       const data = await authApiService.login(email, password, rememberMe, otp);

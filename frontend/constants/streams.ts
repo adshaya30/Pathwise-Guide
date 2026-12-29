@@ -1,3 +1,5 @@
+import { artsSubjects } from '../utils/arts';
+
 export const SRI_LANKA_AL_STREAMS = [
   'Physical Science',
   'Biological Science',
@@ -42,29 +44,7 @@ export const STREAM_SUBJECTS_MAP: Record<StreamName | string, string[]> = {
     'Economics', 'Geography', 'Home Economics', 'English', 'Communication and Media Studies',
     'Art', 'Business Studies', 'Agricultural Science', 'Accounting', 'Mathematics',
   ],
-  'Arts': [
-    'Sinhala',
-    'Tamil',
-    'English Literature',
-    'Political Science',
-    'Logic & Scientific Method',
-    'Geography',
-    'History',
-    'Buddhist Civilization',
-    'Media & Communication Studies',
-    'Economics',
-    'Business Statistics',
-    'Information & Communication Technology (ICT)',
-    'Art',
-    'Drama & Theatre',
-    'Music (Oriental)',
-    'Music (Western)',
-    'Dance (Indigenous)',
-    'French',
-    'Japanese',
-    'German',
-    'Arabic',
-  ],
+  'Arts': artsSubjects,
 };
 
 export const ALL_AL_SUBJECTS = Array.from(new Set(Object.values(STREAM_SUBJECTS_MAP).flat()));

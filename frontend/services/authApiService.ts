@@ -82,7 +82,7 @@ export async function sessionFetch(input: RequestInfo | URL, options: RequestIni
   }
   headers.delete('Authorization');
   const response = await fetch(input, { ...options, headers, credentials: 'include' });
-  if (response.status === 401 && currentUser && !String(input).includes('/auth/login')) authApiService.expireSession();
+  if (!options.signal?.aborted && response.status === 401 && currentUser && !String(input).includes('/auth/login')) authApiService.expireSession();
   return response;
 }
 async function post<T>(path: string, body: object): Promise<ApiResponse<T>> {
@@ -118,15 +118,16 @@ export const authApiService = {
   },
   async forgotPassword(email: string) { return (await post('/forgot-password',{email})).message; },
   async resetPassword(email: string, otp: string, newPassword: string) { return (await post('/reset-password',{email,otp,newPassword})).message; },
-  async refreshToken(): Promise<AuthResponseDto | null> {
+  async refreshToken(signal?: AbortSignal): Promise<AuthResponseDto | null> {
     try {
-      const response = await sessionFetch(AUTH_API_URL + '/me', {cache:'no-store'});
+      const response = await sessionFetch(AUTH_API_URL + '/me', {cache:'no-store',signal});
       if (response.ok) {
         const result: ApiResponse<AuthResponseDto> = await response.json();
-        if (result.data?.user) { this.saveAuth(result.data); return result.data; }
+        if (!signal?.aborted && result.data?.user) { this.saveAuth(result.data); return result.data; }
       }
     } catch { /* fail closed */ }
-    this.clearAuth(); return null;
+    if (!signal?.aborted) this.clearAuth();
+    return null;
   },
   async performRefresh() { return this.refreshToken(); },
   async authenticatedFetch(input: RequestInfo | URL, options: RequestInit = {}) {
@@ -141,7 +142,9 @@ export const authApiService = {
     if (currentUser) pendingLogin = undefined;
     currentUser = null;
     if (typeof window !== 'undefined') {
-      for (const key of ['pathwise_token','pathwise_refresh_token','pathwise_user']) localStorage.removeItem(key);
+      try {
+        for (const key of ['pathwise_token','pathwise_refresh_token','pathwise_user']) localStorage.removeItem(key);
+      } catch { /* No authentication state depends on local storage. */ }
     }
   },
   getStoredUser() { return currentUser; },

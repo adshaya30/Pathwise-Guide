@@ -1,4 +1,6 @@
 'use client';
+import { artsIssue, isArts } from '@/utils/arts';
+import { ArtsHint } from '@/components/common/ArtsHint';
 
 import { useState, useEffect, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +31,7 @@ export const UgcCutoffExplorerSection: FC = () => {
   const availableSubjects = selectedStream === 'Other Stream'
     ? ALL_AL_SUBJECTS
     : STREAM_SUBJECTS_MAP[selectedStream] ?? [];
-  const validSubjects = new Set(subjects).size === 3
+  const validSubjects = (!isArts(selectedStream) || !artsIssue(subjects)) && new Set(subjects).size === 3
     && subjects.every(subject => availableSubjects.includes(subject));
   const [userZScore, setUserZScore] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -148,7 +150,8 @@ export const UgcCutoffExplorerSection: FC = () => {
               >
                 <option value="">{t('landing.cutoffSelectSubject')}</option>
                 {availableSubjects.map(name => (
-                  <option key={name} value={name} disabled={subject !== name && subjects.includes(name)}>
+                  <option key={name} value={name} disabled={subject !== name && (subjects.includes(name) ||
+                    (isArts(selectedStream) && !!artsIssue(subjects.map((v,i) => i === index ? name : v))))}>
                     {getSubjectTranslation(name, t)}
                   </option>
                 ))}
@@ -156,6 +159,7 @@ export const UgcCutoffExplorerSection: FC = () => {
             );
           })}
         </div>
+        {isArts(selectedStream) && <ArtsHint selected={subjects} />}
         {!isSelectionComplete && (
           <div className="pw-cutoff-hint">
             <p aria-live="polite">{selectedStream && !validSubjects

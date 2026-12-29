@@ -40,6 +40,12 @@ public class AlResultServiceImpl implements AlResultService {
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
     static void validateResults(AlResultRequestDto dto) {
+        if (dto != null && ArtsSubjects.isArts(dto.getStream()) && !ArtsSubjects.valid(new HashSet<>(List.of(
+                EligibilityEngineServiceImpl.subjectKey(dto.getSubject1()), EligibilityEngineServiceImpl.subjectKey(dto.getSubject2()),
+                EligibilityEngineServiceImpl.subjectKey(dto.getSubject3()))))) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Invalid Arts subject combination. Check UGC section 2.2.1.1.");
+        }
         if (dto == null || dto.getDistrict() == null || dto.getDistrict().isBlank()
                 || dto.getStream() == null || dto.getStream().isBlank() || dto.getZScore() == null
                 || !EligibilityEngineServiceImpl.distinctSubjects(dto.getSubject1(), dto.getSubject2(), dto.getSubject3())

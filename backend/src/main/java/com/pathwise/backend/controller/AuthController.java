@@ -1,6 +1,7 @@
 package com.pathwise.backend.controller;
 
 import com.pathwise.backend.service.StudentGuides;
+import com.pathwise.backend.config.StudentSessionCookies;
 import com.pathwise.backend.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -80,7 +81,9 @@ public class AuthController {
             var old = request.getSession(false);
             if (old != null) old.invalidate();
             var fresh = request.getSession(true);
-            fresh.setMaxInactiveInterval(1800);
+            boolean remember = "USER".equals(account.getRole()) && Boolean.parseBoolean(body.get("rememberMe"));
+            fresh.setMaxInactiveInterval(remember ? StudentSessionCookies.WEEK : 1800);
+            if (remember) request.setAttribute(StudentSessionCookies.PERSIST, Boolean.TRUE);
             
             var context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user.getUsername(), null, user.getAuthorities()));
@@ -103,10 +106,14 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<?> me() {
+    public ResponseEntity<?> me(HttpServletRequest request) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated()) return invalid();
-        return users.findByEmail(auth.getName()).<ResponseEntity<?>>map(this::profile).orElseGet(this::invalid);
+        // Reuse the account checked by SecurityConfig on this request only.
+        var checked = request.getAttribute(LoginAccounts.class.getName());
+        if (checked instanceof com.pathwise.backend.entity.User account && auth.getName().equals(account.getEmail()))
+            return profile(account);
+        return invalid();
     }
 
     private ResponseEntity<?> profile(com.pathwise.backend.entity.User u) {

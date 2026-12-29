@@ -238,4 +238,28 @@ class CourseAlGradeRequirementTest {
         });
         assertEquals(84, seen.size());
     }
+
+    @Test void artsCoursesCheckLanguageGradesSubjectsAndAptitude() {
+        String[] combo = {"Tamil","English","History"};
+        String[] pass = {"C","S","S"};
+        for (String code : List.of("019","021","029","031","105","128")) {
+            assertEquals("ELIGIBLE", evaluate(code,"Programme","Arts",combo,pass,"2","1",false,"C","C").getEligibilityStatus(),code);
+        }
+        for (String code : List.of("020","041")) {
+            assertEquals("NEEDS_REVIEW", evaluate(code,"Programme","Arts",combo,pass,"2","1",false,"C","C").getEligibilityStatus(),code);
+        }
+        for (String code : List.of("063","084")) {
+            assertEquals("NOT_ELIGIBLE", evaluate(code,"Programme","Arts",combo,pass,"2","1",false).getEligibilityStatus(),code);
+            assertEquals("ELIGIBLE", evaluate(code,"Programme","Arts",new String[]{"Arabic","Islam","History"},pass,"2","1",false).getEligibilityStatus(),code);
+        }
+        assertEquals("NOT_ELIGIBLE", evaluate("128","Arts IT","Arts",combo,pass,"2","1",false,"C","S").getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE", evaluate("029","Communication","Arts",combo,pass,"2","1",false,"S","C").getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE", evaluate("019","Arts","Arts",new String[]{"French","Japanese","German"},pass,"2","1",false).getEligibilityStatus());
+        for (String pair : List.of("068:Music (Carnatic)","069:Dance (Bharatha)","071:Drama & Theatre (Tamil)",
+                "070:Art","072:Art","085:Art")) {
+            String[] parts = pair.split(":");
+            assertEquals("NEEDS_REVIEW", evaluate(parts[0],"Programme","Arts",new String[]{parts[1],"Tamil","History"},
+                    pass,"2","1",false).getEligibilityStatus(),pair);
+        }
+    }
 }

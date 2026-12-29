@@ -45,6 +45,7 @@ class AuthLoginTest {
         assertEquals(200, login(""));
         verify(users).findByEmail(email);
         assertNotSame(old, request.getSession(false));
+        assertEquals(1800, request.getSession(false).getMaxInactiveInterval());
         var auth = SecurityContextHolder.getContext().getAuthentication();
         assertEquals(email, auth.getPrincipal());
         assertNull(auth.getCredentials());
@@ -170,5 +171,73 @@ class AuthLoginTest {
         assertEquals(generic, recovery.forgot(request).getBody());
         assertEquals(generic, recovery.forgot(Map.of("email", "missing@example.test")).getBody());
         verifyNoInteractions(challenges);
+    }
+
+    @Test
+    void rememberedStudentGetsPersistentHttpOnlyCookieAndLogoutClearsIt() {
+        when(users.findByEmail(email)).thenReturn(java.util.Optional.of(account));
+        when(passwords.matches("example", "test-hash")).thenReturn(true);
+        var response = new MockHttpServletResponse();
+        assertEquals(200, controller.login(Map.of("email", email, "password", "example", "rememberMe", "true"),
+                request, response).getStatusCode().value());
+        assertEquals(604800, request.getSession(false).getMaxInactiveInterval());
+        var serializer = new com.pathwise.backend.config.StudentSessionCookies().cookieSerializer(true);
+        serializer.writeCookieValue(new org.springframework.session.web.http.CookieSerializer.CookieValue(request, response, "test"));
+        String cookie = response.getHeader("Set-Cookie");
+        for (String attr : java.util.List.of("Max-Age=604800","HttpOnly","Secure","SameSite=Lax"))
+            assertTrue(cookie.contains(attr), attr);
+        var logout = new MockHttpServletResponse();
+        var clear = new org.springframework.session.web.http.CookieSerializer.CookieValue(request, logout, "");
+        clear.setCookieMaxAge(0);
+        serializer.writeCookieValue(clear);
+        assertTrue(logout.getHeader("Set-Cookie").contains("Max-Age=0"));
+    }
+
+    @Test
+    void rememberMeNeverExtendsAdminSessions() {
+        account.setRole("ADMIN");
+        when(users.findByEmail(email)).thenReturn(java.util.Optional.of(account));
+        when(passwords.matches("example", "test-hash")).thenReturn(true);
+        when(challenges.consume(account.getId(), AuthChallenge.Purpose.ADMIN_LOGIN, "123456")).thenReturn(true);
+        assertEquals(200, controller.login(Map.of("email",email,"password","example","otp","123456","rememberMe","true"),
+            request,new MockHttpServletResponse()).getStatusCode().value());
+        assertEquals(1800, request.getSession(false).getMaxInactiveInterval());
+        assertNull(request.getAttribute(com.pathwise.backend.config.StudentSessionCookies.PERSIST));
+    }
+
+    @Test
+    void springSessionRestoresRememberedStudentAndRevokesOnLogout() throws Exception {
+        when(users.findByEmail(email)).thenReturn(java.util.Optional.of(account));
+        when(passwords.matches("example", "test-hash")).thenReturn(true);
+        var store = new org.springframework.session.MapSessionRepository(new java.util.concurrent.ConcurrentHashMap<>());
+        var filter = new org.springframework.session.web.http.SessionRepositoryFilter<>(store);
+        var resolver = new org.springframework.session.web.http.CookieHttpSessionIdResolver();
+        resolver.setCookieSerializer(new com.pathwise.backend.config.StudentSessionCookies().cookieSerializer(true));
+        filter.setHttpSessionIdResolver(resolver);
+        var response = new MockHttpServletResponse();
+        filter.doFilter(request, response, (req, res) -> {
+            var incoming = (jakarta.servlet.http.HttpServletRequest) req;
+            assertEquals(200, controller.login(Map.of("email",email,"password","example","rememberMe","true"),
+                incoming, (jakarta.servlet.http.HttpServletResponse) res).getStatusCode().value());
+        });
+        var cookie = response.getCookie("SESSION");
+        assertNotNull(cookie);
+        assertEquals(604800, cookie.getMaxAge());
+        SecurityContextHolder.clearContext();
+        var reopened = new MockHttpServletRequest();
+        reopened.setCookies(cookie);
+        filter.doFilter(reopened, new MockHttpServletResponse(), (req, res) -> {
+            var incoming = (jakarta.servlet.http.HttpServletRequest) req;
+            var session = incoming.getSession(false);
+            assertNotNull(session);
+            assertEquals(604800, session.getMaxInactiveInterval());
+            var context = (org.springframework.security.core.context.SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT");
+            assertEquals(email, context.getAuthentication().getName());
+            controller.logout(incoming, (jakarta.servlet.http.HttpServletResponse) res);
+        });
+        var replay = new MockHttpServletRequest();
+        replay.setCookies(cookie);
+        filter.doFilter(replay, new MockHttpServletResponse(), (req, res) ->
+            assertNull(((jakarta.servlet.http.HttpServletRequest)req).getSession(false)));
     }
 }
