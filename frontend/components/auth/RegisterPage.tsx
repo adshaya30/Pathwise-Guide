@@ -193,10 +193,10 @@ export function RegisterPage() {
     setStageError(null);
     try {
       await login(email, password);
-      if (typeof window !== 'undefined') {
+      try {
         localStorage.setItem('pathwise_education_stage', stage);
         localStorage.setItem('pathwise_has_registered', 'true');
-      }
+      } catch { /* The server session is sufficient to open the selected dashboard. */ }
       setPassword('');
       toast.success('Welcome to PathWise!');
       navigate(stage === 'al' ? '/after-al/dashboard' : '/before-al/dashboard', { replace: true });

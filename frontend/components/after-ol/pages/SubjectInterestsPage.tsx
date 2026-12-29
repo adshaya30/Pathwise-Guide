@@ -1,4 +1,6 @@
 'use client';
+import { artsSubjects, artsIssue, isArts } from '@/utils/arts';
+import { ArtsHint } from '@/components/common/ArtsHint';
 
 import React, { useState, useMemo, useEffect } from 'react';
 import type { FC } from 'react';
@@ -54,7 +56,7 @@ export const SubjectInterestsPage: FC = () => {
 
     // Parse from streams
     streams.forEach((st) => {
-      const names = (st.description || '').split(',').map((n) => n.trim()).filter(Boolean);
+      const names = isArts(st.name) ? artsSubjects : (st.description || '').split(',').map((n) => n.trim()).filter(Boolean);
       names.forEach((name) => {
         const existing = map.get(name.toLowerCase());
         if (existing) {
@@ -73,6 +75,7 @@ export const SubjectInterestsPage: FC = () => {
 
     // Also include from admin subjects (e.g. Arts basket)
     allSubjects.forEach((sub) => {
+      if (sub.basketCategory === 'ARTS') return;
       const existing = map.get(sub.name.toLowerCase());
       if (existing) {
         if (!existing.associatedStreams.includes('Arts')) {
@@ -195,7 +198,9 @@ export const SubjectInterestsPage: FC = () => {
 
   // Determine which streams match the selected subjects
   const matchingStreams = useMemo(
-    () => streams.filter(stream => matchesSubjects(stream.description, selectedSubjectNames)),
+    () => streams.filter(stream => isArts(stream.name)
+      ? !artsIssue(selectedSubjectNames)
+      : matchesSubjects(stream.description, selectedSubjectNames)),
     [streams, selectedSubjectNames]
   );
   const activeStream = matchingStreams.find(stream => stream.name === selectedStreamTarget)?.name
@@ -282,6 +287,8 @@ export const SubjectInterestsPage: FC = () => {
               })}
             </div>
           )}
+          {selectedSubjectNames.length === 3 && !showMatches && selectedSubjectNames.every(x => artsSubjects.includes(x)) &&
+            <ArtsHint selected={selectedSubjectNames} />}
           {!loading && selectedSubjectNames.length === 3 && !showMatches && (
             <p role="status">{t('afterOl.interests.noCommonStream', 'No listed stream matches all three subjects. Try another combination.')}</p>
           )}

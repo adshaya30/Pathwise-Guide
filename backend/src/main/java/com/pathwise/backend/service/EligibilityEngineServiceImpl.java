@@ -59,7 +59,9 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
 
         String academicYear = AdmissionsCycle.YEAR;
         List<Cutoff> allCutoffs = cutoffRepository.findAllByOrderByAcademicYearDescUniCodeAsc();
-        boolean incomplete = !completeSubjects(result) || result.getCgtMarks() == null ||
+        boolean invalidArts = ArtsSubjects.isArts(result.getStream()) && !ArtsSubjects.valid(new HashSet<>(List.of(
+                subjectKey(result.getSubject1()), subjectKey(result.getSubject2()), subjectKey(result.getSubject3()))));
+        boolean incomplete = invalidArts || !completeSubjects(result) || result.getCgtMarks() == null ||
                 result.getZScore() == null || rawDistrict.isBlank();
 
         // Map cutoffs by uni_code for fast lookup
@@ -180,16 +182,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                     olReq = olReqsByCourse.get(normalizeKey(courseMeta.getName()));
                 }
             }
-            if (olReq == null) {
-                String normCourse = normalizeKey(courseName);
-                for (Map.Entry<String, OlRequirement> entry : olReqsByCourse.entrySet()) {
-                    if (normCourse.contains(entry.getKey()) || entry.getKey().contains(normCourse)) {
-                        olReq = entry.getValue();
-                        break;
-                    }
-                }
-            }
-
+            // A partial name (e.g. Management vs Project Management) is not proof of a shared O/L rule.
             OlCheck ol = new OlCheck();
             if ("098".equals(courseCodePrefix)) {
                 // Translation Studies: A/L English is an alternative to the O/L pair (PDF p.107).
@@ -204,6 +197,18 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 ol.check("Sinhala", result.getOlLanguage(), olReq.getSinhalaLanguage());
                 ol.check("Tamil", result.getOlLanguage(), olReq.getTamilLanguage());
             }
+            // Apply handbook minima even when the imported O/L row is absent.
+            // Keep stronger catalogue requirements, without duplicating identical checks.
+            if (Set.of("037","051","052","053","054","083").contains(courseCodePrefix))
+                ol.check("English", result.getOlEnglish(), "S");
+            if (Set.of("034","038","075","091","095","096","110","132","136").contains(courseCodePrefix))
+                ol.check("English", result.getOlEnglish(), "C");
+            if (Set.of("034","038","075","091","096","110","132").contains(courseCodePrefix))
+                ol.check("Maths", result.getOlMathematics(), "C");
+            if ("034".equals(courseCodePrefix)) ol.check("Science", result.getOlScience(), "C");
+            if (Set.of("020","041").contains(courseCodePrefix)) ol.check("English", result.getOlEnglish(), "S");
+            if ("029".equals(courseCodePrefix)) ol.check("English", result.getOlEnglish(), "C");
+            if ("128".equals(courseCodePrefix)) ol.check("Maths", result.getOlMathematics(), "C");
             boolean olMet = ol.failures.isEmpty() && ol.missing.isEmpty();
             String olSummary = ol.required.isEmpty() ? null : "Need " + String.join(", ", ol.required);
 
@@ -216,8 +221,11 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             }
 
             boolean hasAptitude = Boolean.TRUE.equals(uc.getAptitudeTest())
-                    || Set.of("068", "081", "082").contains(courseCodePrefix);
+                    || Set.of("020","041","034","068","069","070","071","072","085","081", "082", "100", "141").contains(courseCodePrefix);
 
+            // Keyword matches alone cannot establish programme eligibility.
+            boolean manualRule = !EXPLICIT_CODES.contains(courseCodePrefix);
+            boolean nursing = "037".equals(courseCodePrefix);
             // Strict eligibility evaluation
             String eligibilityStatus;
             String ineligibilityNote = null;
@@ -234,7 +242,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             } else if (!subjectCheck.isCompatible()) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = subjectCheck.note();
-            } else if (alGradeCheck.failure() != null) {
+            } else if (completeSubjects(result) && alGradeCheck.failure() != null) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = alGradeCheck.failure();
             } else if (!ol.failures.isEmpty()) {
@@ -244,7 +252,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 // Strict Z-score cutoff requirement: Candidate must meet or exceed cutoff
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = String.format("Z-score (%.4f) below cutoff (%.4f)", studentZ.doubleValue(), cutoffValue.doubleValue());
-            } else if (incomplete || cutoffValue == null || !ol.missing.isEmpty() || hasAptitude) {
+            } else if (manualRule || nursing || incomplete || cutoffValue == null || !ol.missing.isEmpty() || hasAptitude) {
                 eligibilityStatus = "NEEDS_REVIEW";
             } else {
                 // Non-aptitude degree: Candidate meets minimum eligibility, O/L, and Z-score cutoff!
@@ -271,6 +279,9 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 prereqNote = ineligibilityNote;
             } else if ("NEEDS_REVIEW".equals(eligibilityStatus)) {
                 List<String> steps = new ArrayList<>();
+                if (manualRule) steps.add("Confirm programme-specific requirements in the UGC handbook.");
+                if (nursing) steps.add("Confirm the additional Nursing requirements in the UGC handbook (PDF pages 64–65).");
+                if (invalidArts) steps.add("Review the Arts subject combination against UGC section 2.2.1.1.");
                 if (!completeSubjects(result)) steps.add("Enter three distinct A/L subjects and grades.");
                 if (result.getCgtMarks() == null) steps.add("Enter Common General Test marks.");
                 if (studentZ == null) steps.add("Enter your Z-score.");
@@ -544,14 +555,17 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             return new AlGradeCheck(minimum, meets ? null : "A/L Medicine requirement not met: " + minimum + ".");
         }
 
+        // Sabaragamuwa accepts both Arts and Commerce combinations (PDF p.43).
+        if ("021".equals(courseCode) && "Commerce".equalsIgnoreCase(result.getStream()))
+            return specificRequirement("018", grades);
         AlGradeCheck specific = specificRequirement(courseCode, grades);
         if (specific != null) return specific;
 
         List<String> subjects = switch (courseCode) {
-            case "068" -> List.of("MUSIC", "MUSICORIENTAL", "MUSICWESTERN", "ORIENTALMUSIC", "WESTERNMUSIC");
-            case "069" -> List.of("DANCE", "DANCEINDIGENOUS", "INDIGENOUSDANCE");
+            case "068" -> List.of("MUSICCARNATIC","MUSIC", "MUSICORIENTAL", "MUSICWESTERN", "ORIENTALMUSIC", "WESTERNMUSIC");
+            case "069" -> List.of("DANCESINHALA","DANCEBHARATHA","DANCE", "DANCEINDIGENOUS", "INDIGENOUSDANCE");
             case "070", "072", "085" -> List.of("ART");
-            case "071" -> List.of("DRAMATHEATRE", "DRAMAANDTHEATRE");
+            case "071" -> List.of("DRAMATHEATRESINHALA","DRAMATHEATRETAMIL","DRAMATHEATREENGLISH","DRAMATHEATRE", "DRAMAANDTHEATRE");
             case "098" -> List.of("SINHALA", "TAMIL");
             default -> List.of();
         };
@@ -571,10 +585,17 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         return new AlGradeCheck(minimum, meets ? null : "A/L subject grade requirement not met: " + minimum + ".");
     }
 
-    private static final Set<String> EXPLICIT_CODES = Set.of("001","002","003","058","008","009","010",
-            "012","013","014","015","081","082","098","099","102","103","104");
+    private static final Set<String> EXPLICIT_CODES = Set.of("019","020","041","021","029","031","063","084","105","128",
+            "068","069","070","071","072","085","001","002","003","058","008","009","010",
+            "012","013","014","015","081","082","098","099","102","103","104",
+            "032","033","036","035","037","051","052","053","054","062","083","115","116","138",
+            "006","007","050","067","073","088","055","086","094","095","004","039","093","005","087",
+            "118","057","143","059","060","108","117","119","136","038",
+            "016","017","018","028","077","127","133",
+            "026","034","079","064","065","075","076","141","091","096","100","101",
+            "106","110","113","114","132","134","135","139");
 
-    private static String subjectKey(String subject) {
+    static String subjectKey(String subject) {
         return switch (normalizeKey(subject)) {
             case "INFORMATIONCOMMUNICATIONTECHNOLOGYICT", "INFORMATIONANDCOMMUNICATIONTECHNOLOGYICT",
                  "INFORMATIONANDCOMMUNICATIONTECHNOLOGY", "INFORMATIONCOMMUNICATIONTECHNOLOGY" -> "ICT";
@@ -582,7 +603,12 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             case "ENGINEERINGTECHNOLOGY", "ENGINEERINGTECHNOLOGYET" -> "ET";
             case "BIOSYSTEMSTECHNOLOGY", "BIOSYSTEMSTECHNOLOGYBST" -> "BST";
             case "ACCOUNTANCY" -> "ACCOUNTING";
-            case "ENGLISHLANGUAGE" -> "ENGLISH";
+            case "ENGLISHLANGUAGE","ENGLISHLITERATURE" -> "ENGLISH";
+            case "MEDIACOMMUNICATIONSTUDIES","COMMUNICATIONMEDIASTUDIES" -> "COMMUNICATIONANDMEDIASTUDIES";
+            case "LOGICANDSCIENTIFICMETHOD" -> "LOGICSCIENTIFICMETHOD";
+            case "DANCEINDIGENOUS","INDIGENOUSDANCE" -> "DANCESINHALA";
+            case "CARNATICMUSIC" -> "MUSICCARNATIC";
+            case "BHARATHADANCE" -> "DANCEBHARATHA";
             default -> normalizeKey(subject);
         };
     }
@@ -610,11 +636,15 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         return grades.getOrDefault("ENGLISH", 0) >= 1;
     }
 
+    private static boolean hasCredits(Map<String, Integer> grades, int minimum, String... approved) {
+        return Arrays.stream(approved).filter(key -> grades.getOrDefault(key, 0) >= 2).count() >= minimum;
+    }
+
     private static AlGradeCheck requirement(String minimum, boolean meets) {
         return new AlGradeCheck(minimum, meets ? null : "A/L requirement not met: " + minimum + ".");
     }
 
-    // UGC English handbook 2025/26, PDF pages 58, 67, 75–78, 84, 86, 88, 92, 103–104, 110.
+    // UGC English handbook 2025/26, PDF pages 38–48, 50, 54–55, 57–73, 75–88, 90–116.
     private static AlGradeCheck specificRequirement(String code, Map<String,Integer> grades) {
         Set<String> subjects = grades.keySet();
         boolean passes = subjects.size() == 3 && grades.values().stream().allMatch(g -> g >= 1);
@@ -623,12 +653,99 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         boolean chemistry = subjects.contains("CHEMISTRY");
         boolean higher = subjects.contains("HIGHERMATHEMATICS");
         return switch (code) {
-            case "002", "003", "058" -> requirement("S in Biology, Chemistry and Physics",
+            case "019","021","128" -> requirement("Three approved Arts basket passes", passes && ArtsSubjects.valid(subjects));
+            case "020","041" -> requirement("Sripalee Arts subject combination", passes && ArtsSubjects.sripalee(subjects));
+            case "029" -> requirement("C in Sinhala, Tamil or English and two passes",
+                    passes && hasCredits(grades,1,"SINHALA","TAMIL","ENGLISH"));
+            case "031" -> requirement("Three A/L passes", passes);
+            case "063" -> requirement("Islam or Islamic Civilization and two passes",
+                    passes && (subjects.contains("ISLAM") || subjects.contains("ISLAMICCIVILIZATION")));
+            case "084" -> requirement("Arabic and two passes", passes && subjects.contains("ARABIC"));
+            case "105" -> requirement("A/L English and two passes", passes && subjects.contains("ENGLISH"));
+            case "032","033","036","035","037","052","053","062","083","115","116","138",
+                 "002","003","058" -> requirement("S in Biology, Chemistry and Physics",
                     passes && subjects.contains("BIOLOGY") && chemistry && physics);
-            case "008", "009", "010" -> requirement("S in Combined Mathematics, Chemistry and Physics",
+            case "034","079","100","114","132","134" -> requirement("Three A/L passes", passes);
+            case "026" -> requirement("C in Higher Mathematics, Combined Mathematics, Mathematics or Physics",
+                    passes && hasCredits(grades, 1, "HIGHERMATHEMATICS","COMBINEDMATHEMATICS","MATHEMATICS","PHYSICS"));
+            case "064","065" -> {
+                boolean science = "064".equals(code);
+                boolean biological = subjects.contains("BIOLOGY") && chemistry && (physics || combined || higher
+                        || subjects.contains("MATHEMATICS") || (science && subjects.contains("AGRICULTURALSCIENCE")));
+                boolean physical = (combined || higher) && (chemistry || physics)
+                        && Set.of("COMBINEDMATHEMATICS","HIGHERMATHEMATICS","BIOLOGY","CHEMISTRY","PHYSICS",
+                                science ? "AGRICULTURALSCIENCE" : "ICT").containsAll(subjects);
+                yield requirement("Three passes in an approved biological or physical science combination",
+                        passes && (biological || physical));
+            }
+            case "076","106","135","139" -> requirement("Chemistry and an approved science combination",
+                    passes && chemistry && ((physics && (combined || subjects.contains("BIOLOGY")))
+                    || ("135".equals(code) && subjects.contains("BIOLOGY") && subjects.contains("AGRICULTURALSCIENCE"))));
+            case "091" -> requirement("Two credits in approved IT and Management subjects", passes &&
+                    hasCredits(grades,2,"HIGHERMATHEMATICS","CHEMISTRY","COMBINEDMATHEMATICS","ACCOUNTING","MATHEMATICS",
+                            "BUSINESSSTATISTICS","PHYSICS","ICT"));
+            case "101" -> requirement("Two credits in approved Project Management subjects", passes &&
+                    hasCredits(grades,2,"ACCOUNTING","MATHEMATICS","COMBINEDMATHEMATICS","BUSINESSSTUDIES","BIOLOGY",
+                            "BUSINESSSTATISTICS","AGRICULTURALSCIENCE","ECONOMICS","ET","GEOGRAPHY","BST","ICT"));
+            case "110" -> requirement("Accounting, Economics and an approved Financial Engineering elective",
+                    passes && subjects.contains("ACCOUNTING") && subjects.contains("ECONOMICS")
+                    && !Collections.disjoint(subjects, Set.of("BUSINESSSTUDIES","COMBINEDMATHEMATICS","ICT","HISTORY",
+                            "BUSINESSSTATISTICS","POLITICALSCIENCE","AGRICULTURALSCIENCE","PHYSICS","GEOGRAPHY",
+                            "LOGICSCIENTIFICMETHOD","LOGICANDSCIENTIFICMETHOD")));
+            case "113" -> requirement("Combined Mathematics and two other passes", passes && combined);
+            case "016","017","018","028","077","127","133" -> {
+                var core = Set.of("ACCOUNTING","ECONOMICS","BUSINESSSTUDIES");
+                long count = subjects.stream().filter(core::contains).count();
+                var extra = Set.of("AGRICULTURALSCIENCE","GEOGRAPHY","BUSINESSSTATISTICS","GERMAN","COMBINEDMATHEMATICS",
+                        "MATHEMATICS","HISTORY","POLITICALSCIENCE","ENGLISH","LOGICSCIENTIFICMETHOD","LOGICANDSCIENTIFICMETHOD","FRENCH","ICT");
+                yield switch (code) {
+                    case "127" -> requirement("Accounting, Economics or Business Studies, and Business Statistics or ICT",
+                            passes && subjects.contains("ACCOUNTING") && count == 2 &&
+                            (subjects.contains("BUSINESSSTATISTICS") || subjects.contains("ICT")));
+                    case "133" -> requirement("Accounting, Economics and a Commerce subject",
+                            passes && subjects.contains("ACCOUNTING") && subjects.contains("ECONOMICS")
+                            && (count == 3 || !Collections.disjoint(subjects, extra)));
+                    case "077" -> requirement("Two core Commerce subjects and an approved third subject for BIS",
+                            passes && count >= 2 && (count == 3 || !Collections.disjoint(subjects, Set.of("ICT","COMBINEDMATHEMATICS",
+                                    "LOGICSCIENTIFICMETHOD","LOGICANDSCIENTIFICMETHOD","BUSINESSSTATISTICS","PHYSICS"))));
+                    default -> requirement("Two of Accounting, Economics and Business Studies plus an approved third subject",
+                            passes && count >= 2 && (count == 3 || !Collections.disjoint(subjects, extra)));
+                };
+            }
+            case "051" -> requirement("C in Chemistry and S in Biology and Physics",
+                    passes && grades.getOrDefault("CHEMISTRY",0) >= 2 && subjects.contains("BIOLOGY") && physics);
+            case "054","118" -> requirement("S in Chemistry, Physics and an approved third subject",
+                    passes && chemistry && physics && (combined || higher || subjects.contains("MATHEMATICS")
+                    || subjects.contains("BIOLOGY") || ("118".equals(code) && subjects.contains("AGRICULTURALSCIENCE"))));
+            case "006","007","050","067","073","088","055","086","094","095" -> {
+                boolean third = physics || subjects.contains("AGRICULTURALSCIENCE") || switch (code) {
+                    case "094","095" -> !Collections.disjoint(subjects, Set.of("FOODTECHNOLOGY","BIORESOURCETECHNOLOGY","AGROTECHNOLOGY"));
+                    case "086" -> false;
+                    case "055" -> combined || subjects.contains("MATHEMATICS");
+                    default -> combined || higher || subjects.contains("MATHEMATICS");
+                };
+                yield requirement("S in Biology, Chemistry and an approved third subject",
+                        passes && chemistry && subjects.contains("BIOLOGY") && third);
+            }
+            case "004","039","093","005","087" -> requirement("S in Chemistry and an approved agriculture combination",
+                    passes && chemistry && ((subjects.contains("BIOLOGY") && subjects.contains("AGRICULTURALSCIENCE"))
+                    || ((physics || subjects.contains("MATHEMATICS")) &&
+                    (subjects.contains("BIOLOGY") || subjects.contains("AGRICULTURALSCIENCE")))));
+            case "038","075","096" -> requirement("C in Combined Mathematics, Physics or ICT and two other passes",
+                    passes && List.of("COMBINEDMATHEMATICS","PHYSICS","ICT").stream().anyMatch(k -> grades.getOrDefault(k,0) >= 2));
+            case "108" -> requirement("S in Combined Mathematics, Physics and ICT",
+                    passes && combined && physics && subjects.contains("ICT"));
+            case "059","060" -> {
+                var allowed = new HashSet<>(Set.of("COMBINEDMATHEMATICS","HIGHERMATHEMATICS","PHYSICS","CHEMISTRY","ICT"));
+                if ("060".equals(code)) allowed.addAll(Set.of("BIOLOGY","AGRICULTURALSCIENCE","MATHEMATICS"));
+                yield requirement("S in Combined Mathematics and two approved subjects", passes && combined && allowed.containsAll(subjects));
+            }
+            case "008", "009", "010", "057", "143" -> requirement("S in Combined Mathematics, Chemistry and Physics",
                     passes && combined && chemistry && physics);
-            case "012" -> requirement("C in Combined Mathematics, Higher Mathematics or Physics and two other approved passes",
+            case "012","117","119","136" -> requirement("C in Combined Mathematics, Higher Mathematics or Physics and two other approved passes",
                     passes && Set.of("COMBINEDMATHEMATICS","HIGHERMATHEMATICS","MATHEMATICS","PHYSICS","CHEMISTRY","ICT").containsAll(subjects)
+                    && (!subjects.contains("MATHEMATICS") || "012".equals(code) || "117".equals(code))
+                    && (!"119".equals(code) || (physics && (combined || higher)))
                     && List.of("COMBINEDMATHEMATICS","PHYSICS","HIGHERMATHEMATICS").stream()
                        .anyMatch(key -> grades.getOrDefault(key,0) >= 2));
             case "013", "015" -> {
@@ -639,7 +756,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                         passes && (combined || higher) && (physics || chemistry) && allowed.containsAll(subjects));
             }
             case "014" -> requirement("S in Combined Mathematics, Physics and one other subject", passes && combined && physics);
-            case "081", "082" -> requirement("Three A/L passes and a practical test", passes);
+            case "081", "082", "141" -> requirement("Three A/L passes and a practical test", passes);
             case "099" -> requirement("Combined Mathematics, Physics and Chemistry, Higher Mathematics or ICT",
                     passes && combined && physics && (chemistry || higher || subjects.contains("ICT")));
             case "102","103" -> {
@@ -675,6 +792,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             boolean language = subject.equals("Sinhala") || subject.equals("Tamil");
             String minimum = (language ? requirement.replaceAll("[^A-Za-z]", "") : requirement.trim())
                     .toUpperCase(Locale.ROOT);
+            if (required.contains(subject + " " + minimum)) return;
             required.add(subject + " " + minimum);
             if (grade == null || grade.isBlank()) {
                 missing.add(language ? "Language (Sinhala/Tamil)" : subject);

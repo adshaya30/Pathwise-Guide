@@ -1,4 +1,5 @@
 'use client';
+import { artsIssue, artsMatches, isArts } from '@/utils/arts';
 
 import React, { useState, useMemo } from 'react';
 import type { FC } from 'react';
@@ -24,6 +25,7 @@ export const AlStudyOptionsPage: FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
+  const subjectParam = searchParams.get('subjects') || '';
   const streamParam = searchParams.get('stream') || '';
   const courseCodeParam = searchParams.get('courseCode') || '';
   const isWhatIf = searchParams.get('explore') === '1';
@@ -50,6 +52,12 @@ export const AlStudyOptionsPage: FC = () => {
 
     result = result.filter(course => matchesCourseStream(course, activeStream));
 
+    if (isArts(activeStream) && subjectParam) {
+      const chosen = subjectParam.replace('Electrical, Electronic and Information Technology', 'ElectricalTechnology')
+        .split(',').map(x => x === 'ElectricalTechnology' ? 'Electrical, Electronic and Information Technology' : x);
+      if (chosen.length !== 3 || artsIssue(chosen)) return [];
+      result = result.filter(course => artsMatches(course.name, chosen));
+    }
     if (q) {
       result = result.filter(
         (c) =>
@@ -69,7 +77,7 @@ export const AlStudyOptionsPage: FC = () => {
     }
 
     return result;
-  }, [courses, activeStream, searchQuery, targetCourse]);
+  }, [courses, activeStream, searchQuery, targetCourse, subjectParam]);
 
   // Top Most Relevant UGC Degrees
   const popularTitles = useMemo(

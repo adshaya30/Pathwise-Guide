@@ -11,7 +11,7 @@ import static org.mockito.Mockito.*;
 
 class ReviewStatusTest {
     private MatchedUniCodeDto evaluate(String english, String maths, boolean aptitude, String score) {
-        return evaluate(english, maths, aptitude, score, Cutoff.builder().academicYear("2025/26").uniCode("123A").jaffna(new BigDecimal("1.5")).build());
+        return evaluate(english, maths, aptitude, score, Cutoff.builder().academicYear("2025/26").uniCode("002A").jaffna(new BigDecimal("1.5")).build());
     }
 
     private MatchedUniCodeDto evaluate(String english, String maths, boolean aptitude, String score, Cutoff cutoff) {
@@ -23,14 +23,14 @@ class ReviewStatusTest {
         CutoffRepository cutoffs = mock(CutoffRepository.class);
         OlRequirementRepository requirements = mock(OlRequirementRepository.class);
         UniCode course = new UniCode();
-        course.setCode("123A");
-        course.setCourseName("Example");
+        course.setCode("002A");
+        course.setCourseName("Dental Surgery");
         course.setUniversityName("Example University");
         course.setAptitudeTest(aptitude);
         when(programmes.findAll()).thenReturn(List.of(course));
         when(cutoffs.findAllByOrderByAcademicYearDescUniCodeAsc()).thenReturn(cutoff == null ? List.of() : List.of(cutoff));
         when(requirements.findAll()).thenReturn(List.of(
-                OlRequirement.builder().uniCodes("123A").english("C").mathematics("S").build()));
+                OlRequirement.builder().uniCodes("002A").english("C").mathematics("S").build()));
         AlResult result = new AlResult();
         result.setSubject1("Biology"); result.setSubject1Grade("S");
         result.setSubject2("Chemistry"); result.setSubject2Grade("S");
@@ -58,7 +58,7 @@ class ReviewStatusTest {
     }
 
     @Test void missingDistrictCutoffCannotMakeCourseEligible() {
-        for (Cutoff cutoff : new Cutoff[] { null, Cutoff.builder().academicYear("2025/26").uniCode("123A").build() }) {
+        for (Cutoff cutoff : new Cutoff[] { null, Cutoff.builder().academicYear("2025/26").uniCode("002A").build() }) {
             var item = evaluate("C", "S", false, "0.2315", cutoff);
             assertEquals("NEEDS_REVIEW", item.getEligibilityStatus());
             assertEquals("NEEDS_REVIEW", item.getChanceCategory());
@@ -71,7 +71,7 @@ class ReviewStatusTest {
 
     @Test void realZeroAndNegativeCutoffsAreNotMissing() {
         for (String numeric : List.of("0.0000", "-0.1000")) {
-            Cutoff cutoff = Cutoff.builder().academicYear("2025/26").uniCode("123A").jaffna(new BigDecimal(numeric)).build();
+            Cutoff cutoff = Cutoff.builder().academicYear("2025/26").uniCode("002A").jaffna(new BigDecimal(numeric)).build();
             var item = evaluate("C", "S", false, "0.2315", cutoff);
             assertEquals("ELIGIBLE", item.getEligibilityStatus());
             assertEquals(0, item.getCutoffZScore().compareTo(new BigDecimal(numeric)));
@@ -85,7 +85,7 @@ class ReviewStatusTest {
     }
 
     @Test void missingCgtAndOldCutoffsRequireReview() {
-        Cutoff cutoff = Cutoff.builder().academicYear("2025/26").uniCode("123A").jaffna(new BigDecimal("1.5")).build();
+        Cutoff cutoff = Cutoff.builder().academicYear("2025/26").uniCode("002A").jaffna(new BigDecimal("1.5")).build();
         assertEquals("NEEDS_REVIEW", evaluate("C","S",false,"1.6",cutoff,null).getEligibilityStatus());
         cutoff.setAcademicYear("2024/25");
         assertEquals("NEEDS_REVIEW", evaluate("C","S",false,"1.6",cutoff,30).getEligibilityStatus());

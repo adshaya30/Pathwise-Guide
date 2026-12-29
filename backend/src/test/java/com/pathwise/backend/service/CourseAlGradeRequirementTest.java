@@ -12,6 +12,11 @@ import static org.mockito.Mockito.*;
 class CourseAlGradeRequirementTest {
     private MatchedUniCodeDto evaluate(String code, String name, String stream,
                                       String[] subjects, String[] grades, String score, String cutoff, boolean aptitude) {
+        return evaluate(code, name, stream, subjects, grades, score, cutoff, aptitude, null, null);
+    }
+
+    private MatchedUniCodeDto evaluate(String code, String name, String stream, String[] subjects,
+            String[] grades, String score, String cutoff, boolean aptitude, String english, String maths) {
         UniCodeRepository programmes = mock(UniCodeRepository.class);
         CutoffRepository cutoffs = mock(CutoffRepository.class);
         UniCode course = new UniCode();
@@ -33,8 +38,13 @@ class CourseAlGradeRequirementTest {
         result.setSubject2(subjects[1]); result.setSubject2Grade(grades[1]);
         result.setSubject3(subjects[2]); result.setSubject3Grade(grades[2]);
         result.setCgtMarks(31);
+        result.setOlEnglish(english);
+        result.setOlMathematics(maths);
         result.setZScore(new BigDecimal(score));
-        return new EligibilityEngineServiceImpl(programmes, cutoffs, mock(CourseRepository.class), mock(OlRequirementRepository.class))
+        var requirements = mock(OlRequirementRepository.class);
+        when(requirements.findAll()).thenReturn(List.of(OlRequirement.builder()
+                .courseOfStudy("Project Management").english("B").build()));
+        return new EligibilityEngineServiceImpl(programmes, cutoffs, mock(CourseRepository.class), requirements)
                 .evaluateEligibility(result).getEligibleUniCodes().get(0);
     }
 
@@ -131,5 +141,125 @@ class CourseAlGradeRequirementTest {
         assertEquals("ELIGIBLE", evaluate("102","ET","Technology",subjects,grades,"2","1",false).getEligibilityStatus());
         assertEquals("NOT_ELIGIBLE", evaluate("103","BST","Technology",subjects,grades,"2","1",false).getEligibilityStatus());
         assertEquals("NEEDS_REVIEW", evaluate("082","Sports","Technology",subjects,grades,"2","1",false).getEligibilityStatus());
+    }
+
+    private String pharmacy(String chemistry, String english) {
+        return evaluate("051","Pharmacy","Biological Science",new String[]{"Biology","Chemistry","Physics"},
+                new String[]{"A",chemistry,"A"},"2.3","1.5",false,english,null).getEligibilityStatus();
+    }
+
+    @Test void pharmacyRequiresChemistryCreditAndOrdinaryEnglishPass() {
+        assertEquals("NOT_ELIGIBLE", pharmacy("S","C"));
+        assertEquals("NOT_ELIGIBLE", pharmacy("C","F"));
+        assertEquals("NEEDS_REVIEW", pharmacy("C",null));
+        assertEquals("ELIGIBLE", pharmacy("C","S"));
+    }
+
+    @Test void indigenousMedicineRequiresPhysics() {
+        for (String code : List.of("032","033","036")) {
+            assertEquals("NOT_ELIGIBLE", evaluate(code,"Medicine and Surgery","Biological Science",
+                new String[]{"Biology","Chemistry","Agricultural Science"},new String[]{"A","A","A"},
+                "2","1",false).getEligibilityStatus());
+        }
+    }
+
+    @Test void crossStreamIctRequiresTwoOrdinaryCreditsAndAnApprovedAdvancedCredit() {
+        String[] subjects = {"ICT","Economics","Accounting"};
+        assertEquals("NOT_ELIGIBLE", evaluate("038","ICT","Commerce",subjects,new String[]{"S","A","A"},
+            "2","1",false,"C","C").getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE", evaluate("038","ICT","Commerce",subjects,new String[]{"C","A","A"},
+            "2","1",false,"C","S").getEligibilityStatus());
+        assertEquals("ELIGIBLE", evaluate("038","ICT","Commerce",subjects,new String[]{"C","A","A"},
+            "2","1",false,"C","C").getEligibilityStatus());
+    }
+
+    @Test void programmeSpecificReviewsAndCommerceRules() {
+        String[] subjects = {"Accounting","Business Studies","ICT"};
+        String[] grades = {"A","A","A"};
+        assertEquals("ELIGIBLE", evaluate("127","Accounting Information Systems","Commerce",subjects,grades,"2","1",false).getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE", evaluate("133","Banking and Insurance","Commerce",subjects,grades,"2","1",false).getEligibilityStatus());
+        assertEquals("NEEDS_REVIEW", evaluate("999","Unreviewed","Commerce",subjects,grades,"2","1",false).getEligibilityStatus());
+        assertEquals("NEEDS_REVIEW", evaluate("037","Nursing","Biological Science",new String[]{"Biology","Chemistry","Physics"},
+            grades,"2","1",false,"C","C").getEligibilityStatus());
+        assertEquals("NEEDS_REVIEW", evaluate("136","Data Science","Physical Science",new String[]{"Combined Mathematics","Physics","ICT"},
+            grades,"2","1",false).getEligibilityStatus());
+    }
+
+    @Test void crossStreamProgrammesCheckCreditsAndPracticalTests() {
+        String[] subjects = {"Combined Mathematics", "Physics", "ICT"};
+        for (String code : List.of("038","075","096","091","026","065","113")) {
+            assertEquals("ELIGIBLE", evaluate(code,"Example","Physical Science",subjects,new String[]{"C","S","C"},
+                    "2","1",false,"C","C").getEligibilityStatus(), code);
+        }
+        assertEquals("NOT_ELIGIBLE", evaluate("091","IT and Management","Physical Science",subjects,
+                new String[]{"C","S","S"},"2","1",false,"C","C").getEligibilityStatus());
+        for (String code : List.of("100","141")) {
+            assertEquals("NEEDS_REVIEW", evaluate(code,"Example","Physical Science",subjects,
+                    new String[]{"S","S","S"},"2","1",false).getEligibilityStatus(), code);
+        }
+    }
+
+    @Test void managementDoesNotInheritProjectManagementRequirements() {
+        assertEquals("ELIGIBLE", evaluate("016","Management","Commerce",
+                new String[]{"Accounting","Business Studies","Economics"},new String[]{"S","S","S"},
+                "2","1",false).getEligibilityStatus());
+    }
+
+    @Test void missingAlGradeRequiresReviewRatherThanInventingAFailure() {
+        assertEquals("NEEDS_REVIEW", medicine("C",null,"C","2","1").getEligibilityStatus());
+    }
+
+    // One complete sample per encoded programme. Additional tests above cover boundaries and omissions.
+    @Test void programmeExamplesCoverTheCurrentRuleSet() {
+        var examples = java.util.Map.of(
+            "001 002 003 058 032 033 036 035 037 051 052 053 054 062 083 115 116 138 " +
+            "006 007 050 067 073 088 055 086 094 095 004 039 093 005 087 118 064 065 076 106 135 139",
+            new String[]{"Biological Science", "Biology", "Chemistry", "Physics"},
+            "008 009 010 057 143 013 015 014 026 059 060 113",
+            new String[]{"Physical Science", "Combined Mathematics", "Physics", "Chemistry"},
+            "012 038 075 096 099 108 117 119 136 091",
+            new String[]{"Physical Science", "Combined Mathematics", "Physics", "ICT"},
+            "102 104", new String[]{"Technology", "Engineering Technology", "Science for Technology", "ICT"},
+            "103", new String[]{"Technology", "Bio-systems Technology", "Science for Technology", "ICT"},
+            "016 017 018 028 077 127 133 101 110",
+            new String[]{"Commerce", "Accounting", "Economics", "ICT"},
+            "034 079 081 082 098 100 114 132 134 141",
+            new String[]{"Arts", "Tamil", "English", "History"}
+        );
+        var seen = new java.util.HashSet<String>();
+        var review = java.util.Set.of("034", "037", "081", "082", "100", "141");
+        examples.forEach((codes, sample) -> {
+            for (String code : codes.split(" ")) {
+                assertTrue(seen.add(code), code);
+                var item = evaluate(code, "Programme " + code, sample[0], java.util.Arrays.copyOfRange(sample,1,4),
+                        new String[]{"C","C","C"}, "1.5","1.5",false,"C","C");
+                assertEquals(review.contains(code) ? "NEEDS_REVIEW" : "ELIGIBLE", item.getEligibilityStatus(), code);
+            }
+        });
+        assertEquals(84, seen.size());
+    }
+
+    @Test void artsCoursesCheckLanguageGradesSubjectsAndAptitude() {
+        String[] combo = {"Tamil","English","History"};
+        String[] pass = {"C","S","S"};
+        for (String code : List.of("019","021","029","031","105","128")) {
+            assertEquals("ELIGIBLE", evaluate(code,"Programme","Arts",combo,pass,"2","1",false,"C","C").getEligibilityStatus(),code);
+        }
+        for (String code : List.of("020","041")) {
+            assertEquals("NEEDS_REVIEW", evaluate(code,"Programme","Arts",combo,pass,"2","1",false,"C","C").getEligibilityStatus(),code);
+        }
+        for (String code : List.of("063","084")) {
+            assertEquals("NOT_ELIGIBLE", evaluate(code,"Programme","Arts",combo,pass,"2","1",false).getEligibilityStatus(),code);
+            assertEquals("ELIGIBLE", evaluate(code,"Programme","Arts",new String[]{"Arabic","Islam","History"},pass,"2","1",false).getEligibilityStatus(),code);
+        }
+        assertEquals("NOT_ELIGIBLE", evaluate("128","Arts IT","Arts",combo,pass,"2","1",false,"C","S").getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE", evaluate("029","Communication","Arts",combo,pass,"2","1",false,"S","C").getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE", evaluate("019","Arts","Arts",new String[]{"French","Japanese","German"},pass,"2","1",false).getEligibilityStatus());
+        for (String pair : List.of("068:Music (Carnatic)","069:Dance (Bharatha)","071:Drama & Theatre (Tamil)",
+                "070:Art","072:Art","085:Art")) {
+            String[] parts = pair.split(":");
+            assertEquals("NEEDS_REVIEW", evaluate(parts[0],"Programme","Arts",new String[]{parts[1],"Tamil","History"},
+                    pass,"2","1",false).getEligibilityStatus(),pair);
+        }
     }
 }

@@ -1,4 +1,6 @@
 'use client';
+import { artsSubjects, artsIssue, isArts } from '@/utils/arts';
+import { ArtsHint } from '@/components/common/ArtsHint';
 
 import React, { useState, useMemo } from 'react';
 import type { FC } from 'react';
@@ -49,7 +51,7 @@ const AlSubjectSelectionContent: FC = () => {
   const { data: pathwayData, isPending } = useAllAfterOlPathwayData();
   const streams = pathwayData?.streams ?? [];
   const courses = pathwayData?.courses ?? [];
-  const allSubjects = pathwayData?.subjects ?? [];
+
   const loading = isPending && !pathwayData;
 
   const [selectedStreamName, setSelectedStreamName] = useState<string>(discoverMode ? streamParam : '');
@@ -145,19 +147,16 @@ const AlSubjectSelectionContent: FC = () => {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    if (currentStreamRecord.name.toLowerCase().includes('arts')) {
-      const artsBasket = allSubjects
-        .filter((sub) => sub.basketCategory === 'ARTS')
-        .map((sub) => sub.name);
-      return Array.from(new Set([...subjectsFromDesc, ...artsBasket]));
-    }
+    if (isArts(currentStreamRecord.name)) return artsSubjects;
 
     return subjectsFromDesc;
-  }, [currentStreamRecord, allSubjects]);
+  }, [currentStreamRecord]);
+
+  const arts = isArts(currentStreamRecord?.name || selectedStreamName);
 
   // Parse target course eligibility for mandatory vs elective
   const eligibilityBreakdown = useMemo(() => {
-    if (discoverMode) {
+    if (discoverMode || arts) {
       return {
         mandatorySubjects: [],
         electiveSubjects: streamSubjectList,
@@ -196,7 +195,7 @@ const AlSubjectSelectionContent: FC = () => {
     }
 
     return parseEligibilityForSubjects(targetCourse.minimumEligibility, streamSubjectList);
-  }, [targetCourse, currentStreamRecord, streamSubjectList, discoverMode]);
+  }, [targetCourse, currentStreamRecord, streamSubjectList, discoverMode, arts]);
 
   const handleStreamChange = (streamName: string) => {
     if (currentStreamRecord?.name === streamName) return;
@@ -219,8 +218,9 @@ const AlSubjectSelectionContent: FC = () => {
 
   const handleToggleSubject = (subName: string) => {
     setSelectedSubjects((prev) => {
-      if (discoverMode) {
+      if (discoverMode || arts) {
         if (prev.includes(subName)) return prev.filter((subject) => subject !== subName);
+        if (arts && artsIssue([...prev, subName])) return prev;
         return prev.length < 3 ? [...prev, subName] : prev;
       }
       const exists = prev.some(
@@ -239,6 +239,7 @@ const AlSubjectSelectionContent: FC = () => {
   };
 
   const handleProceedToCourses = () => {
+    if (arts && artsIssue(selectedSubjects)) return;
     const streamName = currentStreamRecord?.name || selectedStreamName;
     if (typeof window !== 'undefined') {
       localStorage.setItem('pathwise_ol_selected_stream', streamName);
@@ -402,9 +403,10 @@ const AlSubjectSelectionContent: FC = () => {
                         <button
                           type="button"
                           key={subName}
+                          disabled={arts && !isSelected && !!artsIssue([...selectedSubjects, subName])}
                           aria-pressed={isSelected}
                           onClick={() => handleToggleSubject(subName)}
-                          className={`h-24 p-4 flex flex-col items-start justify-center text-left rounded-2xl border transition-all cursor-pointer select-none ${
+                          className={`min-h-24 disabled:opacity-45 disabled:cursor-not-allowed p-4 flex flex-col items-start justify-center text-left rounded-2xl border transition-all cursor-pointer select-none ${
                             isSelected
                               ? 'border-emerald-600 bg-emerald-50/50 ring-2 ring-emerald-500/20 shadow-xs'
                               : 'border-slate-200 bg-[#fffbf0] hover:border-emerald-400'
@@ -423,6 +425,7 @@ const AlSubjectSelectionContent: FC = () => {
                 </div>
               )}
 
+              {arts && <ArtsHint selected={selectedSubjects} />}
               {/* Stream Subjects / Electives */}
               {electiveSubjects.length > 0 && (
                 <div className="space-y-3">
@@ -434,9 +437,10 @@ const AlSubjectSelectionContent: FC = () => {
                         <button
                           type="button"
                           key={subName}
+                          disabled={arts && !isSelected && !!artsIssue([...selectedSubjects, subName])}
                           aria-pressed={isSelected}
                           onClick={() => handleToggleSubject(subName)}
-                          className={`h-24 p-4 flex flex-col items-start justify-center text-left rounded-2xl border transition-all cursor-pointer select-none ${
+                          className={`min-h-24 disabled:opacity-45 disabled:cursor-not-allowed p-4 flex flex-col items-start justify-center text-left rounded-2xl border transition-all cursor-pointer select-none ${
                             isSelected
                               ? 'border-(--pine) bg-[#fff0c7]/40 ring-2 ring-(--pine)/20 shadow-xs'
                               : 'border-slate-200 bg-[#fffbf0] hover:border-slate-300'
@@ -478,7 +482,7 @@ const AlSubjectSelectionContent: FC = () => {
               <button
                 type="button"
                 onClick={handleProceedToCourses}
-                disabled={selectedSubjects.length < 3}
+                disabled={selectedSubjects.length < 3 || (arts && !!artsIssue(selectedSubjects))}
                 className="px-5 py-2.5 rounded-xl bg-(--pine) hover:bg-(--ink) text-white text-xs font-bold shadow-xs hover:shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span>{t('afterOl.pathways.viewCoursesInDegrees', 'View Courses in Courses & Degrees')}</span>

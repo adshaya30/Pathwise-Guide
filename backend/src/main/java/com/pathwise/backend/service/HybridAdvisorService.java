@@ -57,6 +57,14 @@ public class HybridAdvisorService {
                     .build();
         }
 
+        var reviewed = HandbookAnswers.lookup(question, request.getAcademicYear());
+        if (reviewed != null) return reviewed;
+        String streamAnswer = SubjectStreamAnswer.forQuestion(question);
+        if (streamAnswer != null) {
+            return AdvisorChatResponse.builder().answer(streamAnswer).citedPages(List.of()).linkedPages(List.of())
+                    .citedSections(List.of()).structuredDataPreview(List.of()).build();
+        }
+
         boolean beforeAl = "After O/L to A/L Pathways".equalsIgnoreCase(request.getStream() == null ? "" : request.getStream().trim());
         String district = request.getDistrict() != null ? request.getDistrict().trim() : "";
         if (district.isBlank()) {
@@ -262,8 +270,6 @@ public class HybridAdvisorService {
     }
 
     private String synthesizeResponse(boolean beforeAl, String question, String district, Double zScore, String stream, String sqlContext, String ragContext) {
-        String subjectAnswer = SubjectStreamAnswer.forQuestion(question);
-        if (subjectAnswer != null) return subjectAnswer;
 
         String prompt = String.format("""
             You are the PathWise AI Academic Advisor for Sri Lankan University Admissions (UGC Sri Lanka).
@@ -454,13 +460,32 @@ public class HybridAdvisorService {
         return null;
     }
 
-    private List<Map<String, Object>> filterCutoffs(List<Cutoff> cutoffs, String query, String district, Double zScore) {
+    private static String normalizeCourse(String name) {
+        return Objects.toString(name, "").toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}0-9]+", " ").strip();
+    }
+
+    static List<Map<String, Object>> filterCutoffs(List<Cutoff> cutoffs, String query, String district, Double zScore) {
         List<Map<String, Object>> matches = new ArrayList<>();
         String normDistrict = GeminiExtractionService.normalizeDistrictName(district);
         String districtField = toDistrictCamelCase(normDistrict);
 
+        // A specific programme must not disappear because the profile score is below its cutoff.
+        String remaining = " " + normalizeCourse(query) + " ";
+        var names = cutoffs.stream().map(Cutoff::getCourseName).filter(Objects::nonNull)
+                .map(HybridAdvisorService::normalizeCourse).filter(name -> !name.isBlank()).distinct()
+                .sorted(Comparator.comparingInt(String::length).reversed()).toList();
+        Set<String> requested = new HashSet<>();
+        for (String name : names) {
+            String phrase = " " + name + " ";
+            if (remaining.contains(phrase)) {
+                requested.add(name);
+                remaining = remaining.replace(phrase, " ");
+            }
+        }
         for (Cutoff c : cutoffs) {
-            boolean textMatch = query.isBlank() || matchesAnyTerm(c.getCourseName() + " " + c.getUniversityName() + " " + c.getUniCode(), query);
+            boolean explicit = requested.contains(normalizeCourse(c.getCourseName()));
+            if (!requested.isEmpty() && !explicit) continue;
+            boolean textMatch = explicit || query.isBlank() || matchesAnyTerm(c.getCourseName() + " " + c.getUniversityName() + " " + c.getUniCode(), query);
 
             if (districtField != null) {
                 BigDecimal scoreVal = getDistrictScore(c, districtField);
@@ -468,7 +493,7 @@ public class HybridAdvisorService {
 
                 if (scoreVal != null) {
                     double dScore = scoreVal.doubleValue();
-                    boolean scoreMatch = (zScore == null) || (zScore >= dScore - 0.15); // Include eligible & near-miss
+                    boolean scoreMatch = explicit || zScore == null || zScore >= dScore;
                     if (textMatch && scoreMatch) {
                         Map<String, Object> map = new HashMap<>();
                         map.put("courseName", c.getCourseName());
@@ -505,17 +530,16 @@ public class HybridAdvisorService {
             matches.sort((a, b) -> {
                 Object sa = a.get("score");
                 Object sb = b.get("score");
-                if (sa instanceof Double da && sb instanceof Double db) {
-                    return Double.compare(Math.abs(da - zScore), Math.abs(db - zScore));
-                }
-                return 0;
+                double da = sa instanceof Double score ? Math.abs(score - zScore) : Double.POSITIVE_INFINITY;
+                double db = sb instanceof Double score ? Math.abs(score - zScore) : Double.POSITIVE_INFINITY;
+                return Double.compare(da, db);
             });
         }
 
         return matches;
     }
 
-    private BigDecimal getDistrictScore(Cutoff c, String districtKey) {
+    private static BigDecimal getDistrictScore(Cutoff c, String districtKey) {
         return switch (districtKey.toLowerCase()) {
             case "colombo" -> c.getColombo();
             case "gampaha" -> c.getGampaha();
@@ -546,7 +570,7 @@ public class HybridAdvisorService {
         };
     }
 
-    private String toDistrictCamelCase(String normDistrict) {
+    private static String toDistrictCamelCase(String normDistrict) {
         if (normDistrict == null || normDistrict.isBlank()) return null;
         return normDistrict.toLowerCase().replace(" ", "");
     }
@@ -639,7 +663,7 @@ public class HybridAdvisorService {
         return uniMatch && courseMatch;
     }
 
-    private boolean matchesAnyTerm(String source, String query) {
+    private static boolean matchesAnyTerm(String source, String query) {
         if (source == null || query == null) return false;
         String s = source.toLowerCase();
         String q = query.toLowerCase();

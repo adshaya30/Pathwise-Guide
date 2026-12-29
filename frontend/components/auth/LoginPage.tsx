@@ -20,7 +20,8 @@ export function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, isLoading } = useAuth();
+  const { login } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
   const toast = useToast();
 
   const searchParams = new URLSearchParams(location.search);
@@ -32,7 +33,7 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   React.useEffect(() => {
-    localStorage.removeItem('pathwise_remembered_email');
+    try { localStorage.removeItem('pathwise_remembered_email'); } catch { /* optional */ }
     prefetchLoginCsrf();
   }, []);
   const [password, setPassword] = useState('');
@@ -61,15 +62,18 @@ export function LoginPage() {
 
   const submit = async (otp?: string) => {
     if (isLoading || !validate()) return;
+    setIsLoading(true);
     setOtpError('');
 
     try {
       setFieldErrors({});
       const started = performance.now();
       const authData = await login(email, password, rememberMe, otp);
-      if (typeof window !== 'undefined') {
+      let savedStage: string | null = null;
+      try {
         localStorage.setItem('pathwise_has_registered', 'true');
-      }
+        savedStage = localStorage.getItem('pathwise_education_stage');
+      } catch { /* Keep navigation available with cookies only. */ }
 
       performance.clearMarks('pathwise.login.start');
       performance.mark('pathwise.login.start', { startTime: started });
@@ -81,7 +85,6 @@ export function LoginPage() {
       } else if (fromPath && !fromPath.startsWith('/admin')) {
         navigate(fromPath);
       } else {
-        const savedStage = typeof window !== 'undefined' ? localStorage.getItem('pathwise_education_stage') : null;
         if (savedStage === 'al') {
           navigate('/after-al/results');
         } else {
@@ -106,6 +109,8 @@ export function LoginPage() {
       } else {
         toast.error(msg);
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 

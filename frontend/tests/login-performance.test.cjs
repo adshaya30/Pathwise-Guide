@@ -39,3 +39,18 @@ test('failed prefetch gets a fresh token without replaying login', async t => {
   await api.authApiService.login('student@example.test', 'example');
   assert.deepEqual(requests, ['csrf', 'csrf', 'login']);
 });
+
+test('an aborted anonymous session lookup cannot clear the signed-in student', async t => {
+  const {api} = await setup(t);
+  const controller = new AbortController();
+  let finish;
+  const original = global.fetch;
+  t.mock.method(global,'fetch', (url,options) => url.endsWith('/me')
+    ? new Promise(resolve => { finish = resolve; }) : original(url,options));
+  const lookup = api.authApiService.refreshToken(controller.signal);
+  controller.abort();
+  await api.authApiService.login('student@example.test','example',true);
+  finish(new Response(null,{status:401}));
+  await lookup;
+  assert.equal(api.authApiService.getStoredUser().role,'USER');
+});
