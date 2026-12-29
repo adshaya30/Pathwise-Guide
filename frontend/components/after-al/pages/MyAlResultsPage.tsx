@@ -184,6 +184,7 @@ export const MyAlResultsPage: FC = () => {
       };
 
       await afterAlApiService.saveResults(payload);
+      window.dispatchEvent(new Event("pathwise:results-saved"));
       setLastUpdatedTime('Just now');
       notify.success('Results Saved & Synchronized!', {
         description: 'Your university admission eligibility has been evaluated.',
@@ -226,6 +227,7 @@ export const MyAlResultsPage: FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <SelectField
               label={`${t('results.alStream', 'A/L Stream')} *`}
+              data-result-field="stream"
               value={stream}
               onChange={(e) => handleStreamChange(e.target.value)}
             >
@@ -247,6 +249,7 @@ export const MyAlResultsPage: FC = () => {
 
             <SelectField
               label={`${t('results.district', 'District')} *`}
+              data-result-field="district"
               value={district}
               onChange={(e) => setDistrict(e.target.value)}
             >
@@ -273,7 +276,7 @@ export const MyAlResultsPage: FC = () => {
               {isArts(stream) && <ArtsHint selected={chosen} />}
               {/* Subject 1 */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                <div className="md:col-span-8">
+                <div className="md:col-span-8" data-result-subject="subject1" data-choice={subject1}>
                   <SearchableSelectField
                     optionLabel={option => getSubjectTranslation(option, t)}
                     emptyLabel={t('common.noResults')}
@@ -287,6 +290,7 @@ export const MyAlResultsPage: FC = () => {
                 <div className="md:col-span-4">
                   <SelectField
                     label={`${t('results.grade', 'Grade')} *`}
+                    data-result-field="subject1Grade"
                     value={subject1Grade}
                     onChange={(e) => setSubject1Grade(e.target.value)}
                   >
@@ -300,7 +304,7 @@ export const MyAlResultsPage: FC = () => {
 
               {/* Subject 2 */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                <div className="md:col-span-8">
+                <div className="md:col-span-8" data-result-subject="subject2" data-choice={subject2}>
                   <SearchableSelectField
                     optionLabel={option => getSubjectTranslation(option, t)}
                     emptyLabel={t('common.noResults')}
@@ -314,6 +318,7 @@ export const MyAlResultsPage: FC = () => {
                 <div className="md:col-span-4">
                   <SelectField
                     label={`${t('results.grade', 'Grade')} *`}
+                    data-result-field="subject2Grade"
                     value={subject2Grade}
                     onChange={(e) => setSubject2Grade(e.target.value)}
                   >
@@ -327,7 +332,7 @@ export const MyAlResultsPage: FC = () => {
 
               {/* Subject 3 */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                <div className="md:col-span-8">
+                <div className="md:col-span-8" data-result-subject="subject3" data-choice={subject3}>
                   <SearchableSelectField
                     optionLabel={option => getSubjectTranslation(option, t)}
                     emptyLabel={t('common.noResults')}
@@ -341,6 +346,7 @@ export const MyAlResultsPage: FC = () => {
                 <div className="md:col-span-4">
                   <SelectField
                     label={`${t('results.grade', 'Grade')} *`}
+                    data-result-field="subject3Grade"
                     value={subject3Grade}
                     onChange={(e) => setSubject3Grade(e.target.value)}
                   >
@@ -357,6 +363,7 @@ export const MyAlResultsPage: FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mt-5">
               <SelectField
                 label={t('results.generalEnglish', 'General English Grade')}
+                data-result-field="englishGrade"
                 value={englishGrade}
                 onChange={(e) => setEnglishGrade(e.target.value)}
               >
@@ -372,6 +379,7 @@ export const MyAlResultsPage: FC = () => {
                 type="number"
                 min={0}
                 max={100}
+                data-result-field="cgtMarks"
                 value={cgtMarks}
                 onChange={(e) => setCgtMarks(e.target.value)}
                 placeholder="e.g. 65"
@@ -381,6 +389,7 @@ export const MyAlResultsPage: FC = () => {
                 label={`${t('results.zScore', 'Z-score')} *`}
                 type="number"
                 step="0.0001"
+                data-result-field="zScore"
                 value={zScore}
                 onChange={(e) => setZScore(e.target.value)}
                 placeholder={t('results.zScorePlaceholder', 'e.g. 1.7453')}
@@ -403,6 +412,7 @@ export const MyAlResultsPage: FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               <SelectField
                 label={t('results.olEnglish', 'English')}
+                data-result-field="olEnglish"
                 value={olEnglish}
                 onChange={(e) => setOlEnglish(e.target.value)}
               >
@@ -414,6 +424,7 @@ export const MyAlResultsPage: FC = () => {
 
               <SelectField
                 label={t('results.olMathematics', 'Mathematics')}
+                data-result-field="olMathematics"
                 value={olMathematics}
                 onChange={(e) => setOlMathematics(e.target.value)}
               >
@@ -425,6 +436,7 @@ export const MyAlResultsPage: FC = () => {
 
               <SelectField
                 label={t('results.olScience', 'Science')}
+                data-result-field="olScience"
                 value={olScience}
                 onChange={(e) => setOlScience(e.target.value)}
               >
@@ -436,6 +448,7 @@ export const MyAlResultsPage: FC = () => {
 
               <SelectField
                 label={t('results.olLanguage', 'Language')}
+                data-result-field="olLanguage"
                 value={olLanguage}
                 onChange={(e) => setOlLanguage(e.target.value)}
               >
@@ -457,6 +470,7 @@ export const MyAlResultsPage: FC = () => {
           {/* Submit Button */}
           <div className="pt-2">
             <button
+              data-result-field="save"
               type="submit"
               disabled={isSaving || contextLoading}
               className="w-full py-3.5 bg-(--pine) hover:bg-(--ink) active:bg-(--ink) disabled:opacity-70 text-white font-bold rounded-xl shadow-md shadow-(--pine)/20 hover:shadow-lg hover:shadow-(--pine)/30 transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"

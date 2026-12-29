@@ -105,3 +105,7 @@
   .card,.hand,.question,.ring::after {animation:none}
   .chip {transition:none}
 }
+.fieldRow {display:flex; align-items:center; gap:4px}
+.fieldRow strong {flex:1; min-width:0; font-size:14px}
+.fieldRow .done {min-width:34px; padding:4px 8px}
+.card[data-field] {padding:9px 10px 9px 14px !important}

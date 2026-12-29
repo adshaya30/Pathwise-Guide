@@ -3,7 +3,7 @@
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bookmark, Globe, Hand, Menu, RotateCcw, Send, X } from 'lucide-react';
+import { Bookmark, Globe, Hand, Menu, RotateCcw, Send, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, applyLanguage } from '@/i18n';
 import { saveLanguagePreference } from './LanguageSelector';
 import { useAuth } from '@/context/AuthContext';
@@ -53,7 +53,6 @@ const targets: Record<string, string[]> = {
   before: ['#portal-main a[href*="/before-al/interest"]','#portal-main a',menu],
   subjects: ['.pw-subject-grid button','[aria-labelledby="stream-picker-heading"] button',
              '#portal-main button.min-h-24[aria-pressed]'],
-  results: ['.pw-results form select','.pw-results input[role="combobox"]'],
   eligibility: ['[data-tip-target="eligible"]','[data-tip-target="enter-results"]'],
   saved: ['#portal-main button[aria-label="Save course"]','#portal-main button[aria-label="Remove from saved courses"]',
           '.pw-rail a[href="/after-al/courses"]',menu],
@@ -61,6 +60,15 @@ const targets: Record<string, string[]> = {
   ai: ['.pw-ai form input','.pw-ai input','.pw-ai textarea'],
   explorer: ['#cutoff-explorer select'],
 };
+
+// Follow the editable controls in form order. The academic year is read-only.
+const fields = [
+  'stream', 'district', 'subject1', 'subject1Grade', 'subject2', 'subject2Grade',
+  'subject3', 'subject3Grade', 'englishGrade', 'cgtMarks', 'zScore',
+  'olEnglish', 'olMathematics', 'olScience', 'olLanguage', 'save',
+] as const;
+const fieldSelector = (name: string) =>
+  `[data-result-field="${name}"], [data-result-subject="${name}"] input[role="combobox"]`;
 
 type Props = { page: string; replay?: boolean };
 export function QuickGuide({ page, replay = false }: Props) {
@@ -71,7 +79,11 @@ export function QuickGuide({ page, replay = false }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
   const ring = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
   const [topic, setTopic] = useState('');
+  const guidingResults = topic === 'results';
+  const field = fields[index];
+  const last = index === fields.length - 1;
   const [cycle, setCycle] = useState(0);
   const [step, setStep] = useState(0);
   const [pastLanguage, setPastLanguage] = useState(false);
@@ -118,6 +130,33 @@ export function QuickGuide({ page, replay = false }: Props) {
     if (!topic || !box || !halo) return;
     let target: HTMLElement | undefined;
     let frame = 0;
+    let shouldScroll = true;
+    const selector = fieldSelector(field);
+    const selected = () => document.querySelector<HTMLElement>(selector);
+    const moveNext = () => setIndex(Math.min(index + 1, fields.length - 1));
+    const changed = (event: Event) => {
+      if (event.target instanceof HTMLSelectElement && event.target.matches(selector) && event.target.value) {
+        moveNext();
+      }
+    };
+    const focused = (event: FocusEvent) => {
+      const el = event.target;
+      if (!(el instanceof HTMLElement)) return;
+      const nextIndex = fields.findIndex(name => el.matches(fieldSelector(name)));
+      if (nextIndex !== -1 && nextIndex !== index) setIndex(nextIndex);
+    };
+    const saved = () => action.current();
+    const choices = new MutationObserver(records => {
+      // Ignore typing, clearing a subject and the initial load of saved marks.
+      if (records.some(({target: el}) => el instanceof HTMLElement &&
+          el.dataset.resultSubject === field && el.dataset.choice && el.contains(document.activeElement))) moveNext();
+    });
+    if (guidingResults) {
+      document.addEventListener('change', changed);
+      document.addEventListener('focusin', focused);
+      window.addEventListener('pathwise:results-saved', saved);
+      choices.observe(document.body, {subtree:true, attributeFilter:['data-choice']});
+    }
     const place = () => {
       if (document.querySelector('header button[aria-expanded="true"]')) {
         halo.hidden = true;
@@ -132,6 +171,23 @@ export function QuickGuide({ page, replay = false }: Props) {
           r.top >= 0 && r.bottom <= h && getComputedStyle(element).visibility !== 'hidden';
       };
       target = undefined;
+      if (guidingResults) {
+        const control = selected();
+        if (control && shouldScroll && control.getBoundingClientRect().height) {
+          shouldScroll = false;
+          const bounds = control.getBoundingClientRect();
+          if (bounds.top < 90 || bounds.bottom > h - 40) {
+            control.scrollIntoView({block:'center',behavior:'instant'});
+          }
+        }
+        if (!control || !visible(control) || control.getBoundingClientRect().top < 55 ||
+            document.querySelector('.pw-results [role="combobox"][aria-expanded="true"]')) {
+          box.style.visibility = 'hidden';
+          halo.hidden = true;
+          return;
+        }
+        target = control;
+      }
       for (const selector of targets[topic] ?? []) {
         target = Array.from(document.querySelectorAll<HTMLElement>(selector)).find(visible);
         if (target) break;
@@ -142,7 +198,8 @@ export function QuickGuide({ page, replay = false }: Props) {
       const cx = r ? r.left + r.width / 2 : w / 2;
       const mainLeft = target?.closest('main')?.getBoundingClientRect().left ?? 0;
       const left = Math.min(w - width - 12, Math.max(mainLeft + 12, cx - width / 2));
-      const above = r && (topic === 'eligibility' || r.bottom + 18 + height > h - 10) && r.top > height + 20;
+      const above = r && (topic === 'eligibility' || guidingResults || r.bottom + 18 + height > h - 10)
+        && r.top > height + (guidingResults ? 84 : 20);
       const y = r ? (above ? r.top - height - 17 : r.bottom + 17) : h - height - 22;
       box.style.left = left + 'px';
       box.style.top = Math.max(8,Math.min(h - height - 8,y)) + 'px';
@@ -160,10 +217,11 @@ export function QuickGuide({ page, replay = false }: Props) {
       frame = requestAnimationFrame(place);
     };
     const activate = (event: MouseEvent) => {
-      if (target && event.target instanceof Node && target.contains(event.target)) action.current(true);
+      if (!guidingResults && target && event.target instanceof Node && target.contains(event.target)) action.current(true);
     };
     const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') action.current();
+      if (event.key === 'Escape' && !event.defaultPrevented &&
+          !document.querySelector('.pw-results [aria-expanded="true"]')) action.current();
     };
     place();
     const resize = new ResizeObserver(schedule);
@@ -178,15 +236,19 @@ export function QuickGuide({ page, replay = false }: Props) {
       cancelAnimationFrame(frame);
       resize.disconnect();
       changes.disconnect();
+      choices.disconnect();
+      document.removeEventListener('change', changed);
+      document.removeEventListener('focusin', focused);
+      window.removeEventListener('pathwise:results-saved', saved);
       window.removeEventListener('resize', schedule);
       document.removeEventListener('scroll', schedule, true);
       document.removeEventListener('click', activate, true);
       document.removeEventListener('keydown', close);
     };
-  }, [topic]);
+  }, [topic, guidingResults, field, index]);
 
   useEffect(() => {
-    if (!topic) return;
+    if (!topic || topic === 'results') return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const frame = requestAnimationFrame(() => setStep(reduce ? 3 : 0));
     const timers = reduce ? [] : [750,1650,2600].map((delay,i) =>
@@ -205,10 +267,26 @@ export function QuickGuide({ page, replay = false }: Props) {
   const language = tr('Change language', 'மொழியை மாற்று', 'භාෂාව වෙනස් කරන්න');
   const subjectTitle = tr('Choose three subjects', '3 பாடங்களைத் தேர்வு செய்', 'විෂයන් 3ක් තෝරන්න');
   const example = tr('Example', 'உதாரணம்', 'උදාහරණය');
+  const subjectNumber = field.charAt(7);
+  const fieldTip = {
+    stream: tr('Choose your A/L stream', 'உங்கள் உ/த பிரிவைத் தேர்வு செய்யுங்கள்', 'ඔබේ උසස් පෙළ විෂය ධාරාව තෝරන්න'),
+    district: tr('Choose your exam district', 'தேர்வு எழுதிய மாவட்டத்தைத் தேர்வு செய்யுங்கள்', 'විභාගයට පෙනී සිටි දිස්ත්‍රික්කය තෝරන්න'),
+    englishGrade: tr('General English grade (optional)', 'பொது ஆங்கிலத் தரம் (விருப்பம்)', 'සාමාන්‍ය ඉංග්‍රීසි ශ්‍රේණිය (අත්‍යවශ්‍ය නැත)'),
+    cgtMarks: tr('CGT is optional. You can skip it.', 'CGT கட்டாயமில்லை. தவிர்க்கலாம்.', 'CGT අනිවාර්ය නැත. මඟ හැරිය හැක.'),
+    zScore: tr('Enter your Z-score', 'உங்கள் Z புள்ளியை உள்ளிடுங்கள்', 'ඔබේ Z අගය ඇතුළත් කරන්න'),
+    olEnglish: tr('O/L English grade, if available', 'இருந்தால் சா/த ஆங்கிலத் தரம்', 'තිබේ නම් සා/පෙළ ඉංග්‍රීසි ශ්‍රේණිය'),
+    olMathematics: tr('O/L Maths grade, if available', 'இருந்தால் சா/த கணிதத் தரம்', 'තිබේ නම් සා/පෙළ ගණිත ශ්‍රේණිය'),
+    olScience: tr('O/L Science grade, if available', 'இருந்தால் சா/த விஞ்ஞானத் தரம்', 'තිබේ නම් සා/පෙළ විද්‍යා ශ්‍රේණිය'),
+    olLanguage: tr('O/L language grade, if available', 'இருந்தால் சா/த மொழித் தரம்', 'තිබේ නම් සා/පෙළ භාෂා ශ්‍රේණිය'),
+    save: tr('Save to check eligibility', 'தகுதியைச் சரிபார்க்கச் சேமிக்கவும்', 'සුදුසුකම් බැලීමට සුරකින්න'),
+  } as Record<string, string>;
+  const fieldTitle = fieldTip[field] ?? (field.endsWith('Grade')
+    ? tr(`Choose the grade for subject ${subjectNumber}`, `${subjectNumber} ஆம் பாடத்தின் தரத்தைத் தேர்வு செய்யுங்கள்`, `${subjectNumber} වන විෂයේ ශ්‍රේණිය තෝරන්න`)
+    : tr(`Choose subject ${subjectNumber}`, `${subjectNumber} ஆம் பாடத்தைத் தேர்வு செய்யுங்கள்`, `${subjectNumber} වන විෂය තෝරන්න`));
   const titles: Record<string, string> = {
     language,
     dashboard: tr('Explore the menu', 'பட்டியலைப் பார்', 'මෙනුව බලන්න'),
-    results: tr('Enter your results', 'முடிவுகளை உள்ளிடு', 'ප්‍රතිඵල ඇතුළත් කරන්න'),
+    results: fieldTitle,
     eligibility: needsResults ? tr('Add your results first', 'முதலில் முடிவுகளை உள்ளிடுங்கள்', 'මුලින් ප්‍රතිඵල ඇතුළත් කරන්න')
       : tr('Tap Eligible to see your matches', '‘தகைமையுடையவை’ என்பதைத் தட்டுங்கள்', '‘සුදුසුකම් ලත්’ ඔබන්න'),
     explorer: tr('Find cutoffs', 'வெட்டுப்புள்ளிகளைத் தேடு', 'කඩඉම් ලකුණු සොයන්න'),
@@ -258,15 +336,6 @@ export function QuickGuide({ page, replay = false }: Props) {
             {chip(results, 1)}
             {chip(check, 2)}
             {chip('PathWise AI', 3)}
-          </>
-        );
-      case 'results':
-        return (
-          <>
-            {chip(physics + ' · ' + (step >= 1 ? 'A' : '—'), 1)}
-            {chip(chemistry + ' · ' + (step >= 2 ? 'B' : '—'), 2)}
-            {chip(maths + ' · ' + (step >= 3 ? 'A' : '—'), 3)}
-            {chip(score + ' · ' + (step >= 3 ? '1.8420' : '—'), 3)}
           </>
         );
       case 'eligibility':
@@ -346,11 +415,21 @@ export function QuickGuide({ page, replay = false }: Props) {
       {topic && createPortal(<>
         <div ref={ring} data-tip-ring="" aria-hidden="true" className={styles.ring}
           style={{position:'fixed',zIndex:10000,pointerEvents:'none'}} />
-        <aside key={topic} ref={card} data-guide={topic} className={styles.card}
+        <aside data-field={guidingResults ? field : undefined} key={topic} ref={card} data-guide={topic} className={styles.card}
           aria-label={titles[topic]} role="region"
           style={{position:'fixed',visibility:'hidden',zIndex:10001,width:'min(332px, calc(100vw - 24px))',
             background:'#004638',color:'white',padding:'14px 16px',borderRadius:18,
             boxShadow:'0 10px 32px #002a2240',fontSize:14,lineHeight:1.45}}>
+          {guidingResults ? <div className={styles.fieldRow}>
+            {index > 0 && <button type="button" aria-label={tr('Back','முந்தையது','ආපසු')} onClick={() => setIndex(index - 1)}><ChevronLeft size={17}/></button>}
+            <strong aria-live="polite">{fieldTitle}</strong>
+            <button type="button" className={styles.done}
+              aria-label={last ? tr('Got it','சரி','හරි') : tr('Next','அடுத்து','ඊළඟ')}
+              onClick={() => last ? finish() : setIndex(index+1)}>
+              {last ? tr('Got it','சரி','හරි') : <ChevronRight size={18}/>}
+            </button>
+            <button type="button" aria-label={tr('Dismiss','மூடு','වසන්න')} onClick={() => finish()}><X size={17}/></button>
+          </div> : <>
           <div style={{display:'flex',alignItems:'center',gap:8}}>
             <strong style={{flex:1}}>{titles[topic]}</strong>
             {sample && <small>{example}</small>}
@@ -369,6 +448,7 @@ export function QuickGuide({ page, replay = false }: Props) {
               {topic === 'language' ? tr('Next','அடுத்து','ඊළඟ') : tr('Got it','சரி','හරි')}
             </button>
           </div>
+          </>}
         </aside>
       </>,document.body)}
     </div>
