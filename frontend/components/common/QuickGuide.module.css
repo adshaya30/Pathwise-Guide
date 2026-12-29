@@ -1,133 +1,107 @@
-.host {
-  flex: none;
-  min-width: 0;
-}
 .card {
-  margin: 10px auto;
-  padding: 6px 12px 14px;
-  width: min(94%, 640px);
-  background: #fff7e6;
-  color: #05291f;
-  border: 1px solid #e3d6b7;
-  border-radius: 18px;
-  font-size: 14px;
-  line-height: 1.5;
+  font-family: inherit;
+  animation: reveal .22s ease-out;
   text-align: left;
+  box-sizing: border-box;
 }
-.bar,
-.demo,
-.chip,
-.bar button,
-.open {
-  display: flex;
+.card::before {
+  content: '';
+  position: absolute;
+  left: var(--tip-x);
+  width: 15px;
+  height: 15px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 3px;
+}
+.card[data-side='below']::before { top: -6px; }
+.card[data-side='above']::before { bottom: -6px; }
+.card[data-side='floating']::before { display: none; }
+.card strong { font-size: 15px; font-weight: 650; }
+.card small { color: #c4e7d8; font-size: 11px; }
+.card button, .open {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.bar {
-  justify-content: flex-end;
-  gap: 4px;
-  margin-bottom: 5px;
-  font-size: 14px;
-}
-.bar strong {
-  margin-right: auto;
-}
-.bar small {
-  color: #465f52;
-  font-size: 11px;
-}
-.bar button,
-.open {
-  cursor: pointer;
-  background: transparent;
-  color: #00452e;
-  border: 0;
-  min-height: 36px;
-  min-width: 36px;
-  font-size: 13px;
-  font-weight: 700;
-}
-.bar button:hover,
-.open:hover {
-  background: #fceac3;
-  border-radius: 12px;
-}
-.demo {
-  background: white;
-  border-radius: 12px;
-  min-height: 64px;
-  padding: 14px 8px;
-  font-size: 13px;
-  line-height: 1.55;
-}
-.chip {
-  position: relative;
-  background: #edf4ef;
-  padding: 5px 9px;
-  border-radius: 9px;
+  gap: 5px;
+  color: inherit;
+  font: inherit;
   font-weight: 600;
-  transition: background 0.2s;
+  cursor: pointer;
+  min-width: 32px;
+  min-height: 34px;
+  border: none;
+  border-radius: 20px;
+  padding: 4px;
+  background: transparent;
 }
-.chip[data-on='true'] {
-  background: #00452e;
+.card button:hover { background: #ffffff1c; }
+.card button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.card .done {
+  background: #ffca46;
+  color: #16352a;
+  padding: 5px 17px;
+  font-size: 13px;
+  margin-left: auto;
+}
+.card .done:hover { background: #ffdd87; }
+.footer, .demo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.footer span { font-size: 10px; color: #ffe6a0; }
+.demo {
+  font-size: 13px;
+  padding: 4px 0;
+  max-height: 38dvh;
+  overflow: auto;
+}
+.demo b { color: #ffdc7e; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
   color: #fff;
+  background: #ffffff20;
+  padding: 6px 9px;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: background .2s;
 }
-.globe {
-  outline: 3px solid #ffbd22 !important;
-  outline-offset: 2px;
-  animation: glow 1.2s ease 3;
+.chip[data-on='true'] { background: #e3fff0; color: #004638; }
+.ring {
+  border: 3px solid #ffbe18;
+  border-radius: 20px;
+  box-sizing: border-box;
+  box-shadow: 0 0 0 2px white, 0 0 0 150vmax #062c251f;
+}
+.ring::after {
+  content: '';
+  position: absolute;
+  top: -4px; right: -3px;
+  width: 15px; height: 15px;
+  border-radius: 50%;
+  background: #ffbe18;
+  border: 2px solid white;
+  animation: pulse 1.2s ease-out 4;
 }
 .hand {
   position: absolute;
-  bottom: -11px;
-  right: 1px;
+  bottom: -4px;
+  right: 0;
   fill: white;
   stroke: #00452e;
-  animation: tap 1s ease both;
+  animation: tap .8s ease both;
 }
-.question {
-  animation: type 2s steps(16, end) both;
-  max-width: 100%;
-}
-@keyframes type {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-@keyframes tap {
-  0% {
-    transform: translateY(7px);
-    opacity: 0;
-  }
-  45% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  75% {
-    transform: scale(0.78);
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes glow {
-  50% {
-    box-shadow: 0 0 0 7px #ffbd2255;
-  }
-}
+.question { animation: type 1.6s steps(16,end) both; }
+@keyframes reveal { from {opacity:0;transform:translateY(5px)} }
+@keyframes pulse { from {box-shadow:0 0 0 0 #ffbe18} to {box-shadow:0 0 0 14px #ffbe1800} }
+@keyframes tap { 0% {transform:translateY(6px)} 60% {transform:scale(.78)} 100% {opacity:0} }
+@keyframes type { from {clip-path:inset(0 100% 0 0)} to {clip-path:inset(0)} }
 @media (prefers-reduced-motion: reduce) {
-  .globe,
-  .hand,
-  .question {
-    animation: none;
-  }
-  .chip {
-    transition: none;
-  }
+  .card,.hand,.question,.ring::after {animation:none}
+  .chip {transition:none}
 }
