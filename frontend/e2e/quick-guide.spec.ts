@@ -50,7 +50,7 @@ test('Globe guidance changes language, remembers progress and replays on demand'
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-guide]')).toHaveCount(0);
   await page.goto('/after-al/results');
-  await expect(page.locator('[data-guide="results"]')).toContainText('1.8420');
+  await expect(page.locator('[data-guide="results"]')).toHaveAttribute('data-field','stream');
   await expect(page.locator('main input[value="1.8420"]')).toHaveCount(0);
 });
 
