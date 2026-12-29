@@ -61,7 +61,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         List<Cutoff> allCutoffs = cutoffRepository.findAllByOrderByAcademicYearDescUniCodeAsc();
         boolean invalidArts = ArtsSubjects.isArts(result.getStream()) && !ArtsSubjects.valid(new HashSet<>(List.of(
                 subjectKey(result.getSubject1()), subjectKey(result.getSubject2()), subjectKey(result.getSubject3()))));
-        boolean incomplete = invalidArts || !completeSubjects(result) || result.getCgtMarks() == null ||
+        boolean incomplete = invalidArts || !completeSubjects(result) ||
                 result.getZScore() == null || rawDistrict.isBlank();
 
         // Map cutoffs by uni_code for fast lookup
@@ -118,6 +118,14 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         int targetChance = 0;
         int reachChance = 0;
 
+        Map<String, Integer> grades = new HashMap<>();
+        addAlGrade(grades, result.getSubject1(), result.getSubject1Grade());
+        addAlGrade(grades, result.getSubject2(), result.getSubject2Grade());
+        addAlGrade(grades, result.getSubject3(), result.getSubject3Grade());
+
+        Map<String, Integer> bestGrades = new HashMap<>(grades);
+        bestGrades.replaceAll((subject, grade) -> gradeValue("A"));
+
         for (UniCode uc : allUniCodes) {
             String uCode = uc.getCode() != null ? uc.getCode().trim() : "";
             String courseName = uc.getCourseName() != null ? uc.getCourseName().trim() : "";
@@ -164,7 +172,13 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             }
 
             // Enforce published course-specific A/L grade minima independently of Z-score.
-            AlGradeCheck alGradeCheck = checkCourseAlGrades(result, courseCodePrefix, courseName);
+            AlGradeCheck alGradeCheck = checkCourseAlGrades(result, courseCodePrefix, courseName, grades);
+            // Keep grade failures visible. Hide a programme only if these subjects
+            // cannot satisfy its rule at any grade, including cross-stream routes.
+            if (grades.size() == 3 && alGradeCheck.failure() != null
+                    && checkCourseAlGrades(result, courseCodePrefix, courseName, bestGrades).failure() != null) {
+                continue;
+            }
 
             // Check O/L requirements
             OlRequirement olReq = olReqsByUniCode.get(uCode.toUpperCase(Locale.ROOT));
@@ -239,9 +253,6 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             } else if (cgtFailed) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = "Common General Test score (" + result.getCgtMarks() + ") below 30% minimum";
-            } else if (!subjectCheck.isCompatible()) {
-                eligibilityStatus = "NOT_ELIGIBLE";
-                ineligibilityNote = subjectCheck.note();
             } else if (completeSubjects(result) && alGradeCheck.failure() != null) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = alGradeCheck.failure();
@@ -283,14 +294,15 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 if (nursing) steps.add("Confirm the additional Nursing requirements in the UGC handbook (PDF pages 64–65).");
                 if (invalidArts) steps.add("Review the Arts subject combination against UGC section 2.2.1.1.");
                 if (!completeSubjects(result)) steps.add("Enter three distinct A/L subjects and grades.");
-                if (result.getCgtMarks() == null) steps.add("Enter Common General Test marks.");
                 if (studentZ == null) steps.add("Enter your Z-score.");
                 if (cutoffValue == null) steps.add("District cutoff unavailable. Check published UGC requirements.");
                 if (!ol.missing.isEmpty()) steps.add("Enter your O/L grades for " + String.join(", ", ol.missing) + ".");
                 if (hasAptitude) steps.add("An aptitude or practical test is required.");
                 prereqNote = String.join(" ", steps);
             } else {
-                prereqNote = "Minimum Eligibility met";
+                prereqNote = result.getCgtMarks() == null
+                        ? "Provisional match. Common General Test marks not checked."
+                        : "Minimum Eligibility met";
             }
 
             EligibilityResultDto.MatchedUniCodeDto item = EligibilityResultDto.MatchedUniCodeDto.builder()
@@ -349,6 +361,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 matchedList.size(), rawDistrict, studentZ == null ? "unavailable" : studentZ.toPlainString(), highChance, targetChance
         );
 
+        if (result.getCgtMarks() == null) summaryMessage += " Provisional results. CGT marks not checked.";
         return EligibilityResultDto.builder()
                 .isEligible(overallEligible)
                 .ineligibilityReason(ineligibilityReason)
@@ -540,12 +553,8 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
     // course catalogue. O/L credit requirements are evaluated separately.
     private record AlGradeCheck(String minimum, String failure) {}
 
-    private static AlGradeCheck checkCourseAlGrades(AlResult result, String courseCode, String courseName) {
-        Map<String, Integer> grades = new HashMap<>();
-        addAlGrade(grades, result.getSubject1(), result.getSubject1Grade());
-        addAlGrade(grades, result.getSubject2(), result.getSubject2Grade());
-        addAlGrade(grades, result.getSubject3(), result.getSubject3Grade());
-
+    private static AlGradeCheck checkCourseAlGrades(AlResult result, String courseCode, String courseName,
+                                                     Map<String, Integer> grades) {
         if ("001".equals(courseCode) || "MEDICINE".equals(normalizeKey(courseName))) {
             String minimum = "At least two C grades and one S grade in Biology, Chemistry and Physics at G.C.E. (A/L)";
             List<Integer> required = List.of(grades.getOrDefault("BIOLOGY", 0),

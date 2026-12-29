@@ -99,6 +99,12 @@ export const AfterAlLayout: FC<AfterAlLayoutProps> = ({
       onBack={onBack}
       maxWidthClass={maxWidthClass}
     >
+      {result && result.cgtMarks == null &&
+        ['/after-al/dashboard', '/after-al/eligibility', '/after-al/courses', '/after-al/compare', '/after-al/saved'].includes(location.pathname) && (
+          <p role="note" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-950">
+            {t('results.cgtPreview')}
+          </p>
+        )}
       {children}
     </DashboardLayout>
   );

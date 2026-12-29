@@ -50,29 +50,12 @@ export async function fetchStudentCatalog(latestResult: AlResultResponse, langua
     const byUniversity = mapApiUniversityGroups(universitiesResponse.universities ?? [], latestResult);
     return { eligibility: summary, courses, byUniversity };
   } catch (catalogError) {
-    console.warn('Catalog API unavailable, falling back to evaluate/cutoffs:', catalogError);
+    console.warn('Catalog API unavailable, using the subject-checked evaluation:', catalogError);
   }
 
-  let summary = latestResult.eligibilitySummary;
-  const backendItems = summary?.eligibleUniCodes ?? summary?.eligibleCourses ?? [];
-
-  if (backendItems.length === 0) {
-    try {
-      summary = await afterAlApiService.evaluateEligibility();
-    } catch (evaluateError) {
-      console.warn('Eligibility evaluation fallback failed:', evaluateError);
-    }
-  }
-
-  let cutoffs: CutoffItem[] = [];
-  if ((summary?.eligibleUniCodes ?? summary?.eligibleCourses ?? []).length === 0) {
-    cutoffs = await afterAlApiService.getCutoffMarks({
-      district: latestResult.district,
-      academicYear: latestResult.examYear || '2025/26',
-    });
-  }
-
-  const evaluated = buildEvaluatedCourses(latestResult, summary, cutoffs);
+  // An empty evaluation is valid. District cutoffs alone cannot establish subject eligibility.
+  const summary = latestResult.eligibilitySummary ?? await afterAlApiService.evaluateEligibility();
+  const evaluated = buildEvaluatedCourses(latestResult, summary, []);
   return {
     eligibility: summary ?? null,
     courses: evaluated,

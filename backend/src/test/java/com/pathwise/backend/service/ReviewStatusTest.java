@@ -84,9 +84,16 @@ class ReviewStatusTest {
         assertEquals("NOT_ELIGIBLE", evaluate(null, "S", true, "1.4").getEligibilityStatus());
     }
 
-    @Test void missingCgtAndOldCutoffsRequireReview() {
+    @Test void optionalCgtDoesNotOverrideOtherRules() {
         Cutoff cutoff = Cutoff.builder().academicYear("2025/26").uniCode("002A").jaffna(new BigDecimal("1.5")).build();
-        assertEquals("NEEDS_REVIEW", evaluate("C","S",false,"1.6",cutoff,null).getEligibilityStatus());
+        var preview = evaluate("C","S",false,"1.6",cutoff,null);
+        assertEquals("ELIGIBLE", preview.getEligibilityStatus());
+        assertTrue(preview.getPrerequisitesMet().contains("not checked"));
+        assertEquals("NEEDS_REVIEW", evaluate(null,"S",false,"1.6",cutoff,null).getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE", evaluate("C","S",false,"1.4",cutoff,null).getEligibilityStatus());
+        for (int marks : new int[]{0,29})
+            assertEquals("NOT_ELIGIBLE", evaluate("C","S",false,"1.6",cutoff,marks).getEligibilityStatus());
+        assertEquals("ELIGIBLE", evaluate("C","S",false,"1.6",cutoff,30).getEligibilityStatus());
         cutoff.setAcademicYear("2024/25");
         assertEquals("NEEDS_REVIEW", evaluate("C","S",false,"1.6",cutoff,30).getEligibilityStatus());
     }
@@ -102,5 +109,33 @@ class ReviewStatusTest {
         dto.setSubject2("Engineering Technology");
         dto.setSubject1Grade(null);
         assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> AlResultServiceImpl.validateResults(dto));
+    }
+
+    @Test void physicalScienceInAmparaKeepsCrossStreamAndLowScoreOptionsWithoutCgt() {
+        var programmes = mock(UniCodeRepository.class);
+        var cutoffs = mock(CutoffRepository.class);
+        var codes = List.of("001A", "102A", "103A", "104A", "013A", "008A", "054A");
+        when(programmes.findAll()).thenReturn(codes.stream().map(code -> {
+            var row = new UniCode();
+            row.setCode(code);
+            row.setCourseName("Programme " + code);
+            row.setUniversityName("Sample");
+            return row;
+        }).toList());
+        when(cutoffs.findAllByOrderByAcademicYearDescUniCodeAsc()).thenReturn(codes.stream()
+                .map(code -> Cutoff.builder().uniCode(code).academicYear("2025/26")
+                    .ampara(new BigDecimal(code.equals("008A") ? "2.0" : "1.5")).build()).toList());
+        var result = AlResult.builder().district("Ampara").stream("Physical Science").examYear("2025/26")
+            .subject1("Combined Mathematics").subject1Grade("B").subject2("Physics").subject2Grade("A")
+            .subject3("Chemistry").subject3Grade("A").zScore(new BigDecimal("1.7832")).build();
+        var engine = new EligibilityEngineServiceImpl(programmes, cutoffs, mock(CourseRepository.class),
+                mock(OlRequirementRepository.class));
+        var summary = engine.evaluateEligibility(result);
+        var rows = summary.getEligibleUniCodes().stream().collect(java.util.stream.Collectors.toMap(
+            MatchedUniCodeDto::getUniCode, MatchedUniCodeDto::getEligibilityStatus));
+        assertEquals(java.util.Set.of("013A", "008A", "054A"), rows.keySet());
+        assertEquals("ELIGIBLE", rows.get("013A"));
+        assertEquals("NOT_ELIGIBLE", rows.get("008A"));
+        assertTrue(summary.getSummaryMessage().contains("CGT marks not checked"));
     }
 }
