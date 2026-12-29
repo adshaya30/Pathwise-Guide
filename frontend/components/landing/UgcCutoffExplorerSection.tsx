@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
+import { QuickGuide } from '@/components/common/QuickGuide';
 import { RooLoader } from '@/components/common/RooLoader';
 import { Building2, CheckCircle2 } from 'lucide-react';
 import { afterAlApiService, type CutoffItem } from '@/services/afterAlApiService';
@@ -100,6 +101,7 @@ export const UgcCutoffExplorerSection: FC = () => {
   return (
     <section id="cutoff-explorer" className="pw-block">
       <h2 className="pw-title">UGC Cut-Off Marks Explorer</h2>
+      <QuickGuide page="explorer" account="public" />
       <div className="pw-filters">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
           {/* District */}

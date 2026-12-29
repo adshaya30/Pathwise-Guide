@@ -12,6 +12,17 @@ import { API_BASE_URL } from '@/lib/apiConfig';
 
 let pendingLanguageSave = Promise.resolve();
 
+export function saveLanguagePreference(code: SupportedLanguage) {
+    // Serialize changes so a slow write cannot overwrite a more recent selection.
+    pendingLanguageSave = pendingLanguageSave.then(async () => {
+      await sessionFetch(`${API_BASE_URL}/user/language`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferredLanguage: code }),
+      });
+    }).catch(() => { /* Local selection remains available offline. */ });
+}
+
 interface LanguageSelectorProps {
   className?: string;
   variant?: 'header' | 'compact' | 'sidebar' | 'globe';
@@ -111,14 +122,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
     applyLanguage(code);
     setIsOpen(false);
     if (!isAuthenticated) return;
-    // Serialize changes so a slow write cannot overwrite a more recent selection.
-    pendingLanguageSave = pendingLanguageSave.then(async () => {
-      await sessionFetch(`${API_BASE_URL}/user/language`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferredLanguage: code }),
-      });
-    }).catch(() => { /* Local selection remains available offline. */ });
+    saveLanguagePreference(code);
   };
 
   return (
