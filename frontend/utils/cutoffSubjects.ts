@@ -19,6 +19,7 @@ const clinical = new Set([
 ]);
 
 export function matchesSubjects(degree: string, stream: string, selected: string, subjects: string[]) {
+  if (degree.trim() === 'Management Studies (TV)') return new Set(subjects).size === 3 && !subjects.includes('') && (selected !== 'Arts' || !artsIssue(subjects));
   if (selected === 'Arts' && (artsIssue(subjects) || !artsMatches(degree, subjects))) return false;
   const chosen = new Set(subjects);
   if (chosen.size !== 3 || chosen.has('')) return false;
@@ -87,18 +88,25 @@ export function matchesSubjects(degree: string, stream: string, selected: string
       return any(combined, higher, 'Physics') && only(...computing, 'Mathematics');
     case 'Data Science': return any(combined, higher, 'Physics') && only(...computing);
     case 'Electronics and Computer Science': return has('Physics') && any(combined, higher) && only(...computing);
-    case 'Industrial Statistics & Mathematical Finance': case 'Statistics & Operations Research': return has(combined);
+    case 'Industrial Statistics & Mathematical Finance': return has(combined) && only(...computing);
+    case 'Statistics & Operations Research': return has(combined) && only(...computing,'Biology',agricultural,'Mathematics');
     case 'PHYSICAL SCIENCE -ICT': return has(combined, 'Physics', ict);
     case 'Physical Science': case 'Applied Sciences (Physical Science)':
-      return any(combined, higher) && any('Physics', 'Chemistry') && (name !== 'Physical Science' || !chosen.has(ict));
-    case 'Physiotherapy': case 'Applied Chemistry': return has('Chemistry', 'Physics');
+      return any(combined, higher) && any('Physics', 'Chemistry') &&
+        only(combined,higher,agricultural,'Biology','Physics','Chemistry',...(name === 'Physical Science' ? [] : [ict]));
+    case 'Physiotherapy': case 'Applied Chemistry': return has('Chemistry', 'Physics') &&
+      any(combined,higher,'Mathematics','Biology',...(name === 'Applied Chemistry' ? [agricultural] : []));
     case 'Agriculture': case 'Agricultural Resource Management and Technology':
     case 'Agricultural Technology & Management': case 'Food Science & Nutrition':
-    case 'Food Production & Technology Management': return has('Chemistry') && any('Biology', agricultural);
+    case 'Food Production & Technology Management': return has('Chemistry') &&
+      ((any('Physics','Mathematics') && any('Biology',agricultural)) || has('Biology', agricultural));
     case 'Biological Science': case 'Applied Sciences (Biological Science)': case 'Health Promotion':
-    case 'Environmental Conservation & Management': case 'Agribusiness Management': case 'Green Technology':
-    case 'Animal Science & Fisheries': case 'Animal Production and Food Technology':
-    case 'Export Agriculture': case 'Aquatic Resources Technology': return has('Biology', 'Chemistry');
+    case 'Aquatic Resources Technology':
+    case 'Animal Production and Food Technology':
+    case 'Export Agriculture': return has('Biology','Chemistry') && any('Physics',agricultural,higher,combined,'Mathematics');
+    case 'Environmental Conservation & Management': return has('Biology','Chemistry') && any('Physics',agricultural,combined,'Mathematics');
+    case 'Animal Science & Fisheries': return has('Biology','Chemistry') && any('Physics',agricultural);
+    case 'Agribusiness Management': case 'Green Technology': return has('Biology','Chemistry') && any('Physics',agricultural,'Food Technology','Bio-Resource Technology','Agro Technology');
     default: return true; // Keep unmodelled courses visible for manual review.
   }
 }

@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FC, type ReactNode } from 'react';
+import Image from 'next/image';
+import { useMemo, useState, type FC, type ReactNode } from 'react';
 import { useNavigate } from '@/lib/routerCompat';
 import { getCourseTranslation, getUniversityTranslation } from '@/utils/translationHelpers';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, ArrowRight, Search, X, Sparkles } from 'lucide-react';
 import { AfterAlLayout } from '@/components/after-al/AfterAlLayout';
 import { CardSkeleton, Skeleton } from '@/components/common/skeleton';
+import { handbookPage } from '@/utils/handbook';
 import { EligibilityBadge, type EligibilityStatus } from '@/components/common/EligibilityBadge';
 import { SavedCourseButton } from '@/components/common/SavedCourseButton';
 import { Pagination } from '@/components/Pagination';
@@ -147,14 +149,20 @@ const highlightText = (text: string, query: string): ReactNode => {
 export const AlEligibilityPage: FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState<FilterType>('All');
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [searchQuery, updateQuery] = useState('');
+  const [activeFilter, updateFilter] = useState<FilterType>('All');
+  const [requestedPage, setCurrentPage] = useState<number>(1);
   const { courses, counts, hasResult, isLoading } = useStudentEligibility();
 
-  useEffect(() => {
+  function setSearchQuery(value: string) {
+    updateQuery(value);
     setCurrentPage(1);
-  }, [activeFilter, searchQuery]);
+  }
+
+  function setActiveFilter(value: FilterType) {
+    updateFilter(value);
+    setCurrentPage(1);
+  }
 
   const filteredItems = useMemo(() => {
     const trimmedQuery = searchQuery.trim().toLowerCase();
@@ -202,6 +210,7 @@ export const AlEligibilityPage: FC = () => {
 
   const totalPages = Math.ceil(filteredItems.length / ITEMS_PER_PAGE);
 
+  const currentPage = Math.min(requestedPage, Math.max(1, totalPages));
   const paginatedItems = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
     return filteredItems.slice(start, start + ITEMS_PER_PAGE);
@@ -246,7 +255,7 @@ export const AlEligibilityPage: FC = () => {
         ) : !hasResult ? (
           <div className="bg-[#fffdf6] rounded-3xl border border-slate-200/80 shadow-2xs p-10 md:p-14 text-center space-y-4">
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-md shadow-(--pine)/20">
-              <img src="/images/after-al-logo.png" alt="PathWise Logo" className="w-16 h-16 rounded-2xl object-cover" />
+              <Image width={64} height={64} unoptimized src="/images/after-al-logo.png" alt="PathWise Logo" className="w-16 h-16 rounded-2xl object-cover" />
             </div>
             <div className="max-w-md mx-auto">
               <h2 className="text-xl font-bold text-slate-900 font-heading">
@@ -387,13 +396,17 @@ export const AlEligibilityPage: FC = () => {
 
                         <p className="text-slate-600 text-sm pl-5 leading-relaxed font-normal">
                           {highlightText(item.explanation, searchQuery)}
+                          {handbookPage(item.uniCode) && <a
+                            href={`https://www.ugc.ac.lk/downloads/admissions/Handbook_2025_26/student_handbook_english.pdf#page=${handbookPage(item.uniCode)}`}
+                            className="ml-2 inline-block font-semibold text-emerald-800 underline underline-offset-2"
+                            target="_blank" rel="noopener noreferrer">UGC 2025/26 · PDF {handbookPage(item.uniCode)} ↗</a>}
                         </p>
                       </div>
 
                       <div className="lg:shrink-0 flex flex-wrap items-center gap-3 lg:gap-6">
                         <div className="lg:w-28 lg:text-right shrink-0">
                           <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                            {t('eligibility.cutoffZScore')}
+                            {t('results.referenceCutoff')}
                           </div>
                           <div className="text-sm md:text-base font-bold text-slate-900 tabular-nums leading-tight">
                             {formatCutoff(item.cutoff)}

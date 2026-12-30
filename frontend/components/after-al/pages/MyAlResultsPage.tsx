@@ -16,7 +16,7 @@ import { afterAlApiService } from '@/services/afterAlApiService';
 import { useStudentEligibility } from '@/hooks/useStudentEligibility';
 import { studentQueryKeys } from '@/lib/queryKeys';
 import { SRI_LANKA_DISTRICTS } from '@/constants/districts';
-import { AL_RESULTS_STREAMS, STREAM_SUBJECTS_MAP, ALL_AL_SUBJECTS } from '@/constants/streams';
+import { checkStreamOnResultsSheet, resultChoices, AL_RESULTS_STREAMS, STREAM_SUBJECTS_MAP, ALL_AL_SUBJECTS } from '@/constants/streams';
 import { ACADEMIC_YEAR_OPTIONS } from '@/constants/academicYears';
 import { InputField } from '@/components/InputField';
 import { SearchableSelectField, SelectField } from '@/components/SelectField';
@@ -73,10 +73,14 @@ export const MyAlResultsPage: FC = () => {
 
   const chosen = [subject1, subject2, subject3];
   const issue = isArts(stream) && artsIssue(chosen);
+  const guidance = ({
+    'Physical Science': 'physicalHint', 'Biological Science': 'bioHint',
+    'Commerce': 'commerceHint', 'Technology': 'techHint',
+  } as Record<string,string>)[stream];
   // Filter out subjects already selected in other slots
-  const availableSubjects1 = isArts(stream) ? artsChoices(currentSubjects, chosen, 0) : currentSubjects.filter((s) => s === subject1 || (s !== subject2 && s !== subject3));
-  const availableSubjects2 = isArts(stream) ? artsChoices(currentSubjects, chosen, 1) : currentSubjects.filter((s) => s === subject2 || (s !== subject1 && s !== subject3));
-  const availableSubjects3 = isArts(stream) ? artsChoices(currentSubjects, chosen, 2) : currentSubjects.filter((s) => s === subject3 || (s !== subject1 && s !== subject2));
+  const availableSubjects1 = isArts(stream) ? artsChoices(currentSubjects, chosen, 0) : resultChoices(stream, currentSubjects, chosen.filter((_,i) => i !== 0));
+  const availableSubjects2 = isArts(stream) ? artsChoices(currentSubjects, chosen, 1) : resultChoices(stream, currentSubjects, chosen.filter((_,i) => i !== 1));
+  const availableSubjects3 = isArts(stream) ? artsChoices(currentSubjects, chosen, 2) : resultChoices(stream, currentSubjects, chosen.filter((_,i) => i !== 2));
 
   // Populate the form from the shared eligibility context (already fetched by
   // StudentEligibilityProvider; avoids a second /results + full engine evaluation per load).
@@ -278,6 +282,14 @@ export const MyAlResultsPage: FC = () => {
 
             <div className="space-y-4">
               {isArts(stream) && <ArtsHint selected={chosen} />}
+              {guidance && <p role="note" className="text-sm leading-relaxed text-slate-700">
+                {t('results.' + guidance)}
+              </p>}
+              {checkStreamOnResultsSheet(stream, chosen) && (
+                <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                  {t('results.confirmStream')}
+                </p>
+              )}
               {/* Subject 1 */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                 <div className="md:col-span-8" data-result-subject="subject1" data-choice={subject1}>

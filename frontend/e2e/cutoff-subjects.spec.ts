@@ -1,3 +1,4 @@
+import { checkStreamOnResultsSheet, resultChoices, STREAM_SUBJECTS_MAP } from '../constants/streams';
 import { test, expect } from '@playwright/test';
 import { matchesSubjects } from '../utils/cutoffSubjects';
 
@@ -46,4 +47,25 @@ test('Commerce choices and physical science electives affect the course list', (
   const physical = ['Combined Mathematics', 'Physics', ict];
   expect(matchesSubjects('Engineering', 'Physical Science', 'Physical Science', physical)).toBe(false);
   expect(matchesSubjects('Software Engineering', 'Other Streams', 'Physical Science', physical)).toBe(true);
+});
+
+test('Agriculture, physical and biological alternatives stay course-specific', () => {
+  const bio = (course:string, trio:string[]) => matchesSubjects(course,'Biological Science','Biological Science',trio);
+  expect(bio('Agriculture',['Agricultural Science','Mathematics','Chemistry'])).toBe(true);
+  expect(bio('Agriculture',['Biology','Chemistry','Food Technology'])).toBe(false);
+  expect(bio('Green Technology',['Biology','Chemistry','Food Technology'])).toBe(true);
+  expect(bio('Biological Science',['Biology','Chemistry',ict])).toBe(false);
+  expect(matchesSubjects('Physical Science','Physical Science','Physical Science',['Combined Mathematics','Physics','Biology'])).toBe(true);
+  expect(matchesSubjects('Physical Science','Physical Science','Physical Science',['Combined Mathematics','Physics','Mathematics'])).toBe(false);
+});
+
+test('Flag ambiguous trios without dropping alternatives', () => {
+  expect(checkStreamOnResultsSheet('Technology',['Engineering Technology','Bio-systems Technology',ict])).toBe(true);
+  expect(checkStreamOnResultsSheet('Commerce',['English','French','Geography'])).toBe(true);
+  expect(checkStreamOnResultsSheet('Biological Science',['Agricultural Science','Chemistry','Mathematics'])).toBe(false);
+  expect(checkStreamOnResultsSheet('Physical Science',['Physics','Chemistry',ict])).toBe(false);
+  const list=resultChoices('Biological Science',STREAM_SUBJECTS_MAP['Biological Science'],['Chemistry','Agricultural Science']);
+  expect(list.slice(0,3)).toContain('Mathematics');
+  expect(list).not.toContain('Chemistry');
+  expect(list).toContain('Food Technology');
 });

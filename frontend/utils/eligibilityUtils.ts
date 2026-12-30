@@ -83,14 +83,12 @@ export function resolveEligibilityStatus(params: {
   olRequirementsMet?: boolean;
 }): EligibilityStatus {
   if (params.hasFailedSubject) return 'Not eligible';
-  if (params.olRequirementsMet === false) return 'Not eligible';
+  if (params.olRequirementsMet === false) return 'Needs review';
   // Strict cutoff requirement: Student Z-score must be at or above cutoff Z-score (zScoreDiff >= 0)
   if (params.zScoreDiff === null) return 'Needs review';
   if (params.zScoreDiff < 0) return 'Not eligible';
-  if (params.hasAptitudeTest) {
-    return 'Needs review';
-  }
-  return 'Eligible';
+  // A cutoff by itself cannot confirm subject and grade eligibility.
+  return 'Needs review';
 }
 
 export function buildExplanation(
@@ -124,7 +122,7 @@ export function buildExplanation(
 
   // Eligible
   const parts = [
-    `Z-Score ≥ cutoff; satisfies published A/L subject & O/L requirements for ${examYear || '2025/26'}`,
+    `Meets the checked subject and grade requirements for ${examYear || '2025/26'}`,
     olPart
   ].filter(Boolean);
   return parts.join(' • ');
@@ -226,9 +224,9 @@ export function mapBackendItemToEvaluated(
 
   // Missing district cutoff data must never be treated as a zero threshold.
   // Keep confirmed failures, including negative numeric cutoffs.
-  if (zScoreDiff !== null && zScoreDiff < 0) {
+  if (failed || (zScoreDiff !== null && zScoreDiff < 0)) {
     status = 'Not eligible';
-  } else if (zScoreDiff === null && status === 'Eligible') {
+  } else if ((zScoreDiff === null || hasAptitudeTest || item.olRequirementsMet === false) && status === 'Eligible') {
     status = 'Needs review';
   }
 

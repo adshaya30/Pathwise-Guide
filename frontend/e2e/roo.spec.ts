@@ -474,7 +474,7 @@ test('Eligibility pagination keeps the portal palette across page changes', asyn
     ...(i < 2 ? {
       eligibilityStatus: 'NEEDS_REVIEW', hasAptitudeTest: i === 1, olRequirementsMet: i === 1,
       prerequisitesMet: i === 0 ? 'Enter your O/L grades for English.' : 'An aptitude or practical test is required.',
-    } : {}),
+    } : { eligibilityStatus: i < 50 ? 'ELIGIBLE' : 'NOT_ELIGIBLE' }),
     cutoffZScore: i < 50 ? 1.5 : 1.9, proposedIntake: 75, mediumOfInstruction: 'English',
   }));
   await page.route('**/backend-api/**', route => {
@@ -869,7 +869,9 @@ test('Cut-offs require three distinct stream subjects and reset them on stream c
   await score.fill('1.2000');
   const subjects = section.locator('select').filter({has: page.locator('option[value="Physics"]')});
   await expect(subjects).toHaveCount(3);
-  await expect(subjects.first().locator('option[value="Biology"]')).toHaveCount(0);
+  // Handbook p.77 permits Biology as the third Physical Science subject.
+  await expect(subjects.first().locator('option[value="Biology"]')).toHaveCount(1);
+  await expect(subjects.first().locator('option[value="Engineering Technology"]')).toHaveCount(0);
   await subjects.nth(0).selectOption('Combined Mathematics');
   await expect(subjects.nth(1).locator('option[value="Combined Mathematics"]')).toBeDisabled();
   await subjects.nth(1).selectOption('Physics');

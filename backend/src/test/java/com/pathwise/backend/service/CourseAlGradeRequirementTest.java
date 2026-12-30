@@ -264,4 +264,33 @@ class CourseAlGradeRequirementTest {
                     pass,"2","1",false).getEligibilityStatus(),pair);
         }
     }
+
+    @Test void crossStreamAndProgrammeSpecificHandbookExamples() {
+        String[] a = {"A","A","A"};
+        String[] physical = {"Combined Mathematics","Physics","Chemistry"};
+        for (var code : List.of("022","066","090","092","109","111","142"))
+            assertEquals("ELIGIBLE", evaluate(code,"Fixture","Physical Science",physical,a,"2","1",false,"A","A").getEligibilityStatus(),code);
+        for (var code : List.of("011","023","024","025","056","097","107","137"))
+            assertEquals("NEEDS_REVIEW", evaluate(code,"Fixture","Physical Science",physical,a,"2","1",false,"A","A").getEligibilityStatus(),code);
+        for (var code : List.of("129","130"))
+            assertEquals("ELIGIBLE", evaluate(code,"Fixture","Biological Science",new String[]{"Biology","Chemistry","Physics"},a,"2","1",false).getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE",evaluate("027","MIT","Physical Science",physical,a,"2","1",false,"C","C").getEligibilityStatus());
+        assertEquals("ELIGIBLE",evaluate("027","MIT","Physical Science",physical,a,"2","1",false,"C","B").getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE",evaluate("030","Planning","Physical Science",physical,a,"2","1",false,"C","C").getEligibilityStatus());
+        assertEquals("ELIGIBLE",evaluate("030","Planning","Physical Science",physical,a,"2","1",false,"B","C").getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE",evaluate("131","Finance","Commerce",new String[]{"Economics","Accounting","Business Studies"},
+                new String[]{"C","A","A"},"2","1",false).getEligibilityStatus());
+        assertEquals("ELIGIBLE",evaluate("131","Finance","Arts",new String[]{"Economics","Tamil","History"},a,"2","1",false).getEligibilityStatus());
+        assertEquals("NOT_ELIGIBLE",evaluate("025","Law","Physical Science",physical,new String[]{"C","S","S"},"2","1",false).getEligibilityStatus());
+    }
+
+    @Test void ambiguousEntriesAndUnknownProgrammesStayVisibleForReview() {
+        String[] a = {"A","A","A"};
+        assertEquals("NEEDS_REVIEW", evaluate("022","TV","Commerce",new String[]{"English","French","Geography"},a,"2","1",false).getEligibilityStatus());
+        assertEquals("NEEDS_REVIEW", evaluate("022","TV","Technology",new String[]{"ET","BST","ICT"},a,"2","1",false).getEligibilityStatus());
+        assertEquals("NEEDS_REVIEW", evaluate("999","Medicine","Physical Science",new String[]{"Combined Mathematics","Physics","Chemistry"},a,"2","1",false).getEligibilityStatus());
+        assertNull(evaluate("016","Management","Commerce",new String[]{"English","French","Geography"},a,"2","1",false));
+        for (String code: List.of("102","103","104"))
+            assertNull(evaluate(code,"Tech","Technology",new String[]{"ET","BST","ICT"},a,"2","1",false));
+    }
 }

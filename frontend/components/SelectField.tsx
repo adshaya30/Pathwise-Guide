@@ -138,9 +138,11 @@ export function SearchableSelectField({
     setQuery(nextValue);
     setActiveIndex(0);
 
-    if (nextValue === '' || options.includes(nextValue)) {
-      onChange(nextValue);
-    }
+    // An unfinished replacement must never submit the previous subject or grade.
+    const exact = options.find(option => option === nextValue || optionLabel(option) === nextValue);
+    if (exact) onChange(exact);
+    else if (value) onChange('');
+    if (!isOpen) setIsOpen(true);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {

@@ -19,20 +19,21 @@ export const STREAM_SUBJECTS_MAP: Record<StreamName | string, string[]> = {
     'Physics',
     'Chemistry',
     'Information & Communication Technology (ICT)',
-    'Higher Mathematics',
+    'Higher Mathematics', 'Mathematics', 'Biology', 'Agricultural Science',
   ],
   'Biological Science': [
     'Biology',
     'Chemistry',
     'Physics',
-    'Agricultural Science',
+    'Agricultural Science', 'Mathematics', 'Combined Mathematics', 'Higher Mathematics',
+    'Information & Communication Technology (ICT)', 'Food Technology', 'Bio-Resource Technology', 'Agro Technology',
   ],
   'Commerce': [
     'Accounting',
     'Business Studies',
     'Economics',
     'Business Statistics',
-    'Agricultural Science', 'Geography', 'German', 'Combined Mathematics', 'Mathematics',
+    'Agricultural Science', 'Geography', 'German', 'Korean', 'Combined Mathematics', 'Mathematics',
     'History', 'Political Science', 'English', 'Logic & Scientific Method', 'French', 'Physics',
     'Information & Communication Technology (ICT)',
   ],
@@ -149,4 +150,46 @@ export function getStreamForDegree(degreeName: string): string {
   }
 
   return 'General';
+}
+
+// Rank subjects that complete common routes. Never hide a less common combination.
+export function resultChoices(stream: string, choices: string[], other: string[]) {
+  const taken = other.filter(Boolean);
+  const available = choices.filter(name => !taken.includes(name));
+  if (!taken.length) return available;
+  const routes: Record<string, string[][]> = {
+    'Physical Science': [
+      ['Combined Mathematics','Physics','Chemistry'],
+      ['Combined Mathematics','Physics','Information & Communication Technology (ICT)'],
+      ['Higher Mathematics','Physics','Chemistry'],
+    ],
+    'Biological Science': [
+      ['Biology','Chemistry','Physics'], ['Biology','Chemistry','Agricultural Science'],
+      ['Chemistry','Mathematics','Agricultural Science'], ['Chemistry','Physics','Agricultural Science'],
+    ],
+    Commerce: [['Accounting','Business Studies','Economics']],
+    Technology: [['Engineering Technology','Science for Technology'], ['Bio-systems Technology','Science for Technology']],
+  };
+  const preferred = new Set((routes[stream] ?? []).filter(route =>
+    taken.every(name => route.includes(name) || (stream === 'Technology' &&
+      !['Engineering Technology','Bio-systems Technology','Science for Technology'].includes(name)))
+  ).flat());
+  return available.sort((a,b) => Number(preferred.has(b)) - Number(preferred.has(a)));
+}
+
+export function checkStreamOnResultsSheet(stream: string, subjects: string[]) {
+  if (subjects.length !== 3 || subjects.some(value => !value)) return false;
+  const has = (name: string) => subjects.includes(name);
+  switch (stream) {
+    case 'Technology':
+      return !has('Science for Technology') || has('Engineering Technology') === has('Bio-systems Technology');
+    case 'Commerce':
+      return ['Business Studies','Economics','Accounting'].filter(has).length < 2;
+    case 'Physical Science':
+      return !['Combined Mathematics','Higher Mathematics','Physics'].some(has);
+    case 'Biological Science':
+      return !['Biology','Agricultural Science'].some(has);
+    default:
+      return false;
+  }
 }

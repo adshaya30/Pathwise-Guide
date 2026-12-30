@@ -59,7 +59,8 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         List<Cutoff> allCutoffs = cutoffRepository.findAllByOrderByAcademicYearDescUniCodeAsc();
         boolean invalidArts = ArtsSubjects.isArts(result.getStream()) && !ArtsSubjects.valid(new HashSet<>(List.of(
                 subjectKey(result.getSubject1()), subjectKey(result.getSubject2()), subjectKey(result.getSubject3()))));
-        boolean incomplete = invalidArts || !completeSubjects(result) ||
+        boolean complete = completeSubjects(result);
+        boolean incomplete = invalidArts || !complete ||
                 result.getZScore() == null || rawDistrict.isBlank();
 
         // Map cutoffs by uni_code for fast lookup
@@ -121,6 +122,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         addAlGrade(grades, result.getSubject2(), result.getSubject2Grade());
         addAlGrade(grades, result.getSubject3(), result.getSubject3Grade());
 
+        boolean reviewStream = needsStreamReview(result.getStream(), grades.keySet());
         Map<String, Integer> bestGrades = new HashMap<>(grades);
         bestGrades.replaceAll((subject, grade) -> gradeValue("A"));
 
@@ -149,32 +151,14 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 courseMeta = courseByName.get(normalizeKey(courseName));
             }
 
-            String courseStream = courseMeta != null && courseMeta.getStreamName() != null ? courseMeta.getStreamName() : "";
             String minimumEligibility = courseMeta != null && courseMeta.getMinimumEligibility() != null ? courseMeta.getMinimumEligibility() : "";
 
-            // Check A/L subject and stream compatibility against course's minimum eligibility
-            SubjectMatchResult subjectCheck = checkSubjectCompatibility(
-                    result.getStream(),
-                    List.of(result.getSubject1() != null ? result.getSubject1() : "",
-                            result.getSubject2() != null ? result.getSubject2() : "",
-                            result.getSubject3() != null ? result.getSubject3() : ""),
-                    courseStream,
-                    courseName,
-                    courseCodePrefix,
-                    minimumEligibility
-            );
-
-            // Exclude courses that are incompatible with the student's entered stream and subjects
-            if (!subjectCheck.isCompatible()) {
-                continue;
-            }
-
             // Enforce published course-specific A/L grade minima independently of Z-score.
-            AlGradeCheck alGradeCheck = checkCourseAlGrades(result, courseCodePrefix, courseName, grades);
+            AlGradeCheck alGradeCheck = checkCourseAlGrades(result, courseCodePrefix, grades);
             // Keep grade failures visible. Hide a programme only if these subjects
             // cannot satisfy its rule at any grade, including cross-stream routes.
-            if (grades.size() == 3 && alGradeCheck.failure() != null
-                    && checkCourseAlGrades(result, courseCodePrefix, courseName, bestGrades).failure() != null) {
+            if (complete && alGradeCheck.failure() != null
+                    && checkCourseAlGrades(result, courseCodePrefix, bestGrades).failure() != null) {
                 continue;
             }
 
@@ -196,7 +180,15 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             }
             // A partial name (e.g. Management vs Project Management) is not proof of a shared O/L rule.
             OlCheck ol = new OlCheck();
-            if ("098".equals(courseCodePrefix)) {
+            // Alternative pathways must not be overridden by flattened import rows.
+            if (Set.of("023","024","097").contains(courseCodePrefix)) {
+                ol.check("English", result.getOlEnglish(), "S");
+                if (grades.getOrDefault("MATHEMATICS",0) < 1) ol.check("Maths", result.getOlMathematics(), "C");
+                if ("024".equals(courseCodePrefix)) ol.check("Science", result.getOlScience(), "C");
+            } else if ("025".equals(courseCodePrefix)) {
+                ol.check("English", result.getOlEnglish(), "C");
+                ol.check("Sinhala/Tamil", result.getOlLanguage(), "C");
+            } else if ("098".equals(courseCodePrefix)) {
                 // Translation Studies: A/L English is an alternative to the O/L pair (PDF p.107).
                 if (!hasEnglishPass(result)) {
                     ol.check("English", result.getOlEnglish(), "B");
@@ -221,7 +213,14 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             if (Set.of("020","041").contains(courseCodePrefix)) ol.check("English", result.getOlEnglish(), "S");
             if ("029".equals(courseCodePrefix)) ol.check("English", result.getOlEnglish(), "C");
             if ("128".equals(courseCodePrefix)) ol.check("Maths", result.getOlMathematics(), "C");
-            boolean olMet = ol.failures.isEmpty() && ol.missing.isEmpty();
+            if (Set.of("011","027","056","107").contains(courseCodePrefix)) ol.check("English", result.getOlEnglish(), "C");
+            if (Set.of("011","030","056","107","109","137").contains(courseCodePrefix)) ol.check("Maths", result.getOlMathematics(), "C");
+            if (Set.of("056","107","137").contains(courseCodePrefix)) ol.check("Science", result.getOlScience(), "C");
+            if ("011".equals(courseCodePrefix)) ol.check("Science", result.getOlScience(), "S");
+            if ("027".equals(courseCodePrefix)) ol.check("Maths", result.getOlMathematics(), "B");
+            if ("030".equals(courseCodePrefix)) ol.check("English", result.getOlEnglish(), "B");
+            if ("137".equals(courseCodePrefix)) ol.check("English", result.getOlEnglish(), "S");
+            boolean olMet = ol.failures.isEmpty() && ol.missing.isEmpty() && ol.unresolved.isEmpty();
             String olSummary = ol.required.isEmpty() ? null : "Need " + String.join(", ", ol.required);
 
             // Exact cutoff Z-score check: NO +- 0.005 / 0.05 bonus manipulation
@@ -233,10 +232,11 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             }
 
             boolean hasAptitude = Boolean.TRUE.equals(uc.getAptitudeTest())
-                    || Set.of("020","041","034","068","069","070","071","072","085","081", "082", "100", "141").contains(courseCodePrefix);
+                    || Set.of("023","024","097","020","041","034","068","069","070","071","072","085","081", "082", "100", "141").contains(courseCodePrefix);
 
             // Keyword matches alone cannot establish programme eligibility.
-            boolean manualRule = !EXPLICIT_CODES.contains(courseCodePrefix);
+            boolean manualRule = !EXPLICIT_CODES.contains(courseCodePrefix) || "137".equals(courseCodePrefix)
+                    || reviewStream || alGradeCheck.review();
             boolean nursing = "037".equals(courseCodePrefix);
             // Strict eligibility evaluation
             String eligibilityStatus;
@@ -248,7 +248,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
             } else if (hasFailedAl) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = "Minimum 3 'S' passes in G.C.E. (A/L) required";
-            } else if (completeSubjects(result) && alGradeCheck.failure() != null) {
+            } else if (complete && alGradeCheck.failure() != null) {
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = alGradeCheck.failure();
             } else if (!ol.failures.isEmpty()) {
@@ -258,7 +258,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 // Strict Z-score cutoff requirement: Candidate must meet or exceed cutoff
                 eligibilityStatus = "NOT_ELIGIBLE";
                 ineligibilityNote = String.format("Z-score (%.4f) below cutoff (%.4f)", studentZ.doubleValue(), cutoffValue.doubleValue());
-            } else if (manualRule || nursing || incomplete || cutoffValue == null || !ol.missing.isEmpty() || hasAptitude) {
+            } else if (manualRule || nursing || incomplete || cutoffValue == null || !olMet || hasAptitude) {
                 eligibilityStatus = "NEEDS_REVIEW";
             } else {
                 // Non-aptitude degree: Candidate meets minimum eligibility, O/L, and Z-score cutoff!
@@ -285,12 +285,15 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                 prereqNote = ineligibilityNote;
             } else if ("NEEDS_REVIEW".equals(eligibilityStatus)) {
                 List<String> steps = new ArrayList<>();
-                if (manualRule) steps.add("Confirm programme-specific requirements in the UGC handbook.");
+                if (reviewStream || alGradeCheck.review()) steps.add("Confirm your stream and subject combination on the results sheet.");
+                if ("137".equals(courseCodePrefix)) steps.add("Confirm O/L Sinhala Language and Literature C (UGC p.115).");
+                else if (!EXPLICIT_CODES.contains(courseCodePrefix)) steps.add("Confirm programme-specific requirements in the UGC handbook.");
                 if (nursing) steps.add("Confirm the additional Nursing requirements in the UGC handbook (PDF pages 64–65).");
                 if (invalidArts) steps.add("Review the Arts subject combination against UGC section 2.2.1.1.");
-                if (!completeSubjects(result)) steps.add("Enter three distinct A/L subjects and grades.");
+                if (!complete) steps.add("Enter three distinct A/L subjects and grades.");
                 if (studentZ == null) steps.add("Enter your Z-score.");
                 if (cutoffValue == null) steps.add("District cutoff unavailable. Check published UGC requirements.");
+                if (!ol.unresolved.isEmpty()) steps.add("Check the handbook O/L conditions for " + String.join(", ", ol.unresolved) + ".");
                 if (!ol.missing.isEmpty()) steps.add("Enter your O/L grades for " + String.join(", ", ol.missing) + ".");
                 if (hasAptitude) steps.add("An aptitude or practical test is required.");
                 prereqNote = String.join(" ", steps);
@@ -338,7 +341,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                         .thenComparing(EligibilityResultDto.MatchedUniCodeDto::getCourseName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
         );
 
-        boolean overallEligible = !incomplete && !attemptExceeded && !hasFailedAl;
+        boolean overallEligible = matchedList.stream().anyMatch(m -> "ELIGIBLE".equals(m.getEligibilityStatus()));
         String ineligibilityReason = null;
         if (attemptExceeded) {
             ineligibilityReason = "Maximum number of attempts (3) for state university admissions exceeded.";
@@ -347,9 +350,11 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         }
 
         if (incomplete && ineligibilityReason == null) ineligibilityReason = "Complete your A/L results for an eligibility decision.";
+        if (!overallEligible && ineligibilityReason == null)
+            ineligibilityReason = "No confirmed matches. Check individual course requirements and review items.";
         String summaryMessage = String.format(
-                "Evaluated %d university degree programmes for district %s (Z-Score: %s). Found %d high chance and %d target matches.",
-                matchedList.size(), rawDistrict, studentZ == null ? "unavailable" : studentZ.toPlainString(), highChance, targetChance
+                "Evaluated %d options for %s (Z-score %s). %d meet the checked requirements and reference cutoff. Admission is not guaranteed.",
+                matchedList.size(), rawDistrict, studentZ == null ? "unavailable" : studentZ.toPlainString(), highChance + targetChance
         );
 
         summaryMessage += " PathWise estimates eligibility without using CGT marks.";
@@ -384,169 +389,54 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         return 4; // NOT_ELIGIBLE
     }
 
-    private record SubjectMatchResult(boolean isCompatible, String note) {}
+    // PDF pp. 90–116. A course's display name is never a prerequisite.
+    private static boolean fromGroups(Set<String> subjects, Set<String> core, Set<String> other) {
+        return !Collections.disjoint(subjects, core)
+                && subjects.stream().allMatch(key -> core.contains(key) || other.contains(key));
+    }
 
-    private SubjectMatchResult checkSubjectCompatibility(
-            String studentStream,
-            List<String> studentSubjects,
-            String courseStream,
-            String courseName,
-            String courseCodePrefix,
-            String courseMinimumEligibility
-    ) {
-        String cStream = courseStream != null ? courseStream.trim().toLowerCase(Locale.ROOT) : "";
-        String cName = courseName != null ? courseName.trim().toLowerCase(Locale.ROOT) : "";
-        String sStream = studentStream != null ? studentStream.trim().toLowerCase(Locale.ROOT) : "";
-        String code = courseCodePrefix != null ? courseCodePrefix.trim() : "";
-        String cPrereq = courseMinimumEligibility != null ? courseMinimumEligibility.trim().toLowerCase(Locale.ROOT) : "";
+    private static boolean architecture(Set<String> subjects, boolean landscape) {
+        var core = new HashSet<>(Set.of("ART","GEOGRAPHY","BIOLOGY","HIGHERMATHEMATICS","CHEMISTRY","PHYSICS","COMBINEDMATHEMATICS"));
+        if (landscape) core.add("AGRICULTURALSCIENCE");
+        return fromGroups(subjects, core, Set.of("ACCOUNTING","MATHEMATICS","HINDUCIVILIZATION","SANSKRIT",
+                "BUSINESSSTATISTICS","GERMAN","ISLAMICCIVILIZATION","ICT","GREEKROMANCIVILIZATION",
+                "GREEKANDROMANCIVILIZATION","POLITICALSCIENCE","ARABIC","ENGLISH","HISTORY","SINHALA",
+                "BUSINESSSTUDIES","COMMUNICATIONANDMEDIASTUDIES","JAPANESE","CHRISTIANCIVILIZATION",
+                "ECONOMICS","HINDI","PALI","BUDDHISTCIVILIZATION","FRENCH","HOMECONOMICS","TAMIL",
+                "CHINESE","AGRICULTURALSCIENCE","LOGICSCIENTIFICMETHOD","KOREAN"));
+    }
 
-        // Explicit subject rules below take precedence over keyword matches in free text.
-        // In particular, "ET or BST" must never be interpreted as both subjects.
-        if (EXPLICIT_CODES.contains(code)) return new SubjectMatchResult(true, "See programme requirements");
-
-        // If no subjects entered, allow
-        if (studentSubjects == null || studentSubjects.stream().allMatch(String::isBlank)) {
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        List<String> subjs = studentSubjects.stream()
-                .filter(Objects::nonNull)
-                .map(s -> s.trim().toLowerCase(Locale.ROOT))
-                .toList();
-
-        boolean hasBio = subjs.stream().anyMatch(s -> s.contains("bio") || s.contains("agricultural science"));
-        boolean hasChem = subjs.stream().anyMatch(s -> s.contains("chem"));
-        boolean hasPhys = subjs.stream().anyMatch(s -> s.contains("phys"));
-        boolean hasMath = subjs.stream().anyMatch(s -> s.contains("math"));
-        boolean hasEt = subjs.stream().anyMatch(s -> s.contains("engineering tech") || s.equals("et"));
-        boolean hasBst = subjs.stream().anyMatch(s -> s.contains("biosystems") || s.contains("bio-systems") || s.contains("bst"));
-        boolean hasSft = subjs.stream().anyMatch(s -> s.contains("science for tech") || s.contains("sft"));
-        boolean hasCommerceSubj = subjs.stream().anyMatch(s -> s.contains("account") || s.contains("business") || s.contains("econ") || s.contains("statistic"));
-
-        // Direct Minimum Eligibility Text Inspection (connecting student's entered subjects)
-        if (!cPrereq.isBlank()) {
-            if ((cPrereq.contains("engineering technology") || cPrereq.contains("(et)")) && !hasEt) {
-                return new SubjectMatchResult(false, "Requires Engineering Technology (ET) in G.C.E. (A/L)");
-            }
-            if ((cPrereq.contains("science for technology") || cPrereq.contains("(sft)")) && !hasSft) {
-                return new SubjectMatchResult(false, "Requires Science for Technology (SFT) in G.C.E. (A/L)");
-            }
-            if ((cPrereq.contains("biosystems technology") || cPrereq.contains("(bst)")) && !hasBst) {
-                return new SubjectMatchResult(false, "Requires Biosystems Technology (BST) in G.C.E. (A/L)");
-            }
-            if (cPrereq.contains("combined mathematics") && !hasMath) {
-                return new SubjectMatchResult(false, "Requires Combined Mathematics in G.C.E. (A/L)");
-            }
-            if (cPrereq.contains("physics") && !hasPhys && !cPrereq.contains("or physics")) {
-                return new SubjectMatchResult(false, "Requires Physics in G.C.E. (A/L)");
-            }
-            if (cPrereq.contains("chemistry") && !hasChem && !cPrereq.contains("or chemistry")) {
-                return new SubjectMatchResult(false, "Requires Chemistry in G.C.E. (A/L)");
-            }
-            if (cPrereq.contains("biology") && !hasBio && !cPrereq.contains("or biology")) {
-                return new SubjectMatchResult(false, "Requires Biology in G.C.E. (A/L)");
-            }
-        }
-
-        // 1. Medicine (001), Dental Surgery (002), Veterinary Science (003)
-        if ("001".equals(code) || "002".equals(code) || "003".equals(code)
-                || cName.contains("medicine") || cName.contains("dental") || cName.contains("veterinary")) {
-            if (!hasBio || !hasChem) {
-                return new SubjectMatchResult(false, "Requires Biology and Chemistry (Biological Science stream)");
-            }
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        // 2. Engineering (008, 009, 010)
-        if ("008".equals(code) || "009".equals(code) || "010".equals(code)
-                || (cName.contains("engineering") && !cName.contains("technology") && !cName.contains("software") && !cName.contains("facilities") && !cName.contains("green"))) {
-            if (!hasMath || !hasPhys) {
-                return new SubjectMatchResult(false, "Requires Combined Mathematics and Physics (Physical Science stream)");
-            }
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        // 3. Biochemistry & Molecular Biology (058)
-        if ("058".equals(code) || cName.contains("biochemistry") || cName.contains("molecular biology")) {
-            if (!hasBio || !hasChem) {
-                return new SubjectMatchResult(false, "Requires Biology and Chemistry (Biological Science stream)");
-            }
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        // 4. Allied Health: Nursing (037), Pharmacy (051), MLT (052), Radiography (053), Physiotherapy (054), Speech & Hearing (083)
-        if ("037".equals(code) || "051".equals(code) || "052".equals(code) || "053".equals(code) || "054".equals(code) || "083".equals(code)
-                || cName.contains("nursing") || cName.contains("pharmacy") || cName.contains("medical laboratory")
-                || cName.contains("radiography") || cName.contains("physiotherapy") || cName.contains("speech & hearing")) {
-            if (!hasBio && !sStream.contains("biological")) {
-                return new SubjectMatchResult(false, "Requires Biology in G.C.E. (A/L) (Biological Science stream)");
-            }
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        // 5. Biological Science (014), Agriculture (007), Food Science (035, 036), Animal Science (084), Fisheries (087)
-        if ("006".equals(code) || "007".equals(code) || "035".equals(code) || "036".equals(code) || "084".equals(code) || "087".equals(code)
-                || cStream.contains("biological science") || cStream.contains("agriculture") || cStream.contains("indigenous medicine")) {
-            if (!hasBio && !sStream.contains("biological")) {
-                return new SubjectMatchResult(false, "Requires Biology / Agricultural Science (Biological Science stream)");
-            }
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        // 6. Physical Science (013), Surveying Science (015), Computer Science (012, 099)
-        if ("013".equals(code) || "015".equals(code) || "012".equals(code) || "099".equals(code)
-                || cStream.contains("physical science") || cName.contains("physical science") || cName.contains("surveying")) {
-            if (!hasMath && !sStream.contains("physical")) {
-                return new SubjectMatchResult(false, "Requires Combined Mathematics (Physical Science stream)");
-            }
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        // 7. Engineering Technology (080, 081)
-        if (cStream.contains("engineering technology") || (cName.contains("engineering technology") && !cName.contains("management"))) {
-            if (!hasEt && !sStream.contains("technology")) {
-                return new SubjectMatchResult(false, "Requires Engineering Technology (ET) and Science for Technology (SFT)");
-            }
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        // 8. Biosystems Technology (082)
-        if (cStream.contains("biosystems technology") || cName.contains("biosystems")) {
-            if (!hasBst && !sStream.contains("technology")) {
-                return new SubjectMatchResult(false, "Requires Biosystems Technology (BST) and Science for Technology (SFT)");
-            }
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        // 9. Core Commerce / Management degrees (016, 017, 018)
-        if ("016".equals(code) || "017".equals(code) || "018".equals(code)
-                || cStream.contains("commerce") || cName.contains("accountancy") || cName.contains("finance")) {
-            if (!hasCommerceSubj && !sStream.contains("commerce")) {
-                return new SubjectMatchResult(false, "Requires Commerce stream subjects (Accounting/Business/Economics)");
-            }
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        // 10. Arts (019, 020)
-        if (("019".equals(code) || "020".equals(code) || cStream.contains("arts"))
-                && !cName.contains("information") && !cName.contains("design") && !cName.contains("architecture")) {
-            if (!sStream.contains("arts") && !sStream.contains("other")) {
-                return new SubjectMatchResult(false, "Requires Arts stream subjects");
-            }
-            return new SubjectMatchResult(true, "Minimum Eligibility met");
-        }
-
-        // 11. Open / All-Island Degrees (Law 025, Architecture 023, Design 024, MIT 027, ICT 038, IS 096, Facilities Mgt 056, Sports Science 074, Translation 098, Software Eng 114, Green Tech 095)
-        return new SubjectMatchResult(true, "Minimum Eligibility met");
+    private static boolean law(Set<String> subjects) {
+        return fromGroups(subjects, Set.of("ACCOUNTING","POLITICALSCIENCE","AGRICULTURALSCIENCE","GEOGRAPHY",
+                "BIOLOGY","HIGHERMATHEMATICS","BUSINESSSTATISTICS","HISTORY","BUSINESSSTUDIES",
+                "LOGICSCIENTIFICMETHOD","CHEMISTRY","ECONOMICS","PHYSICS","MATHEMATICS","COMBINEDMATHEMATICS",
+                "COMMUNICATIONANDMEDIASTUDIES","ICT"), Set.of("BUDDHISM","BUDDHISTCIVILIZATION","ISLAM",
+                "ISLAMICCIVILIZATION","CHRISTIANITY","CHRISTIANCIVILIZATION","CHINESE","GREEKROMANCIVILIZATION",
+                "GREEKANDROMANCIVILIZATION","ENGLISH","JAPANESE","FRENCH","PALI","GERMAN","SANSKRIT","ARABIC",
+                "SINHALA","HINDI","TAMIL","RUSSIAN","HINDUISM","HINDUCIVILIZATION","KOREAN"));
     }
 
     // These course-code rules mirror explicit above-S A/L minima in the current
     // course catalogue. O/L credit requirements are evaluated separately.
-    private record AlGradeCheck(String minimum, String failure) {}
+    private record AlGradeCheck(String minimum, String failure, boolean review) {
+        AlGradeCheck(String minimum, String failure) { this(minimum, failure, false); }
+    }
 
-    private static AlGradeCheck checkCourseAlGrades(AlResult result, String courseCode, String courseName,
+    // A course rule does not establish which stream was printed on a results sheet.
+    // Flag ambiguous trios without rejecting the save or hiding cross-stream options.
+    private static boolean needsStreamReview(String stream, Set<String> subjects) {
+        return switch (normalizeKey(stream)) {
+            case "TECHNOLOGY" -> !subjects.contains("SFT") || subjects.contains("ET") == subjects.contains("BST");
+            case "COMMERCE" -> subjects.stream().filter(Set.of("ACCOUNTING","BUSINESSSTUDIES","ECONOMICS")::contains).count() < 2;
+            case "PHYSICALSCIENCE" -> Collections.disjoint(subjects, Set.of("COMBINEDMATHEMATICS","HIGHERMATHEMATICS","PHYSICS"));
+            case "BIOLOGICALSCIENCE" -> Collections.disjoint(subjects, Set.of("BIOLOGY","AGRICULTURALSCIENCE"));
+            default -> false;
+        };
+    }
+
+    private static AlGradeCheck checkCourseAlGrades(AlResult result, String courseCode,
                                                      Map<String, Integer> grades) {
-        if ("001".equals(courseCode) || "MEDICINE".equals(normalizeKey(courseName))) {
+        if ("001".equals(courseCode)) {
             String minimum = "At least two C grades and one S grade in Biology, Chemistry and Physics at G.C.E. (A/L)";
             List<Integer> required = List.of(grades.getOrDefault("BIOLOGY", 0),
                     grades.getOrDefault("CHEMISTRY", 0), grades.getOrDefault("PHYSICS", 0));
@@ -558,6 +448,33 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         // Sabaragamuwa accepts both Arts and Commerce combinations (PDF p.43).
         if ("021".equals(courseCode) && "Commerce".equalsIgnoreCase(result.getStream()))
             return specificRequirement("018", grades);
+        var subjectsOffered = grades.keySet();
+        boolean passes = grades.size() == 3 && grades.values().stream().allMatch(g -> g >= 1);
+        String stream = normalizeKey(result.getStream());
+        boolean bio = stream.equals("BIOLOGICALSCIENCE");
+        boolean physical = stream.equals("PHYSICALSCIENCE");
+        boolean commerce = stream.equals("COMMERCE");
+        boolean arts = ArtsSubjects.isArts(result.getStream()) && ArtsSubjects.valid(subjectsOffered);
+        boolean science = physical || bio;
+        // Unclassified results cannot establish a stream-dependent route.
+        if (!science && !commerce && !arts && !stream.equals("TECHNOLOGY") && STREAM_RULES.contains(courseCode))
+            return new AlGradeCheck("Confirm the A/L stream", null, true);
+        switch (courseCode) {
+            case "129","130": return requirement("Three Biological Science passes", passes && bio);
+            case "066","090": return requirement("Three Commerce or science passes", passes && (commerce || science));
+            case "111","142": return requirement("Three Arts or science passes", passes && (arts || science));
+            case "092": return requirement("Science, Commerce or Arts with Economics, Geography or Business Statistics",
+                    passes && (science || commerce || (arts && !Collections.disjoint(subjectsOffered,
+                    Set.of("ECONOMICS","GEOGRAPHY","BUSINESSSTATISTICS")))));
+            case "131": return requirement("Arts or Commerce with Economics B", passes && (arts || commerce)
+                    && grades.getOrDefault("ECONOMICS",0) >= 3);
+            case "107": return requirement("Approved science trio or Accounting, Economics and Business Studies", passes &&
+                    ((science && Set.of("CHEMISTRY","BIOLOGY","PHYSICS","COMBINEDMATHEMATICS","AGRICULTURALSCIENCE").containsAll(subjectsOffered))
+                    || (commerce && subjectsOffered.containsAll(Set.of("ACCOUNTING","ECONOMICS","BUSINESSSTUDIES")))));
+            case "027": return requirement("Science stream including C in mathematics or Physics", passes && science &&
+                    hasCredits(grades,1,"HIGHERMATHEMATICS","COMBINEDMATHEMATICS","MATHEMATICS","PHYSICS"));
+            case "109": return requirement("Physical Science or Commerce passes", passes && (physical || commerce));
+        }
         AlGradeCheck specific = specificRequirement(courseCode, grades);
         if (specific != null) return specific;
 
@@ -585,7 +502,10 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         return new AlGradeCheck(minimum, meets ? null : "A/L subject grade requirement not met: " + minimum + ".");
     }
 
-    private static final Set<String> EXPLICIT_CODES = Set.of("019","020","041","021","029","031","063","084","105","128",
+    private static final Set<String> STREAM_RULES = Set.of("129","130","066","090","111","142","092","131","107","027","109");
+    private static final Set<String> EXPLICIT_CODES = Set.of("011","022","023","024","025","027","030","056",
+            "066","090","092","097","107","109","111","112","129","130","131","137","142",
+            "019","020","041","021","029","031","063","084","105","128",
             "068","069","070","071","072","085","001","002","003","058","008","009","010",
             "012","013","014","015","081","082","098","099","102","103","104",
             "032","033","036","035","037","051","052","053","054","062","083","115","116","138",
@@ -653,7 +573,22 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         boolean chemistry = subjects.contains("CHEMISTRY");
         boolean higher = subjects.contains("HIGHERMATHEMATICS");
         return switch (code) {
-            case "019","021","128" -> requirement("Three approved Arts basket passes", passes && ArtsSubjects.valid(subjects));
+            case "022","024","137" -> requirement("Three A/L passes", passes);
+            case "011" -> requirement("Combined or Higher Maths with two approved subjects", passes &&
+                    fromGroups(subjects, Set.of("COMBINEDMATHEMATICS","HIGHERMATHEMATICS"),
+                            Set.of("ACCOUNTING","ECONOMICS","BUSINESSSTATISTICS","BUSINESSSTUDIES","PHYSICS","CHEMISTRY","ICT")));
+            case "023","097" -> requirement("Approved architecture subjects", passes && architecture(subjects,"097".equals(code)));
+            case "025" -> requirement("Two credits and a pass in approved Law subjects", passes && law(subjects)
+                    && grades.values().stream().filter(g -> g >= 2).count() >= 2);
+            case "030" -> requirement("Planning subject groups, UGC p.92", passes &&
+                    fromGroups(subjects, Set.of("COMBINEDMATHEMATICS","CHEMISTRY","PHYSICS","BIOLOGY"),
+                            Set.of("ACCOUNTING","GEOGRAPHY","AGRICULTURALSCIENCE","HIGHERMATHEMATICS","BUSINESSSTUDIES",
+                                "LOGICSCIENTIFICMETHOD","BUSINESSSTATISTICS","MATHEMATICS","ICT","BST","SFT","ECONOMICS","ET","POLITICALSCIENCE")));
+            case "056" -> requirement("Facilities Management science or accounting route", passes && ((chemistry && combined && physics) ||
+                    (subjects.contains("ACCOUNTING") && !Collections.disjoint(subjects,Set.of("ECONOMICS","BUSINESSSTUDIES"))
+                    && Set.of("ACCOUNTING","ECONOMICS","BUSINESSSTUDIES","AGRICULTURALSCIENCE","GEOGRAPHY","GERMAN",
+                        "COMBINEDMATHEMATICS","HISTORY","POLITICALSCIENCE","ENGLISH","LOGICSCIENTIFICMETHOD","FRENCH","PHYSICS","ICT","KOREAN").containsAll(subjects))));
+            case "019","021","128","112" -> requirement("Three approved Arts basket passes", passes && ArtsSubjects.valid(subjects));
             case "020","041" -> requirement("Sripalee Arts subject combination", passes && ArtsSubjects.sripalee(subjects));
             case "029" -> requirement("C in Sinhala, Tamil or English and two passes",
                     passes && hasCredits(grades,1,"SINHALA","TAMIL","ENGLISH"));
@@ -786,6 +721,7 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
         final List<String> required = new ArrayList<>();
         final List<String> failures = new ArrayList<>();
         final Set<String> missing = new LinkedHashSet<>();
+        final Set<String> unresolved = new LinkedHashSet<>();
 
         void check(String subject, String grade, String requirement) {
             if (requirement == null || requirement.isBlank()) return;
@@ -794,7 +730,9 @@ public class EligibilityEngineServiceImpl implements EligibilityEngineService {
                     .toUpperCase(Locale.ROOT);
             if (required.contains(subject + " " + minimum)) return;
             required.add(subject + " " + minimum);
-            if (grade == null || grade.isBlank()) {
+            if (!minimum.matches("[ABCS]")) {
+                unresolved.add(subject);
+            } else if (grade == null || grade.isBlank()) {
                 missing.add(language ? "Language (Sinhala/Tamil)" : subject);
             } else if (isGradeLower(grade, minimum)) {
                 failures.add("O/L " + subject + " grade " + minimum + " required (obtained: " + grade + ")");

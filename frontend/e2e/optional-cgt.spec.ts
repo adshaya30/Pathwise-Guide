@@ -49,3 +49,22 @@ test('an empty subject match list stays empty if the university catalogue is una
   await expect(page.getByText('No matching courses available.')).toBeVisible({timeout:15000});
   expect(cutoffRequests).toBe(0);
 });
+
+test('A cutoff alone never awards eligibility and handbook links follow the course code', async ({ page }) => {
+  await page.route('**/backend-api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if(path.endsWith('/auth/me')) return route.fulfill({json:{success:true,data:{user:{id:'check',role:'USER'}}}});
+    if(path.endsWith('/after-al/results')) return route.fulfill({json:{
+      id:'check', stream:'Physical Science', district:'Ampara', zScore:1.7832, examYear:'2025/26'
+    }});
+    if(path.endsWith('/after-al/universities')) return route.fulfill({json:{universities:[{
+      code:'UOJ',name:'University of Jaffna',courses:[{
+        uniCode:'013E',courseName:'Physical Science',universityName:'University of Jaffna',cutoffZScore:0.9752
+      }]
+    }]}});
+    return route.fulfill({json:[]});
+  });
+  await page.goto('/after-al/eligibility');
+  await expect(page.getByRole('button',{name:'Needs Review (1)',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:/UGC 2025\/26/})).toHaveAttribute('href',/student_handbook_english.pdf#page=77$/);
+});

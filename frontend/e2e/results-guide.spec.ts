@@ -119,6 +119,10 @@ for (const width of [360, 1440]) {
       await expect(f('subject'+i)).toHaveValue(name);
     };
     await expect(f('subject3')).toHaveValue('Chemistry');
+    await f('subject3').fill('Infor');
+    await f('subject3').blur();
+    await expect(f('subject3')).toHaveValue('');
+    await expect(f('subject3Grade')).toHaveValue('');
     await choose(3,'Information & Communication Technology (ICT)');
     await expect(f('subject3Grade')).toHaveValue('');
     await expect(f('subject2Grade')).toHaveValue('A');
